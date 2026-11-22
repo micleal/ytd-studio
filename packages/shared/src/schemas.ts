@@ -1,0 +1,131 @@
+import { Schema } from 'effect'
+
+export const DownloadModeSchema = Schema.Literals(['video', 'audio'])
+export type DownloadMode = typeof DownloadModeSchema.Type
+
+export const VideoQualitySchema = Schema.Literals([
+  'best',
+  '2160',
+  '1440',
+  '1080',
+  '720',
+  '480',
+  '360'
+])
+export type VideoQuality = typeof VideoQualitySchema.Type
+
+export const VideoFormatSchema = Schema.Literals(['mp4', 'mkv', 'webm'])
+export type VideoFormat = typeof VideoFormatSchema.Type
+
+export const AudioFormatSchema = Schema.Literals(['mp3', 'm4a', 'opus', 'flac', 'wav'])
+export type AudioFormat = typeof AudioFormatSchema.Type
+
+export const AudioQualitySchema = Schema.Literals(['0', '320K', '192K', '128K'])
+export type AudioQuality = typeof AudioQualitySchema.Type
+
+export const ThemeModeSchema = Schema.Literals(['system', 'dark', 'light'])
+export type ThemeMode = typeof ThemeModeSchema.Type
+
+export const CookiesBrowserSchema = Schema.Literals([
+  'none',
+  'brave',
+  'chrome',
+  'chromium',
+  'edge',
+  'firefox',
+  'opera',
+  'safari',
+  'vivaldi',
+  'whale'
+])
+export type CookiesBrowser = typeof CookiesBrowserSchema.Type
+
+export const BinaryStatusSchema = Schema.Struct({
+  ytDlpAvailable: Schema.Boolean,
+  ytDlpVersion: Schema.NullOr(Schema.String),
+  ffmpegAvailable: Schema.Boolean,
+  ffmpegVersion: Schema.NullOr(Schema.String)
+})
+export type BinaryStatus = typeof BinaryStatusSchema.Type
+
+export const VideoMetadataSchema = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  uploader: Schema.String,
+  duration: Schema.NullOr(Schema.Number),
+  viewCount: Schema.NullOr(Schema.Number),
+  uploadDate: Schema.NullOr(Schema.String),
+  thumbnail: Schema.NullOr(Schema.String),
+  webpageUrl: Schema.String,
+  extractor: Schema.String,
+  isPlaylist: Schema.Boolean,
+  playlistCount: Schema.NullOr(Schema.Number)
+})
+export type VideoMetadata = typeof VideoMetadataSchema.Type
+
+export const DownloadOptionsSchema = Schema.Struct({
+  mode: DownloadModeSchema,
+  videoQuality: VideoQualitySchema,
+  videoFormat: VideoFormatSchema,
+  audioFormat: AudioFormatSchema,
+  audioQuality: AudioQualitySchema,
+  outputDir: Schema.String,
+  embedSubtitles: Schema.Boolean,
+  embedThumbnail: Schema.Boolean,
+  embedMetadata: Schema.Boolean,
+  sponsorBlock: Schema.Boolean,
+  downloadPlaylist: Schema.Boolean
+})
+export type DownloadOptions = typeof DownloadOptionsSchema.Type
+
+export const DownloadStatusSchema = Schema.Literals([
+  'queued',
+  'downloading',
+  'post-processing',
+  'completed',
+  'error',
+  'cancelled'
+])
+export type DownloadStatus = typeof DownloadStatusSchema.Type
+
+export const DownloadProgressEventSchema = Schema.Struct({
+  id: Schema.String,
+  status: Schema.optional(DownloadStatusSchema),
+  progress: Schema.optional(Schema.Number),
+  speed: Schema.optional(Schema.String),
+  eta: Schema.optional(Schema.String),
+  totalSize: Schema.optional(Schema.String),
+  filePath: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+  logLine: Schema.optional(Schema.String)
+})
+export type DownloadProgressEvent = typeof DownloadProgressEventSchema.Type
+
+export const DownloadItemSchema = Schema.Struct({
+  id: Schema.String,
+  url: Schema.String,
+  title: Schema.String,
+  thumbnail: Schema.NullOr(Schema.String),
+  uploader: Schema.String,
+  status: DownloadStatusSchema,
+  progress: Schema.Number,
+  speed: Schema.String,
+  eta: Schema.String,
+  totalSize: Schema.String,
+  outputDir: Schema.String,
+  filePath: Schema.NullOr(Schema.String),
+  options: DownloadOptionsSchema,
+  error: Schema.NullOr(Schema.String),
+  logs: Schema.Array(Schema.String),
+  createdAt: Schema.Number
+})
+export type DownloadItem = typeof DownloadItemSchema.Type
+
+export const AppSettingsSchema = Schema.Struct({
+  outputDir: Schema.String,
+  ytDlpPath: Schema.String,
+  ffmpegPath: Schema.String,
+  cookiesFromBrowser: CookiesBrowserSchema,
+  theme: ThemeModeSchema
+})
+export type AppSettings = typeof AppSettingsSchema.Type

@@ -1,0 +1,83 @@
+import { app } from 'electron'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import { Context, Effect, Layer, Schema } from 'effect'
+import { AppSettingsSchema, SettingsWriteError, type AppSettings } from '@yt-dlp-app/shared'
+
+const getSettingsFilePath = () => join(app.getPath('userData'), 'settings.json')
+
+export function getDefaultSettings(): AppSettings {
+  return {
+    outputDir: app.getPath('downloads'),
+    ytDlpPath: 'yt-dlp',
+    ffmpegPath: 'ffmpeg',
+    cookiesFromBrowser: 'none',
+    theme: 'dark'
+  }
+}
+
+export class SettingsService extends Context.Service<
+  SettingsService,
+  {
+    readonly get: Effect.Effect<AppSettings>
+    readonly update: (
+      partial: Partial<AppSettings>
+    ) => Effect.Effect<AppSettings, SettingsWriteError>
+  }
+>()('SettingsService') {}
+
+const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
+  const defaults = getDefaultSettings()
+  const settingsFile = getSettingsFilePath()
+  try {
+    if (!existsSync(settingsFile)) {
+      return defaults
+    }
+    const raw = readFileSync(settingsFile, 'utf-8')
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const merged = {
+      outputDir: parsed.outputDir || defaults.outputDir,
+      ytDlpPath: parsed.ytDlpPath || defaults.ytDlpPath,
+      ffmpegPath: parsed.ffmpegPath || defaults.ffmpegPath,
+      cookiesFromBrowser: parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,
+      theme: parsed.theme || defaults.theme
+    }
+    return Schema.decodeUnknownSync(AppSettingsSchema)(merged)
+  } catch {
+    return defaults
+  }
+})
+
+export const SettingsServiceLive = Layer.succeed(SettingsService, {
+  get: loadSettingsEffect,
+  update: (partial) =>
+    Effect.gen(function* () {
+      const current = yield* loadSettingsEffect
+      const candidate = { ...current, ...partial }
+      const next = yield* Effect.try({
+        try: () => Schema.decodeUnknownSync(AppSettingsSchema)(candidate),
+        catch: (cause) =>
+          new SettingsWriteError({
+            message: 'Invalid settings payload',
+            cause
+          })
+      })
+
+      yield* Effect.try({
+        try: () => {
+          const dir = app.getPath('userData')
+          if (!existsSync(dir)) {
+            mkdirSync(dir, { recursive: true })
+          }
+          writeFileSync(getSettingsFilePath(), JSON.stringify(next, null, 2), 'utf-8')
+        },
+        catch: (cause) =>
+          new SettingsWriteError({
+            message: 'Failed to persist settings to disk',
+            cause
+          })
+      })
+
+      return next
+    })
+})
