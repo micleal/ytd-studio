@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronsUpDown, Search } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@ytd/ui/lib/utils'
+import { ScrollArea } from '@ytd/ui/components/scroll-area'
 
 export interface ComboboxOption {
   value: string
@@ -127,33 +128,35 @@ export function Combobox({
             />
           </div>
 
-          <div role="listbox" className="max-h-52 overflow-y-auto p-1">
-            {filtered.length === 0 ? (
-              <div className="py-4 text-center text-xs text-muted-foreground">{emptyText}</div>
-            ) : (
-              filtered.map((option, idx) => {
-                const isSelected = option.value === value
-                const isHighlighted = idx === highlightedIndex
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    onClick={() => handleSelect(option.value)}
-                    className={cn(
-                      'relative flex w-full cursor-pointer select-none items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm outline-none transition-colors',
-                      isHighlighted && 'bg-accent text-accent-foreground'
-                    )}
-                  >
-                    <span className="truncate">{option.label}</span>
-                    {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" />}
-                  </button>
-                )
-              })
-            )}
-          </div>
+          <ScrollArea className="max-h-52">
+            <div role="listbox" className="p-1">
+              {filtered.length === 0 ? (
+                <div className="py-4 text-center text-xs text-muted-foreground">{emptyText}</div>
+              ) : (
+                filtered.map((option, idx) => {
+                  const isSelected = option.value === value
+                  const isHighlighted = idx === highlightedIndex
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      onClick={() => handleSelect(option.value)}
+                      className={cn(
+                        'relative flex w-full cursor-pointer select-none items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm outline-none transition-colors',
+                        isHighlighted && 'bg-accent text-accent-foreground'
+                      )}
+                    >
+                      <span className="truncate">{option.label}</span>
+                      {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </ScrollArea>
         </div>
       )}
     </div>

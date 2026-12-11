@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { Context, Effect, Layer, Schema } from 'effect'
-import { AppSettingsSchema, SettingsWriteError, type AppSettings } from '@yt-dlp-app/shared'
+import { AppSettingsSchema, SettingsWriteError, type AppSettings } from '@ytd/shared'
 
 const getSettingsFilePath = () => join(app.getPath('userData'), 'settings.json')
 
@@ -12,7 +12,10 @@ export function getDefaultSettings(): AppSettings {
     ytDlpPath: 'yt-dlp',
     ffmpegPath: 'ffmpeg',
     cookiesFromBrowser: 'none',
-    theme: 'dark'
+    theme: 'dark',
+    saveDownloadHistory: true,
+    autoAnalyzeUrl: true,
+    closeToTaskbar: false
   }
 }
 
@@ -40,7 +43,17 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
       ytDlpPath: parsed.ytDlpPath || defaults.ytDlpPath,
       ffmpegPath: parsed.ffmpegPath || defaults.ffmpegPath,
       cookiesFromBrowser: parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,
-      theme: parsed.theme || defaults.theme
+      theme: parsed.theme || defaults.theme,
+      saveDownloadHistory:
+        typeof parsed.saveDownloadHistory === 'boolean'
+          ? parsed.saveDownloadHistory
+          : defaults.saveDownloadHistory,
+      autoAnalyzeUrl:
+        typeof parsed.autoAnalyzeUrl === 'boolean'
+          ? parsed.autoAnalyzeUrl
+          : defaults.autoAnalyzeUrl,
+      closeToTaskbar:
+        typeof parsed.closeToTaskbar === 'boolean' ? parsed.closeToTaskbar : defaults.closeToTaskbar
     }
     return Schema.decodeUnknownSync(AppSettingsSchema)(merged)
   } catch {

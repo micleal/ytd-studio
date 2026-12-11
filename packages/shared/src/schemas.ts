@@ -74,7 +74,8 @@ export const DownloadOptionsSchema = Schema.Struct({
   embedThumbnail: Schema.Boolean,
   embedMetadata: Schema.Boolean,
   sponsorBlock: Schema.Boolean,
-  downloadPlaylist: Schema.Boolean
+  downloadPlaylist: Schema.Boolean,
+  customFileName: Schema.optional(Schema.String)
 })
 export type DownloadOptions = typeof DownloadOptionsSchema.Type
 
@@ -117,7 +118,8 @@ export const DownloadItemSchema = Schema.Struct({
   options: DownloadOptionsSchema,
   error: Schema.NullOr(Schema.String),
   logs: Schema.Array(Schema.String),
-  createdAt: Schema.Number
+  createdAt: Schema.Number,
+  hidden: Schema.optional(Schema.Boolean)
 })
 export type DownloadItem = typeof DownloadItemSchema.Type
 
@@ -126,6 +128,45 @@ export const AppSettingsSchema = Schema.Struct({
   ytDlpPath: Schema.String,
   ffmpegPath: Schema.String,
   cookiesFromBrowser: CookiesBrowserSchema,
-  theme: ThemeModeSchema
+  theme: ThemeModeSchema,
+  saveDownloadHistory: Schema.Boolean,
+  autoAnalyzeUrl: Schema.Boolean,
+  closeToTaskbar: Schema.Boolean
 })
 export type AppSettings = typeof AppSettingsSchema.Type
+
+export interface StartDownloadPayload {
+  id: string
+  url: string
+  options: DownloadOptions
+  title?: string
+  thumbnail?: string | null
+  uploader?: string
+  createdAt?: number
+}
+
+export interface PlayerMediaPayload {
+  filePath: string
+  title?: string
+  uploader?: string
+  thumbnail?: string | null
+  mode?: DownloadMode
+}
+
+export interface PlayerMediaState {
+  filePath: string
+  mediaUrl: string
+  title: string
+  uploader: string | null
+  thumbnail: string | null
+  mode: DownloadMode
+  exists: boolean
+}
+
+export interface PlayerSubtitleTrack {
+  id: string
+  label: string
+  language: string
+  src: string
+  source: 'embedded' | 'sidecar'
+}

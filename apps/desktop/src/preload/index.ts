@@ -2,15 +2,140 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppSettings,
   BinaryStatus,
-  DownloadOptions,
+  DownloadItem,
   DownloadProgressEvent,
+  PlayerMediaPayload,
+  PlayerMediaState,
+  PlayerSubtitleTrack,
+  StartDownloadPayload,
   VideoMetadata
-} from '@yt-dlp-app/shared'
+} from '@ytd/shared'
+
+export type MenuAction =
+  | 'about'
+  | 'hide'
+  | 'hideOthers'
+  | 'unhide'
+  | 'quit'
+  | 'close'
+  | 'undo'
+  | 'redo'
+  | 'cut'
+  | 'copy'
+  | 'paste'
+  | 'pasteAndMatchStyle'
+  | 'delete'
+  | 'selectAll'
+  | 'reload'
+  | 'forceReload'
+  | 'toggleDevTools'
+  | 'resetZoom'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'toggleFullScreen'
+  | 'minimize'
+  | 'zoom'
+  | 'front'
+  | 'learnMore'
+  | 'documentation'
+  | 'communityDiscussions'
+  | 'searchIssues'
+
+export interface WindowState {
+  isMaximized: boolean
+  isFullScreen: boolean
+  platform: NodeJS.Platform
+}
+
+export interface AboutInfo {
+  name: string
+  appVersion: string
+  electronVersion: string
+  viteVersion: string
+}
 
 const api = {
+  getAboutInfo: (): Promise<AboutInfo> => ipcRenderer.invoke('app:get-about-info'),
+  getWindowState: (): Promise<WindowState> => ipcRenderer.invoke('window:get-state'),
+  minimizeWindow: (): Promise<void> => ipcRenderer.invoke('window:minimize'),
+  toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke('window:toggle-maximize'),
+  closeWindow: (): Promise<void> => ipcRenderer.invoke('window:close'),
+  onWindowStateChange: (
+    callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void
+  ): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      state: { isMaximized: boolean; isFullScreen: boolean }
+    ) => {
+      callback(state)
+    }
+    ipcRenderer.on('window:state-change', listener)
+    return () => {
+      ipcRenderer.removeListener('window:state-change', listener)
+    }
+  },
+  runMenuAction: (action: MenuAction): Promise<void> => ipcRenderer.invoke('menu:action', action),
+
+  
+  runPlayer: (media: string | PlayerMediaPayload): Promise<void> =>
+    ipcRenderer.invoke('player:start', media),
+  getPlayerMedia: (): Promise<PlayerMediaState | null> =>
+    ipcRenderer.invoke('player:get-media'),
+  getPlayerSubtitles: (filePath: string): Promise<PlayerSubtitleTrack[]> =>
+    ipcRenderer.invoke('player:get-subtitles', filePath),
+  pickPlayerSubtitle: (): Promise<PlayerSubtitleTrack | null> =>
+    ipcRenderer.invoke('player:pick-subtitle'),
+  onPlayerMediaChanged: (callback: (media: PlayerMediaState) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, media: PlayerMediaState) => {
+      callback(media)
+    }
+    ipcRenderer.on('player:media-changed', listener)
+    return () => {
+      ipcRenderer.removeListener('player:media-changed', listener)
+    }
+  },
+
+  getTrayDownloads: (): Promise<DownloadItem[]> => ipcRenderer.invoke('tray:get-downloads'),
+  onTrayDownloadsUpdated: (callback: (items: DownloadItem[]) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, items: DownloadItem[]) => {
+      callback(items)
+    }
+    ipcRenderer.on('tray:downloads-updated', listener)
+    return () => {
+      ipcRenderer.removeListener('tray:downloads-updated', listener)
+    }
+  },
+  hideTrayWindow: (): Promise<void> => ipcRenderer.invoke('tray:hide'),
+  openMainWindow: (): Promise<void> => ipcRenderer.invoke('tray:open-window'),
+  openSettingsFromTray: (): Promise<void> => ipcRenderer.invoke('tray:open-settings'),
+  quitApp: (): Promise<void> => ipcRenderer.invoke('tray:quit-app'),
+
+  onOpenSettings: (callback: () => void): (() => void) => {
+    const listener = () => {
+      callback()
+    }
+    ipcRenderer.on('app:open-settings', listener)
+    return () => {
+      ipcRenderer.removeListener('app:open-settings', listener)
+    }
+  },
+
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke('settings:update', partial),
+  onSettingsChanged: (callback: (settings: AppSettings) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
+      callback(settings)
+    }
+    ipcRenderer.on('settings:changed', listener)
+    return () => {
+      ipcRenderer.removeListener('settings:changed', listener)
+    }
+  },
+
+  getHistory: (): Promise<DownloadItem[]> => ipcRenderer.invoke('history:get'),
+  saveHistory: (items: DownloadItem[]): Promise<void> => ipcRenderer.invoke('history:save', items),
+  clearHistory: (): Promise<void> => ipcRenderer.invoke('history:clear'),
 
   checkBinaries: (): Promise<BinaryStatus> => ipcRenderer.invoke('system:check-binaries'),
   selectDirectory: (): Promise<string | null> => ipcRenderer.invoke('system:select-directory'),
@@ -22,12 +147,23 @@ const api = {
 
   fetchMetadata: (url: string): Promise<VideoMetadata> =>
     ipcRenderer.invoke('ytdlp:fetch-metadata', url),
-  startDownload: (payload: {
-    id: string
-    url: string
-    options: DownloadOptions
-  }): Promise<boolean> => ipcRenderer.invoke('ytdlp:start-download', payload),
+  startDownload: (payload: StartDownloadPayload): Promise<boolean> =>
+    ipcRenderer.invoke('ytdlp:start-download', payload),
   cancelDownload: (id: string): Promise<boolean> => ipcRenderer.invoke('ytdlp:cancel-download', id),
+  retryDownload: (id: string): Promise<boolean> => ipcRenderer.invoke('downloads:retry', id),
+  removeDownload: (id: string): Promise<void> => ipcRenderer.invoke('downloads:remove', id),
+  clearFinishedDownloads: (): Promise<void> => ipcRenderer.invoke('downloads:clear-finished'),
+  setDownloadHidden: (id: string, hidden: boolean): Promise<void> =>
+    ipcRenderer.invoke('downloads:set-hidden', id, hidden),
+  onDownloadReset: (callback: (id: string) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, id: string) => {
+      callback(id)
+    }
+    ipcRenderer.on('downloads:reset', listener)
+    return () => {
+      ipcRenderer.removeListener('downloads:reset', listener)
+    }
+  },
 
   onDownloadProgress: (callback: (event: DownloadProgressEvent) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, data: DownloadProgressEvent) => {

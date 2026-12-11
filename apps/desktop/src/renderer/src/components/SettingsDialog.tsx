@@ -1,24 +1,25 @@
 import { useState } from 'react'
 import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
-import type { AppSettings, BinaryStatus, CookiesBrowser, ThemeMode } from '@yt-dlp-app/shared'
+import type { AppSettings, BinaryStatus, CookiesBrowser, ThemeMode } from '@ytd/shared'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
+} from '@ytd/ui/components/dialog'
+import { Button } from '@ytd/ui/components/button'
+import { Input } from '@ytd/ui/components/input'
+import { Label } from '@ytd/ui/components/label'
+import { Switch } from '@ytd/ui/components/switch'
+import { Combobox, type ComboboxOption } from '@ytd/ui/components/combobox'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue
-} from '@/components/ui/select'
+} from '@ytd/ui/components/select'
 
 const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
   { value: 'none', label: 'None (do not use browser cookies)' },
@@ -32,6 +33,12 @@ const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
   { value: 'safari', label: 'Safari' },
   { value: 'whale', label: 'Naver Whale' }
 ]
+
+const THEME_ITEMS: Record<ThemeMode, string> = {
+  dark: 'Dark',
+  light: 'Light',
+  system: 'System'
+}
 
 interface SettingsDialogProps {
   open: boolean
@@ -52,7 +59,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>
@@ -96,6 +103,9 @@ function SettingsForm({
     settings.cookiesFromBrowser
   )
   const [theme, setTheme] = useState<ThemeMode>(settings.theme)
+  const [saveDownloadHistory, setSaveDownloadHistory] = useState(settings.saveDownloadHistory)
+  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl)
+  const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar)
   const [checking, setChecking] = useState(false)
 
   const handleBrowse = async () => {
@@ -104,7 +114,16 @@ function SettingsForm({
   }
 
   const handleSave = async () => {
-    await onSave({ outputDir, ytDlpPath, ffmpegPath, cookiesFromBrowser, theme })
+    await onSave({
+      outputDir,
+      ytDlpPath,
+      ffmpegPath,
+      cookiesFromBrowser,
+      theme,
+      saveDownloadHistory,
+      autoAnalyzeUrl,
+      closeToTaskbar
+    })
     onClose()
   }
 
@@ -220,16 +239,72 @@ function SettingsForm({
 
         <div className="space-y-2">
           <Label>Theme</Label>
-          <Select value={theme} onValueChange={(v) => setTheme(v as ThemeMode)}>
+          <Select
+            items={THEME_ITEMS}
+            value={theme}
+            onValueChange={(v) => {
+              if (v) setTheme(v as ThemeMode)
+            }}
+          >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="dark">Dark</SelectItem>
-              <SelectItem value="light">Light</SelectItem>
-              <SelectItem value="system">System</SelectItem>
+              {Object.entries(THEME_ITEMS).map(([val, label]) => (
+                <SelectItem key={val} value={val}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="auto-analyze-url" className="cursor-pointer">
+              Auto-Analyze URLs
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Automatically fetch video metadata when a valid URL is entered or pasted.
+            </p>
+          </div>
+          <Switch
+            id="auto-analyze-url"
+            checked={autoAnalyzeUrl}
+            onCheckedChange={setAutoAnalyzeUrl}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="save-download-history" className="cursor-pointer">
+              Save Download History
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Keep finished downloads in the list across app restarts.
+            </p>
+          </div>
+          <Switch
+            id="save-download-history"
+            checked={saveDownloadHistory}
+            onCheckedChange={setSaveDownloadHistory}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="close-to-taskbar" className="cursor-pointer">
+              Close the app to the taskbar
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Keep the app running in the system tray when closing the main window.
+            </p>
+          </div>
+          <Switch
+            id="close-to-taskbar"
+            checked={closeToTaskbar}
+            onCheckedChange={setCloseToTaskbar}
+          />
         </div>
       </div>
 

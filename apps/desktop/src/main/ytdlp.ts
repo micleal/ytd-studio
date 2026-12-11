@@ -8,7 +8,7 @@ import {
   type DownloadOptions,
   type DownloadProgressEvent,
   type VideoMetadata
-} from '@yt-dlp-app/shared'
+} from '@ytd/shared'
 import { SettingsService } from './settings'
 
 const execFileAsync = promisify(execFile)
@@ -16,14 +16,23 @@ const execFileAsync = promisify(execFile)
 const PROGRESS_REGEX =
   /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)\s+at\s+([^\s]+)\s+ETA\s+([^\s]+)/i
 
+function sanitizeFileName(name: string): string {
+  return Array.from(name.trim(), (ch) => (ch.charCodeAt(0) < 32 ? '_' : ch))
+    .join('')
+    .replace(/[<>:"/\\|?*]/g, '_')
+    .replace(/[. ]+$/, '')
+    .replace(/%/g, '%%')
+}
+
 function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppSettings): string[] {
-  const args: string[] = [
-    '--newline',
-    '--progress',
-    '--no-color',
-    '-o',
-    `${options.outputDir}/%(title)s.%(ext)s`
-  ]
+  const customName = options.customFileName ? sanitizeFileName(options.customFileName) : ''
+  const outputTemplate = customName
+    ? options.downloadPlaylist
+      ? `${options.outputDir}/${customName} - %(playlist_index)s.%(ext)s`
+      : `${options.outputDir}/${customName}.%(ext)s`
+    : `${options.outputDir}/%(title)s.%(ext)s`
+
+  const args: string[] = ['--newline', '--progress', '--no-color', '-o', outputTemplate]
 
   if (settings.ffmpegPath.trim() && settings.ffmpegPath.trim() !== 'ffmpeg') {
     args.push('--ffmpeg-location', settings.ffmpegPath.trim())
@@ -247,6 +256,10 @@ export const YtDlpServiceLive = Layer.effect(
       onEvent: (event: DownloadProgressEvent) => void
     ): Effect.Effect<boolean> =>
       Effect.gen(function* () {
+        if (activeProcesses.has(id)) {
+          killProcess(id)
+        }
+
         const settings = yield* settingsService.get
         const ytDlpBin = settings.ytDlpPath.trim() || 'yt-dlp'
         const args = buildDownloadArgs(url, options, settings)
@@ -268,10 +281,14 @@ export const YtDlpServiceLive = Layer.effect(
         })
         activeProcesses.set(id, child)
 
+        const isCurrentProcess = () => activeProcesses.get(id) === child
+
         let finalFilePath: string | undefined
         let lastError = ''
 
         const handleLine = (rawLine: string, isErrorStream: boolean) => {
+          if (!isCurrentProcess()) return
+
           const line = rawLine.trim()
           if (!line) return
 
@@ -302,7 +319,12 @@ export const YtDlpServiceLive = Layer.effect(
             line.startsWith('[Merger]') ||
             line.startsWith('[ExtractAudio]') ||
             line.startsWith('[EmbedThumbnail]') ||
+            line.startsWith('[EmbedSubtitle]') ||
             line.startsWith('[Metadata]') ||
+            line.startsWith('[SponsorBlock]') ||
+            line.startsWith('[ModifyChapters]') ||
+            line.startsWith('[VideoRemuxer]') ||
+            line.startsWith('[VideoConvertor]') ||
             line.startsWith('[Fixup')
           ) {
             onEvent({
@@ -324,6 +346,7 @@ export const YtDlpServiceLive = Layer.effect(
         let stdoutBuffer = ''
         child.stdout?.setEncoding('utf8')
         child.stdout?.on('data', (chunk: string) => {
+          if (!isCurrentProcess()) return
           stdoutBuffer += chunk
           const lines = stdoutBuffer.split(/\r?\n/)
           stdoutBuffer = lines.pop() ?? ''
@@ -335,6 +358,7 @@ export const YtDlpServiceLive = Layer.effect(
         let stderrBuffer = ''
         child.stderr?.setEncoding('utf8')
         child.stderr?.on('data', (chunk: string) => {
+          if (!isCurrentProcess()) return
           stderrBuffer += chunk
           const lines = stderrBuffer.split(/\r?\n/)
           stderrBuffer = lines.pop() ?? ''
@@ -344,20 +368,20 @@ export const YtDlpServiceLive = Layer.effect(
         })
 
         child.on('error', (err) => {
+          if (!isCurrentProcess()) return
           activeProcesses.delete(id)
           onEvent({
             id,
             status: 'error',
+            speed: '',
+            eta: '',
             error: err.message,
             logLine: `Process error: ${err.message}`
           })
         })
 
         child.on('close', (code, signal) => {
-          const wasTracked = activeProcesses.has(id)
-          activeProcesses.delete(id)
-
-          if (!wasTracked) {
+          if (!isCurrentProcess()) {
             return
           }
 
@@ -369,6 +393,8 @@ export const YtDlpServiceLive = Layer.effect(
             handleLine(stderrBuffer, true)
             stderrBuffer = ''
           }
+
+          activeProcesses.delete(id)
 
           if (code === 0) {
             onEvent({
@@ -384,12 +410,16 @@ export const YtDlpServiceLive = Layer.effect(
             onEvent({
               id,
               status: 'cancelled',
+              speed: '',
+              eta: '',
               logLine: `Process terminated (${signal}).`
             })
           } else {
             onEvent({
               id,
               status: 'error',
+              speed: '',
+              eta: '',
               error: lastError || `yt-dlp exited with code ${code}`,
               logLine: `Exited with code ${code}`
             })

@@ -5,6 +5,11 @@ export class SettingsWriteError extends Data.TaggedError('SettingsWriteError')<{
   readonly cause?: unknown
 }> {}
 
+export class HistoryWriteError extends Data.TaggedError('HistoryWriteError')<{
+  readonly message: string
+  readonly cause?: unknown
+}> {}
+
 export class MetadataFetchError extends Data.TaggedError('MetadataFetchError')<{
   readonly url: string
   readonly message: string
