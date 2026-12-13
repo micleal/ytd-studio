@@ -192,9 +192,10 @@ export function PlayerWindow() {
       setPlatform(windowState.platform)
       setIsMaximized(windowState.isMaximized)
       setIsWindowFullScreen(windowState.isFullScreen)
+      const appTitle = `YTD Studio${import.meta.env.DEV ? ' [DEV]' : ''}`
       document.title = initialMedia?.title
-        ? `${initialMedia.title} — YTD Studio`
-        : 'YTD Studio Player'
+        ? `${initialMedia.title} — ${appTitle}`
+        : `${appTitle} Player`
       void loadSubtitlesForMedia(initialMedia)
     }
 
@@ -203,7 +204,8 @@ export function PlayerWindow() {
     const unsubscribeMedia = window.api.onPlayerMediaChanged((nextMedia) => {
       resetPlaybackState()
       setMedia(nextMedia)
-      document.title = nextMedia.title ? `${nextMedia.title} — YTD Studio` : 'YTD Studio Player'
+      const appTitle = `YTD Studio${import.meta.env.DEV ? ' [DEV]' : ''}`
+      document.title = nextMedia.title ? `${nextMedia.title} — ${appTitle}` : `${appTitle} Player`
       void loadSubtitlesForMedia(nextMedia)
     })
 

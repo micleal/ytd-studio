@@ -56,6 +56,8 @@ const TRAY_WINDOW_WIDTH = 360;
 const TRAY_WINDOW_HEIGHT = 460;
 const TRAY_MARGIN = 8;
 const MEDIA_PROTOCOL = "ytd-media";
+const IS_DEV = !app.isPackaged;
+const APP_TITLE = IS_DEV ? "YTD Studio [DEV]" : "YTD Studio";
 
 const AUDIO_EXTENSIONS = new Set([
   ".mp3",
@@ -121,12 +123,25 @@ function resolveAppIconPath(): string | undefined {
   return candidates.find((candidate) => existsSync(candidate));
 }
 
+function tintDevIcon(image: Electron.NativeImage): Electron.NativeImage {
+  if (!IS_DEV || image.isEmpty()) return image;
+  const { width, height } = image.getSize();
+  const bitmap = image.toBitmap();
+  for (let i = 0; i < bitmap.length; i += 4) {
+    const alpha = bitmap[i + 3] / 255;
+    bitmap[i] = Math.round(0xeb * alpha); // B
+    bitmap[i + 1] = Math.round(0x9a * alpha); // G
+    bitmap[i + 2] = Math.round(0x38 * alpha); // R
+  }
+  return nativeImage.createFromBitmap(bitmap, { width, height });
+}
+
 function createTrayIcon(): Electron.NativeImage {
   const iconPath = resolveAppIconPath();
   if (!iconPath) {
     return nativeImage.createEmpty();
   }
-  const image = nativeImage.createFromPath(iconPath);
+  const image = tintDevIcon(nativeImage.createFromPath(iconPath));
   if (image.isEmpty()) {
     return image;
   }
@@ -152,10 +167,10 @@ function updateTrayTooltip(): void {
 
   const nextTooltip =
     active.length === 0
-      ? "YTD Studio"
+      ? APP_TITLE
       : active.length === 1
-        ? `YTD Studio — Downloading (${Math.round(active[0].progress)}%)`
-        : `YTD Studio — ${active.length} downloading`;
+        ? `${APP_TITLE} — Downloading (${Math.round(active[0].progress)}%)`
+        : `${APP_TITLE} — ${active.length} downloading`;
 
   if (nextTooltip !== lastTrayTooltip) {
     lastTrayTooltip = nextTooltip;
@@ -267,8 +282,8 @@ function createTrayWindow(): BrowserWindow {
     skipTaskbar: true,
     alwaysOnTop: true,
     backgroundColor: "#09090b",
-    title: "YTD Studio Tray",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: `${APP_TITLE} Tray`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -410,7 +425,7 @@ function buildTrayContextMenu(includePanelItem = false): Menu {
     },
     { type: "separator" },
     {
-      label: "Quit YTD Studio",
+      label: `Quit ${APP_TITLE}`,
       click: () => quitApp(),
     },
   ];
@@ -420,8 +435,8 @@ function buildTrayContextMenu(includePanelItem = false): Menu {
 function createTray(): void {
   if (tray) return;
   tray = new Tray(createTrayIcon());
-  tray.setToolTip("YTD Studio");
-  lastTrayTooltip = "YTD Studio";
+  tray.setToolTip(APP_TITLE);
+  lastTrayTooltip = APP_TITLE;
 
   tray.on("click", () => {
     toggleTrayWindow();
@@ -467,8 +482,8 @@ function createWindow(): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: "YTD Studio",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: APP_TITLE,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -542,8 +557,8 @@ function createAboutWindow(): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: "About YTD Studio",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: `About ${APP_TITLE}`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -798,7 +813,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
 
   if (playerWindow && !playerWindow.isDestroyed()) {
     if (nextMedia) {
-      playerWindow.setTitle(nextMedia.title || "YTD Studio Player");
+      playerWindow.setTitle(nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
       playerWindow.webContents.send("player:media-changed", nextMedia);
     }
     if (playerWindow.isMinimized()) {
@@ -826,8 +841,8 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: nextMedia?.title || "YTD Studio Player",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: nextMedia?.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -1363,6 +1378,9 @@ async function hydrateMainState(): Promise<void> {
 }
 
 app.setName("YTD Studio");
+if (!app.isPackaged) {
+  app.setPath("userData", join(app.getPath("appData"), "YTD Studio Dev"));
+}
 if (process.platform === "win32") {
   app.setAppUserModelId("com.ytdstudio.app");
 }
@@ -1378,7 +1396,7 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     app.setAboutPanelOptions({
-      applicationName: "YTD Studio",
+      applicationName: APP_TITLE,
       applicationVersion: app.getVersion(),
       version: `Electron ${process.versions.electron} • Vite ${BUILD_VITE_VERSION}`,
       copyright: "Copyright © 2026 YTD Studio",

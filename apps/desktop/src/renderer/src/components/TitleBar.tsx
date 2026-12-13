@@ -268,7 +268,9 @@ export function TitleBar() {
 
       {/* Center: Window Title */}
       <div className="pointer-events-none absolute inset-x-0 flex justify-center">
-        <span className="truncate text-xs font-medium text-muted-foreground">YTD Studio</span>
+        <span className="truncate text-xs font-medium text-muted-foreground">
+          YTD Studio{import.meta.env.DEV ? ' · DEV' : ''}
+        </span>
       </div>
 
       {/* Right: Window Controls (Windows / Linux) */}

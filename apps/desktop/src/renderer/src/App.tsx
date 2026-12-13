@@ -43,6 +43,7 @@ import {
 import { Input } from "@ytd/ui/components/input";
 import { Badge } from "@ytd/ui/components/badge";
 import { Label } from "@ytd/ui/components/label";
+import { Skeleton } from "@ytd/ui/components/skeleton";
 import { Switch } from "@ytd/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
@@ -239,7 +240,14 @@ export default function App() {
   // Initial load & IPC progress listener
   useEffect(() => {
     const init = async () => {
-      const [loadedSettings, binaries, loadedHistory, loadedSavedQueue, currentDownloads, queueProgress] = await Promise.all([
+      const [
+        loadedSettings,
+        binaries,
+        loadedHistory,
+        loadedSavedQueue,
+        currentDownloads,
+        queueProgress,
+      ] = await Promise.all([
         window.api.getSettings(),
         window.api.checkBinaries(),
         window.api.getHistory(),
@@ -265,7 +273,9 @@ export default function App() {
         // Keep any progress events received while the startup snapshot was loading.
         const previousById = new Map(previous.map((item) => [item.id, item]));
         const restoredIds = new Set(restoredDownloads.map((item) => item.id));
-        const receivedDuringLoad = previous.filter((item) => !restoredIds.has(item.id));
+        const receivedDuringLoad = previous.filter(
+          (item) => !restoredIds.has(item.id),
+        );
         return [
           ...receivedDuringLoad,
           ...restoredDownloads.map((item) => previousById.get(item.id) ?? item),
@@ -280,7 +290,9 @@ export default function App() {
           ...batch,
           restored: batch.itemIds.some((id) => {
             const item = queueProgress.items.find((entry) => entry.id === id);
-            return Boolean(item && isActiveDownloadStatus(item.status) && !activeIds.has(id));
+            return Boolean(
+              item && isActiveDownloadStatus(item.status) && !activeIds.has(id),
+            );
           }),
         })),
       );
@@ -563,10 +575,7 @@ export default function App() {
     );
   };
 
-  const launchDownload = async (
-    newItem: DownloadItem,
-    addToList = true,
-  ) => {
+  const launchDownload = async (newItem: DownloadItem, addToList = true) => {
     if (addToList) setDownloads((prev) => [newItem, ...prev]);
     try {
       await window.api.startDownload({
@@ -1225,7 +1234,9 @@ export default function App() {
                     className="truncate text-xs text-muted-foreground font-mono"
                     title={settings.outputDir}
                   >
-                    {settings.outputDir || "Loading..."}
+                    {settings.outputDir || (
+                      <Skeleton className="animate-bounce" />
+                    )}
                   </span>
                 </div>
 
@@ -1312,8 +1323,7 @@ export default function App() {
               const progressValue = Math.round(
                 batch.items.reduce(
                   (total, item) =>
-                    total +
-                    (item.status === "completed" ? 100 : item.progress),
+                    total + (item.status === "completed" ? 100 : item.progress),
                   0,
                 ) / batch.items.length,
               );
@@ -1331,18 +1341,29 @@ export default function App() {
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <CardTitle className="text-sm">
-                          Queue run {visibleDownloadBatches.length > 1 ? batchIndex + 1 : ""}
+                          Queue run{" "}
+                          {visibleDownloadBatches.length > 1
+                            ? batchIndex + 1
+                            : ""}
                         </CardTitle>
                         <Badge variant="secondary">
                           {resolvedCount}/{batch.items.length} finished
                         </Badge>
                       </div>
-                      <Badge variant={paused ? "warning" : currentIndex >= 0 ? "default" : "success"}>
+                      <Badge
+                        variant={
+                          paused
+                            ? "warning"
+                            : currentIndex >= 0
+                              ? "default"
+                              : "success"
+                        }
+                      >
                         {paused
                           ? `Paused at item ${currentIndex + 1} of ${batch.items.length}`
                           : currentIndex >= 0
-                          ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
-                          : "Queue finished"}
+                            ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
+                            : "Queue finished"}
                       </Badge>
                     </div>
                     <Progress value={progressValue} className="h-2" />
@@ -1350,31 +1371,35 @@ export default function App() {
                   <CardContent className="space-y-2">
                     {batch.items.map((item, index) => {
                       const statusLabel =
-                        paused && (item.status === "downloading" || item.status === "post-processing")
+                        paused &&
+                        (item.status === "downloading" ||
+                          item.status === "post-processing")
                           ? `Paused at ${item.progress.toFixed(1)}%`
                           : item.status === "downloading"
-                          ? `Downloading ${item.progress.toFixed(1)}%`
-                          : item.status === "post-processing"
-                            ? "Processing"
-                            : item.status === "completed"
-                              ? "Completed"
-                              : item.status === "error"
-                                ? "Failed"
-                                : item.status === "cancelled"
-                                  ? "Cancelled"
-                                  : "Queued";
+                            ? `Downloading ${item.progress.toFixed(1)}%`
+                            : item.status === "post-processing"
+                              ? "Processing"
+                              : item.status === "completed"
+                                ? "Completed"
+                                : item.status === "error"
+                                  ? "Failed"
+                                  : item.status === "cancelled"
+                                    ? "Cancelled"
+                                    : "Queued";
                       const statusVariant =
-                        paused && (item.status === "downloading" || item.status === "post-processing")
+                        paused &&
+                        (item.status === "downloading" ||
+                          item.status === "post-processing")
                           ? "warning"
                           : item.status === "completed"
-                          ? "success"
-                          : item.status === "error"
-                            ? "destructive"
-                            : item.status === "post-processing"
-                              ? "warning"
-                              : item.status === "downloading"
-                                ? "default"
-                                : "secondary";
+                            ? "success"
+                            : item.status === "error"
+                              ? "destructive"
+                              : item.status === "post-processing"
+                                ? "warning"
+                                : item.status === "downloading"
+                                  ? "default"
+                                  : "secondary";
 
                       return (
                         <div
@@ -1424,7 +1449,9 @@ export default function App() {
                   <Button
                     size="sm"
                     onClick={() => void handleStartDownload()}
-                    disabled={!settings.outputDir || !binaryStatus?.ytDlpAvailable}
+                    disabled={
+                      !settings.outputDir || !binaryStatus?.ytDlpAvailable
+                    }
                   >
                     <Download className="mr-1.5 h-3.5 w-3.5" />
                     Start queue
@@ -1432,18 +1459,37 @@ export default function App() {
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {savedQueue.map((item, index) => (
-                    <div key={item.id} className="flex items-center gap-3 rounded-md border bg-muted/20 p-2">
-                      <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">{index + 1}</span>
-                      {item.thumbnail && <img src={item.thumbnail} alt="" className="h-12 w-20 rounded object-cover" />}
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-3 rounded-md border bg-muted/20 p-2"
+                    >
+                      <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
+                        {index + 1}
+                      </span>
+                      {item.thumbnail && (
+                        <img
+                          src={item.thumbnail}
+                          alt=""
+                          className="h-12 w-20 rounded object-cover"
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{item.title}</div>
-                        <div className="truncate text-xs text-muted-foreground">{item.uploader}</div>
+                        <div className="truncate text-sm font-medium">
+                          {item.title}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {item.uploader}
+                        </div>
                       </div>
                       <Badge variant="outline">Queued</Badge>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setSavedQueue((prev) => prev.filter((saved) => saved.id !== item.id))}
+                        onClick={() =>
+                          setSavedQueue((prev) =>
+                            prev.filter((saved) => saved.id !== item.id),
+                          )
+                        }
                         aria-label={`Remove ${item.title} from queue`}
                       >
                         Remove

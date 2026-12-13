@@ -195,7 +195,7 @@ export function TrayPopover() {
             <Download className="h-3.5 w-3.5" />
           </div>
           <span className="text-xs font-semibold tracking-tight">
-            YTD Studio
+            YTD Studio{import.meta.env.DEV ? " · DEV" : ""}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
