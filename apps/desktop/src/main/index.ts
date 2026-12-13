@@ -29,6 +29,12 @@ import type {
 import { HistoryService, HistoryServiceLive } from "./history";
 import { SettingsService, SettingsServiceLive } from "./settings";
 import {
+  loadQueueProgress,
+  loadSavedQueue,
+  saveQueueProgress,
+  saveSavedQueue,
+} from "./saved-queue";
+import {
   buildSidecarSubtitleTrack,
   discoverSubtitlesForVideo,
   extractWebVttContent,
@@ -786,13 +792,15 @@ function registerMediaProtocol(): void {
   });
 }
 
-function createPlayerWindow(media: string | PlayerMediaPayload): void {
-  const nextMedia = buildPlayerMediaState(media);
-  currentPlayerMedia = nextMedia;
+function createPlayerWindow(media?: string | PlayerMediaPayload): void {
+  const nextMedia = media === undefined ? null : buildPlayerMediaState(media);
+  if (nextMedia) currentPlayerMedia = nextMedia;
 
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.setTitle(nextMedia.title || "YTD Studio Player");
-    playerWindow.webContents.send("player:media-changed", nextMedia);
+    if (nextMedia) {
+      playerWindow.setTitle(nextMedia.title || "YTD Studio Player");
+      playerWindow.webContents.send("player:media-changed", nextMedia);
+    }
     if (playerWindow.isMinimized()) {
       playerWindow.restore();
     }
@@ -818,7 +826,7 @@ function createPlayerWindow(media: string | PlayerMediaPayload): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: nextMedia.title || "YTD Studio Player",
+    title: nextMedia?.title || "YTD Studio Player",
     ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
@@ -1072,6 +1080,31 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle("player:open", () => {
+    createPlayerWindow();
+  });
+
+  ipcMain.handle("player:pick-media", async (event): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
+    const result = await dialog.showOpenDialog(win ?? undefined, {
+      title: "Open Media File",
+      properties: ["openFile"],
+      filters: [
+        {
+          name: "Video and audio",
+          extensions: [
+            "3g2", "3gp", "aac", "ac3", "aif", "aiff", "alac", "amr", "ape", "asf",
+            "avi", "dts", "flac", "flv", "m2ts", "m4a", "m4v", "mka", "mkv", "mov",
+            "mp3", "mp4", "mpeg", "mpg", "oga", "ogg", "ogv", "opus", "wav",
+            "webm", "wma", "wmv"
+          ],
+        },
+        { name: "All files", extensions: ["*"] },
+      ],
+    });
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  });
+
   ipcMain.handle("player:get-media", () => currentPlayerMedia);
 
   ipcMain.handle(
@@ -1181,6 +1214,20 @@ function registerIpcHandlers(): void {
         yield* history.clear;
       }),
     ),
+  );
+
+  ipcMain.handle("saved-queue:get", () => loadSavedQueue());
+  ipcMain.handle("saved-queue:save", (_event, items: DownloadItem[]) => {
+    saveSavedQueue(items);
+    if (trayWindow && !trayWindow.isDestroyed()) {
+      trayWindow.webContents.send("saved-queue:updated", items);
+    }
+  });
+  ipcMain.handle("download-queue-progress:get", () => loadQueueProgress());
+  ipcMain.handle(
+    "download-queue-progress:save",
+    (_event, snapshot: Parameters<typeof saveQueueProgress>[0]) =>
+      saveQueueProgress(snapshot),
   );
 
   ipcMain.handle("system:check-binaries", () =>

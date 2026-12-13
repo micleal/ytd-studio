@@ -46,6 +46,7 @@ import { Label } from "@ytd/ui/components/label";
 import { Switch } from "@ytd/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
+import { Progress } from "@ytd/ui/components/progress";
 import {
   Select,
   SelectContent,
@@ -106,6 +107,7 @@ const AUDIO_QUALITY_ITEMS: ReadonlyArray<{
 ];
 
 type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
+type DownloadBatch = { id: string; itemIds: string[]; restored?: boolean };
 
 const DOWNLOAD_TABS: ReadonlyArray<{
   value: DownloadTab;
@@ -172,6 +174,7 @@ export default function App() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
+  const [savedQueue, setSavedQueue] = useState<DownloadItem[]>([]);
 
   const [mode, setMode] = useState<DownloadMode>("video");
   const [videoQuality, setVideoQuality] = useState<VideoQuality>("1080");
@@ -186,12 +189,34 @@ export default function App() {
 
   // Downloads list
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const [downloadBatches, setDownloadBatches] = useState<DownloadBatch[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   const [downloadTab, setDownloadTab] = useState<DownloadTab>("all");
   const [historyHydrated, setHistoryHydrated] = useState(false);
+  const [savedQueueHydrated, setSavedQueueHydrated] = useState(false);
+  const [queueProgressHydrated, setQueueProgressHydrated] = useState(false);
   const lastSavedFinishedRef = useRef<DownloadItem[]>([]);
   const analyzeRequestIdRef = useRef(0);
   const lastAnalyzedUrlRef = useRef<string | null>(null);
+  const downloadCompletionWaitersRef = useRef(new Map<string, () => void>());
+  const terminalDownloadIdsRef = useRef(new Set<string>());
+  const startupActiveDownloadIdsRef = useRef(new Set<string>());
+  const autoResumeStartedRef = useRef(false);
+
+  useEffect(() => {
+    if (!savedQueueHydrated) return;
+    void window.api.saveSavedQueue(savedQueue);
+  }, [savedQueue, savedQueueHydrated]);
+
+  useEffect(() => {
+    if (!queueProgressHydrated) return;
+    const batchIds = new Set(downloadBatches.flatMap((batch) => batch.itemIds));
+    const items = downloads.filter((item) => batchIds.has(item.id));
+    void window.api.saveQueueProgress({
+      batches: downloadBatches.map(({ id, itemIds }) => ({ id, itemIds })),
+      items,
+    });
+  }, [downloadBatches, downloads, queueProgressHydrated]);
 
   // Apply theme
   useEffect(() => {
@@ -214,22 +239,88 @@ export default function App() {
   // Initial load & IPC progress listener
   useEffect(() => {
     const init = async () => {
-      const [loadedSettings, binaries, loadedHistory] = await Promise.all([
+      const [loadedSettings, binaries, loadedHistory, loadedSavedQueue, currentDownloads, queueProgress] = await Promise.all([
         window.api.getSettings(),
         window.api.checkBinaries(),
         window.api.getHistory(),
+        window.api.getSavedQueue(),
+        window.api.getTrayDownloads(),
+        window.api.getQueueProgress(),
       ]);
       setSettings(loadedSettings);
       setBinaryStatus(binaries);
-      if (loadedSettings.saveDownloadHistory && loadedHistory.length > 0) {
-        lastSavedFinishedRef.current = loadedHistory;
-        setDownloads(loadedHistory);
+      const restoredById = new Map<string, DownloadItem>();
+      for (const item of queueProgress.items) restoredById.set(item.id, item);
+      for (const item of currentDownloads.filter(isActiveDownloadStatus)) {
+        restoredById.set(item.id, item);
       }
+      if (loadedSettings.saveDownloadHistory) {
+        for (const item of loadedHistory) restoredById.set(item.id, item);
+      }
+      const restoredDownloads = [...restoredById.values()];
+      lastSavedFinishedRef.current = loadedSettings.saveDownloadHistory
+        ? loadedHistory
+        : [];
+      setDownloads((previous) => {
+        // Keep any progress events received while the startup snapshot was loading.
+        const previousById = new Map(previous.map((item) => [item.id, item]));
+        const restoredIds = new Set(restoredDownloads.map((item) => item.id));
+        const receivedDuringLoad = previous.filter((item) => !restoredIds.has(item.id));
+        return [
+          ...receivedDuringLoad,
+          ...restoredDownloads.map((item) => previousById.get(item.id) ?? item),
+        ];
+      });
+      const activeIds = new Set(
+        currentDownloads.filter(isActiveDownloadStatus).map((item) => item.id),
+      );
+      startupActiveDownloadIdsRef.current = activeIds;
+      setDownloadBatches(
+        queueProgress.batches.map((batch) => ({
+          ...batch,
+          restored: batch.itemIds.some((id) => {
+            const item = queueProgress.items.find((entry) => entry.id === id);
+            return Boolean(item && isActiveDownloadStatus(item.status) && !activeIds.has(id));
+          }),
+        })),
+      );
+      setQueueProgressHydrated(true);
+      let queueToRestore = loadedSavedQueue;
+      if (queueToRestore.length === 0) {
+        try {
+          const legacyQueue = JSON.parse(
+            localStorage.getItem("saved-download-queue") || "[]",
+          ) as DownloadItem[];
+          if (Array.isArray(legacyQueue)) queueToRestore = legacyQueue;
+        } catch {
+          // Ignore invalid browser storage and start with the disk queue.
+        }
+      }
+      setSavedQueue(queueToRestore);
+      setSavedQueueHydrated(true);
       setHistoryHydrated(true);
     };
     init();
 
     const unsubscribe = window.api.onDownloadProgress((event) => {
+      setDownloadBatches((prev) =>
+        prev.some((batch) => batch.itemIds.includes(event.id) && batch.restored)
+          ? prev.map((batch) =>
+              batch.itemIds.includes(event.id) && batch.restored
+                ? { ...batch, restored: false }
+                : batch,
+            )
+          : prev,
+      );
+      if (
+        event.status === "completed" ||
+        event.status === "error" ||
+        event.status === "cancelled"
+      ) {
+        terminalDownloadIdsRef.current.add(event.id);
+        downloadCompletionWaitersRef.current.get(event.id)?.();
+        downloadCompletionWaitersRef.current.delete(event.id);
+      }
       setDownloads((prev) =>
         prev.map((item) => {
           if (item.id !== event.id) return item;
@@ -412,10 +503,18 @@ export default function App() {
     }
   };
 
-  const startDownload = async (overrideFileName?: string) => {
-    const cleanUrl = url.trim();
-    if (!cleanUrl || !settings.outputDir) return;
+  const handleOpenMedia = async () => {
+    const filePath = await window.api.pickPlayerMedia();
+    if (filePath) {
+      await window.api.runPlayer(filePath);
+    }
+  };
 
+  const makeDownloadItem = (
+    cleanUrl: string,
+    itemMetadata: VideoMetadata | null,
+    overrideFileName?: string,
+  ): DownloadItem => {
     const trimmedFileName = overrideFileName?.trim() || undefined;
     const id = crypto.randomUUID();
     const options: DownloadOptions = {
@@ -436,9 +535,9 @@ export default function App() {
     const newItem: DownloadItem = {
       id,
       url: cleanUrl,
-      title: trimmedFileName || metadata?.title || cleanUrl,
-      thumbnail: metadata?.thumbnail || null,
-      uploader: metadata?.uploader || "Direct URL",
+      title: trimmedFileName || itemMetadata?.title || cleanUrl,
+      thumbnail: itemMetadata?.thumbnail || null,
+      uploader: itemMetadata?.uploader || "Direct URL",
       status: "queued",
       progress: 0,
       speed: "",
@@ -452,12 +551,28 @@ export default function App() {
       createdAt: Date.now(),
     };
 
-    setDownloads((prev) => [newItem, ...prev]);
+    return newItem;
+  };
+
+  const saveCurrentToQueue = () => {
+    const cleanUrl = url.trim();
+    if (!cleanUrl || !settings.outputDir) return;
+    const item = makeDownloadItem(cleanUrl, metadata);
+    setSavedQueue((prev) =>
+      prev.some((saved) => saved.url === cleanUrl) ? prev : [...prev, item],
+    );
+  };
+
+  const launchDownload = async (
+    newItem: DownloadItem,
+    addToList = true,
+  ) => {
+    if (addToList) setDownloads((prev) => [newItem, ...prev]);
     try {
       await window.api.startDownload({
-        id,
-        url: cleanUrl,
-        options,
+        id: newItem.id,
+        url: newItem.url,
+        options: newItem.options,
         title: newItem.title,
         thumbnail: newItem.thumbnail,
         uploader: newItem.uploader,
@@ -466,9 +581,11 @@ export default function App() {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to start download";
+      downloadCompletionWaitersRef.current.get(newItem.id)?.();
+      downloadCompletionWaitersRef.current.delete(newItem.id);
       setDownloads((prev) =>
         prev.map((item) =>
-          item.id === id
+          item.id === newItem.id
             ? {
                 ...item,
                 status: "error",
@@ -483,7 +600,31 @@ export default function App() {
     }
   };
 
+  const waitForDownloadCompletion = (id: string) =>
+    new Promise<void>((resolve) => {
+      if (terminalDownloadIdsRef.current.has(id)) {
+        resolve();
+        return;
+      }
+      downloadCompletionWaitersRef.current.set(id, resolve);
+    });
+
   const handleStartDownload = async () => {
+    if (savedQueue.length > 0) {
+      const queue = savedQueue;
+      setSavedQueue([]);
+      setDownloadBatches((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), itemIds: queue.map((item) => item.id) },
+      ]);
+      setDownloads((prev) => [...queue, ...prev]);
+      for (const item of queue) {
+        const completed = waitForDownloadCompletion(item.id);
+        await launchDownload(item, false);
+        await completed;
+      }
+      return;
+    }
     const cleanUrl = url.trim();
     if (!cleanUrl || !settings.outputDir) return;
 
@@ -493,15 +634,49 @@ export default function App() {
       return;
     }
 
-    await startDownload();
+    await launchDownload(makeDownloadItem(cleanUrl, metadata));
   };
+
+  useEffect(() => {
+    if (!queueProgressHydrated || autoResumeStartedRef.current) return;
+    autoResumeStartedRef.current = true;
+
+    const resumeSavedBatches = async () => {
+      for (const batch of downloadBatches) {
+        const batchItems = batch.itemIds
+          .map((id) => downloads.find((item) => item.id === id))
+          .filter((item): item is DownloadItem => Boolean(item));
+
+        for (const item of batchItems) {
+          if (
+            item.status === "completed" ||
+            item.status === "error" ||
+            item.status === "cancelled"
+          ) {
+            continue;
+          }
+
+          const completed = waitForDownloadCompletion(item.id);
+          if (!startupActiveDownloadIdsRef.current.has(item.id)) {
+            await launchDownload(item, false);
+          }
+          await completed;
+        }
+      }
+    };
+
+    void resumeSavedBatches();
+  }, [queueProgressHydrated, downloadBatches, downloads]);
 
   const handleConfirmDownload = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const nextFileName = customFileName;
     setConfirmDownloadOpen(false);
     setCustomFileName("");
-    await startDownload(nextFileName);
+    const cleanUrl = url.trim();
+    if (cleanUrl && settings.outputDir) {
+      await launchDownload(makeDownloadItem(cleanUrl, metadata, nextFileName));
+    }
   };
 
   const handleCancel = async (id: string) => {
@@ -572,6 +747,14 @@ export default function App() {
 
   const handleRemove = (id: string) => {
     setDownloads((prev) => prev.filter((item) => item.id !== id));
+    setDownloadBatches((prev) =>
+      prev
+        .map((batch) => ({
+          ...batch,
+          itemIds: batch.itemIds.filter((itemId) => itemId !== id),
+        }))
+        .filter((batch) => batch.itemIds.length > 0),
+    );
     void window.api.removeDownload(id);
   };
 
@@ -583,6 +766,16 @@ export default function App() {
   };
 
   const handleClearCompleted = () => {
+    const removedIds = new Set(
+      downloads
+        .filter(
+          (item) =>
+            item.status === "completed" ||
+            item.status === "error" ||
+            item.status === "cancelled",
+        )
+        .map((item) => item.id),
+    );
     setDownloads((prev) =>
       prev.filter(
         (item) =>
@@ -590,6 +783,14 @@ export default function App() {
           item.status === "post-processing" ||
           item.status === "queued",
       ),
+    );
+    setDownloadBatches((prev) =>
+      prev
+        .map((batch) => ({
+          ...batch,
+          itemIds: batch.itemIds.filter((id) => !removedIds.has(id)),
+        }))
+        .filter((batch) => batch.itemIds.length > 0),
     );
     void window.api.clearFinishedDownloads();
   };
@@ -602,9 +803,21 @@ export default function App() {
   );
 
   const hiddenCount = downloads.filter((d) => d.hidden).length;
+  const batchedDownloadIds = new Set(
+    downloadBatches.flatMap((batch) => batch.itemIds),
+  );
   const visibleDownloads = showHidden
     ? downloads
     : downloads.filter((d) => !d.hidden);
+
+  const visibleDownloadBatches = downloadBatches
+    .map((batch) => ({
+      ...batch,
+      items: batch.itemIds
+        .map((id) => downloads.find((item) => item.id === id))
+        .filter((item): item is DownloadItem => Boolean(item)),
+    }))
+    .filter((batch) => batch.items.length > 0);
 
   const tabCounts: Record<DownloadTab, number> = {
     all: visibleDownloads.length,
@@ -622,6 +835,9 @@ export default function App() {
       : downloadTab === "downloading"
         ? visibleDownloads.filter((d) => isActiveDownloadStatus(d.status))
         : visibleDownloads.filter((d) => d.status === downloadTab);
+  const individualFilteredDownloads = filteredDownloads.filter(
+    (item) => !batchedDownloadIds.has(item.id),
+  );
 
   const activeTabMeta =
     DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? DOWNLOAD_TABS[0];
@@ -647,6 +863,10 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handleOpenMedia}>
+              <Film className="h-4 w-4 mr-1.5" />
+              Open File
+            </Button>
             {binaryStatus && (
               <div className="hidden sm:flex items-center gap-1.5 mr-1">
                 <Badge
@@ -787,7 +1007,15 @@ export default function App() {
               )}
 
               {/* Metadata Preview */}
-              {metadata && <MetadataPreviewCard metadata={metadata} />}
+              {metadata && (
+                <MetadataPreviewCard
+                  metadata={metadata}
+                  onSave={saveCurrentToQueue}
+                  alreadySaved={savedQueue.some(
+                    (item) => item.url === url.trim(),
+                  )}
+                />
+              )}
 
               {/* Format & Quality Controls */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1005,11 +1233,14 @@ export default function App() {
                   type="button"
                   size="lg"
                   onClick={handleStartDownload}
-                  disabled={!url.trim() || !binaryStatus?.ytDlpAvailable}
+                  disabled={
+                    (savedQueue.length === 0 && !url.trim()) ||
+                    !binaryStatus?.ytDlpAvailable
+                  }
                   className="shrink-0"
                 >
                   <Download className="h-4 w-4 mr-1.5" />
-                  Download Now
+                  {savedQueue.length > 0 ? "Download Queue" : "Download Now"}
                 </Button>
               </div>
             </CardContent>
@@ -1074,7 +1305,158 @@ export default function App() {
               </TabsList>
             </Tabs>
 
-            {filteredDownloads.length === 0 ? (
+            {visibleDownloadBatches.map((batch, batchIndex) => {
+              const currentIndex = batch.items.findIndex((item) =>
+                isActiveDownloadStatus(item.status),
+              );
+              const progressValue = Math.round(
+                batch.items.reduce(
+                  (total, item) =>
+                    total +
+                    (item.status === "completed" ? 100 : item.progress),
+                  0,
+                ) / batch.items.length,
+              );
+              const resolvedCount = batch.items.filter(
+                (item) =>
+                  item.status === "completed" ||
+                  item.status === "error" ||
+                  item.status === "cancelled",
+              ).length;
+              const paused = batch.restored && currentIndex >= 0;
+
+              return (
+                <Card key={batch.id}>
+                  <CardHeader className="space-y-3 pb-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-sm">
+                          Queue run {visibleDownloadBatches.length > 1 ? batchIndex + 1 : ""}
+                        </CardTitle>
+                        <Badge variant="secondary">
+                          {resolvedCount}/{batch.items.length} finished
+                        </Badge>
+                      </div>
+                      <Badge variant={paused ? "warning" : currentIndex >= 0 ? "default" : "success"}>
+                        {paused
+                          ? `Paused at item ${currentIndex + 1} of ${batch.items.length}`
+                          : currentIndex >= 0
+                          ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
+                          : "Queue finished"}
+                      </Badge>
+                    </div>
+                    <Progress value={progressValue} className="h-2" />
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {batch.items.map((item, index) => {
+                      const statusLabel =
+                        paused && (item.status === "downloading" || item.status === "post-processing")
+                          ? `Paused at ${item.progress.toFixed(1)}%`
+                          : item.status === "downloading"
+                          ? `Downloading ${item.progress.toFixed(1)}%`
+                          : item.status === "post-processing"
+                            ? "Processing"
+                            : item.status === "completed"
+                              ? "Completed"
+                              : item.status === "error"
+                                ? "Failed"
+                                : item.status === "cancelled"
+                                  ? "Cancelled"
+                                  : "Queued";
+                      const statusVariant =
+                        paused && (item.status === "downloading" || item.status === "post-processing")
+                          ? "warning"
+                          : item.status === "completed"
+                          ? "success"
+                          : item.status === "error"
+                            ? "destructive"
+                            : item.status === "post-processing"
+                              ? "warning"
+                              : item.status === "downloading"
+                                ? "default"
+                                : "secondary";
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center gap-3 rounded-md border bg-muted/20 p-2"
+                        >
+                          <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
+                            {index + 1}
+                          </span>
+                          {item.thumbnail && (
+                            <img
+                              src={item.thumbnail}
+                              alt=""
+                              className="h-12 w-20 rounded object-cover"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-medium">
+                              {item.title}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              {item.uploader}
+                            </div>
+                            {isActiveDownloadStatus(item.status) && (
+                              <Progress
+                                value={item.progress}
+                                className="mt-2 h-1.5"
+                              />
+                            )}
+                          </div>
+                          <Badge variant={statusVariant}>{statusLabel}</Badge>
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              );
+            })}
+
+            {savedQueue.length > 0 && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-sm">Saved queue</CardTitle>
+                    <Badge variant="secondary">{savedQueue.length}</Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => void handleStartDownload()}
+                    disabled={!settings.outputDir || !binaryStatus?.ytDlpAvailable}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Start queue
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {savedQueue.map((item, index) => (
+                    <div key={item.id} className="flex items-center gap-3 rounded-md border bg-muted/20 p-2">
+                      <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">{index + 1}</span>
+                      {item.thumbnail && <img src={item.thumbnail} alt="" className="h-12 w-20 rounded object-cover" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">{item.title}</div>
+                        <div className="truncate text-xs text-muted-foreground">{item.uploader}</div>
+                      </div>
+                      <Badge variant="outline">Queued</Badge>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSavedQueue((prev) => prev.filter((saved) => saved.id !== item.id))}
+                        aria-label={`Remove ${item.title} from queue`}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
+            {individualFilteredDownloads.length === 0 &&
+            visibleDownloadBatches.length === 0 &&
+            savedQueue.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-12 text-center">
                 <Sparkles className="h-8 w-8 text-muted-foreground/50 mb-3" />
                 <p className="text-sm font-medium">
@@ -1089,9 +1471,9 @@ export default function App() {
                   </p>
                 )}
               </div>
-            ) : (
+            ) : individualFilteredDownloads.length > 0 ? (
               <div className="space-y-3">
-                {filteredDownloads.map((item) => (
+                {individualFilteredDownloads.map((item) => (
                   <DownloadCard
                     key={item.id}
                     item={item}
@@ -1102,7 +1484,7 @@ export default function App() {
                   />
                 ))}
               </div>
-            )}
+            ) : null}
           </section>
         </main>
       </ScrollArea>

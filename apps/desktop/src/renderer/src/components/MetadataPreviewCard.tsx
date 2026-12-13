@@ -15,7 +15,13 @@ import { ButtonGroup } from "@ytd/ui";
 
 export function MetadataPreviewCard({
   metadata,
-}: React.ComponentProps<"div"> & { metadata: VideoMetadata }) {
+  onSave,
+  alreadySaved = false,
+}: React.ComponentProps<"div"> & {
+  metadata: VideoMetadata;
+  onSave: () => void;
+  alreadySaved?: boolean;
+}) {
   return (
     <div className="flex flex-col sm:flex-row gap-4 rounded-xl border bg-muted/30 p-3.5">
       {metadata.thumbnail && (
@@ -55,7 +61,9 @@ export function MetadataPreviewCard({
           )}
         </div>
         <ButtonGroup>
-          <Button>Save</Button>
+          <Button onClick={onSave} disabled={alreadySaved}>
+            {alreadySaved ? "In Download Queue" : "Add to Queue"}
+          </Button>
           <ButtonGroupSeparator />
           <DropdownMenu>
             <DropdownMenuTrigger

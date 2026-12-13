@@ -447,6 +447,13 @@ export function PlayerWindow() {
     setActiveMenu(null)
   }, [])
 
+  const handleOpenMedia = useCallback(async () => {
+    const filePath = await window.api.pickPlayerMedia()
+    if (filePath) {
+      await window.api.runPlayer(filePath)
+    }
+  }, [])
+
   // Seek bar pointer interaction
   const computeSeekPosition = useCallback(
     (clientX: number) => {
@@ -680,6 +687,17 @@ export function PlayerWindow() {
         </div>
 
         <div className="app-no-drag ml-2 flex h-full shrink-0 items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+            onClick={() => void handleOpenMedia()}
+            title="Open a video or audio file"
+          >
+            <FilePlus className="mr-1 h-3 w-3" />
+            Open
+          </Button>
           {media && (
             <div className="mr-1 flex items-center gap-1">
               <Button
@@ -759,7 +777,19 @@ export function PlayerWindow() {
         } ${!isAudio && !showHud && !hasError ? 'cursor-none' : ''}`}
       >
         {!media ? (
-          <p className="text-xs text-muted-foreground">Loading media...</p>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <Film className="h-10 w-10 text-muted-foreground/40" />
+            <div>
+              <p className="text-sm font-medium">Your player is ready</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Open a video or audio file to start playback.
+              </p>
+            </div>
+            <Button type="button" size="sm" onClick={() => void handleOpenMedia()}>
+              <FilePlus className="mr-1.5 h-3.5 w-3.5" />
+              Open media
+            </Button>
+          </div>
         ) : hasError ? (
           <div className="mx-6 flex max-w-md flex-col items-center rounded-xl border bg-card p-6 text-center shadow-lg">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">

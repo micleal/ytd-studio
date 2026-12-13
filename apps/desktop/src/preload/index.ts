@@ -54,6 +54,11 @@ export interface AboutInfo {
   viteVersion: string
 }
 
+export interface DownloadQueueProgress {
+  batches: { id: string; itemIds: string[] }[]
+  items: DownloadItem[]
+}
+
 const api = {
   getAboutInfo: (): Promise<AboutInfo> => ipcRenderer.invoke('app:get-about-info'),
   getWindowState: (): Promise<WindowState> => ipcRenderer.invoke('window:get-state'),
@@ -79,6 +84,8 @@ const api = {
   
   runPlayer: (media: string | PlayerMediaPayload): Promise<void> =>
     ipcRenderer.invoke('player:start', media),
+  openPlayer: (): Promise<void> => ipcRenderer.invoke('player:open'),
+  pickPlayerMedia: (): Promise<string | null> => ipcRenderer.invoke('player:pick-media'),
   getPlayerMedia: (): Promise<PlayerMediaState | null> =>
     ipcRenderer.invoke('player:get-media'),
   getPlayerSubtitles: (filePath: string): Promise<PlayerSubtitleTrack[]> =>
@@ -135,6 +142,20 @@ const api = {
 
   getHistory: (): Promise<DownloadItem[]> => ipcRenderer.invoke('history:get'),
   saveHistory: (items: DownloadItem[]): Promise<void> => ipcRenderer.invoke('history:save', items),
+  getSavedQueue: (): Promise<DownloadItem[]> => ipcRenderer.invoke('saved-queue:get'),
+  saveSavedQueue: (items: DownloadItem[]): Promise<void> =>
+    ipcRenderer.invoke('saved-queue:save', items),
+  onSavedQueueUpdated: (callback: (items: DownloadItem[]) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, items: DownloadItem[]) => {
+      callback(items)
+    }
+    ipcRenderer.on('saved-queue:updated', listener)
+    return () => ipcRenderer.removeListener('saved-queue:updated', listener)
+  },
+  getQueueProgress: (): Promise<DownloadQueueProgress> =>
+    ipcRenderer.invoke('download-queue-progress:get'),
+  saveQueueProgress: (snapshot: DownloadQueueProgress): Promise<void> =>
+    ipcRenderer.invoke('download-queue-progress:save', snapshot),
   clearHistory: (): Promise<void> => ipcRenderer.invoke('history:clear'),
 
   checkBinaries: (): Promise<BinaryStatus> => ipcRenderer.invoke('system:check-binaries'),
