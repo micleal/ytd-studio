@@ -89,7 +89,7 @@ export function AboutWindow() {
       {/* Content */}
       <div className="flex flex-1 flex-col items-center justify-between px-6 py-5 text-center">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+          <div className={`mb-3 flex h-12 w-12 items-center justify-center rounded-xl ${import.meta.env.DEV ? 'bg-sky-400' : 'bg-primary'} text-primary-foreground shadow-sm`}>
             <Download className="h-6 w-6" />
           </div>
           <h1 className="text-base font-semibold tracking-tight">{info?.name ?? 'YTD Studio'}</h1>

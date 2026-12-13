@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  type OpenDialogOptions,
   protocol,
   screen,
   shell,
@@ -85,6 +86,8 @@ const MEDIA_MIME_TYPES: Record<string, string> = {
   ".wav": "audio/wav",
 };
 
+const PLAYER_FILE_EXTENSIONS = new Set(Object.keys(MEDIA_MIME_TYPES));
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: MEDIA_PROTOCOL,
@@ -110,6 +113,20 @@ let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
 let currentPlayerMedia: PlayerMediaState | null = null;
 
+function getMediaFileFromArgs(args: readonly string[]): string | null {
+  for (const arg of args) {
+    if (!arg || arg.startsWith("--")) continue;
+    const filePath = resolve(arg);
+    if (!PLAYER_FILE_EXTENSIONS.has(extname(filePath).toLowerCase())) continue;
+    try {
+      if (existsSync(filePath) && statSync(filePath).isFile()) return filePath;
+    } catch {
+      // Ignore paths that disappeared or cannot be accessed.
+    }
+  }
+  return null;
+}
+
 const allowedMediaPaths = new Set<string>();
 const allowedSubtitlePaths = new Set<string>();
 const subtitleCache = new Map<string, string>();
@@ -129,9 +146,15 @@ function tintDevIcon(image: Electron.NativeImage): Electron.NativeImage {
   const bitmap = image.toBitmap();
   for (let i = 0; i < bitmap.length; i += 4) {
     const alpha = bitmap[i + 3] / 255;
-    bitmap[i] = Math.round(0xeb * alpha); // B
-    bitmap[i + 1] = Math.round(0x9a * alpha); // G
-    bitmap[i + 2] = Math.round(0x38 * alpha); // R
+    const blue = bitmap[i];
+    const green = bitmap[i + 1];
+    const red = bitmap[i + 2];
+    if (red > green * 1.2 && red > blue * 1.2) {
+      const shade = red / 255;
+      bitmap[i] = Math.round(0xf8 * shade * alpha); // B
+      bitmap[i + 1] = Math.round(0xbd * shade * alpha); // G
+      bitmap[i + 2] = Math.round(0x38 * shade * alpha); // R
+    }
   }
   return nativeImage.createFromBitmap(bitmap, { width, height });
 }
@@ -1101,7 +1124,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle("player:pick-media", async (event): Promise<string | null> => {
     const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
-    const result = await dialog.showOpenDialog(win ?? undefined, {
+    const options: OpenDialogOptions = {
       title: "Open Media File",
       properties: ["openFile"],
       filters: [
@@ -1116,7 +1139,10 @@ function registerIpcHandlers(): void {
         },
         { name: "All files", extensions: ["*"] },
       ],
-    });
+    };
+    const result = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
     return result.canceled ? null : result.filePaths[0] ?? null;
   });
 
@@ -1390,7 +1416,14 @@ const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, commandLine) => {
+    const mediaPath = process.platform === "win32"
+      ? getMediaFileFromArgs(commandLine.slice(1))
+      : null;
+    if (mediaPath) {
+      createPlayerWindow(mediaPath);
+      return;
+    }
     showMainWindow();
   });
 
@@ -1407,6 +1440,11 @@ if (!gotTheLock) {
     createTray();
     createTrayWindow();
     createWindow();
+
+    const startupMediaPath = process.platform === "win32"
+      ? getMediaFileFromArgs(process.argv.slice(1))
+      : null;
+    if (startupMediaPath) createPlayerWindow(startupMediaPath);
 
     app.on("activate", () => {
       if (!mainWindow || mainWindow.isDestroyed()) {

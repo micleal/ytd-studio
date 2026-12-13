@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import type { AppSettings, PlayerMediaState, PlayerSubtitleTrack } from '@ytd/shared'
 import { Button } from '@ytd/ui/components/button'
+import { Skeleton } from '@ytd/ui/components/skeleton'
 
 type Platform = Awaited<ReturnType<Window['api']['getWindowState']>>['platform']
 type ControlMenu = 'subtitles' | 'speed' | null
@@ -1294,8 +1295,8 @@ export function PlayerWindow() {
 
                           {subtitlesLoading ? (
                             <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-white/60">
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              <span>Detecting subtitles...</span>
+                              <Skeleton className="h-3 w-3 rounded-full" />
+                              <Skeleton className="h-3 w-28" />
                             </div>
                           ) : subtitles.length === 0 ? (
                             <div className="px-2.5 py-2 text-[11px] text-white/55">

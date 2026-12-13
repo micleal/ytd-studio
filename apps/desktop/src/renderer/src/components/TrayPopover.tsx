@@ -191,7 +191,7 @@ export function TrayPopover() {
       {/* Header */}
       <header className="flex shrink-0 items-center justify-between border-b bg-card/60 px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <div className={`flex h-6 w-6 items-center justify-center rounded-md ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground`}>
             <Download className="h-3.5 w-3.5" />
           </div>
           <span className="text-xs font-semibold tracking-tight">

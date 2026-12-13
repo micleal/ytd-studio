@@ -125,6 +125,7 @@ export type DownloadItem = typeof DownloadItemSchema.Type
 
 export const AppSettingsSchema = Schema.Struct({
   outputDir: Schema.String,
+  domainDownloadDirs: Schema.Record(Schema.String, Schema.String),
   ytDlpPath: Schema.String,
   ffmpegPath: Schema.String,
   cookiesFromBrowser: CookiesBrowserSchema,

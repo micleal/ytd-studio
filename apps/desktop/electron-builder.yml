@@ -22,6 +22,31 @@ win:
     - target: portable
       arch:
         - x64
+fileAssociations:
+  - ext: mp4
+    name: MPEG-4 Video
+    description: MPEG-4 video
+    role: viewer
+  - ext: m4v
+    name: MPEG-4 Video
+    description: MPEG-4 video
+    role: viewer
+  - ext: webm
+    name: WebM Video
+    description: WebM video
+    role: viewer
+  - ext: mkv
+    name: Matroska Video
+    description: Matroska video
+    role: viewer
+  - ext: mov
+    name: QuickTime Video
+    description: QuickTime video
+    role: viewer
+  - ext: avi
+    name: AVI Video
+    description: AVI video
+    role: viewer
 nsis:
   artifactName: YTD-Studio-Setup-${version}-${arch}.${ext}
   oneClick: false

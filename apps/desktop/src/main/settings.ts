@@ -9,6 +9,7 @@ const getSettingsFilePath = () => join(app.getPath('userData'), 'settings.json')
 export function getDefaultSettings(): AppSettings {
   return {
     outputDir: app.getPath('downloads'),
+    domainDownloadDirs: {},
     ytDlpPath: 'yt-dlp',
     ffmpegPath: 'ffmpeg',
     cookiesFromBrowser: 'none',
@@ -40,6 +41,10 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
     const parsed = JSON.parse(raw) as Record<string, unknown>
     const merged = {
       outputDir: parsed.outputDir || defaults.outputDir,
+      domainDownloadDirs:
+        parsed.domainDownloadDirs && typeof parsed.domainDownloadDirs === 'object'
+          ? { ...defaults.domainDownloadDirs, ...(parsed.domainDownloadDirs as Record<string, string>) }
+          : defaults.domainDownloadDirs,
       ytDlpPath: parsed.ytDlpPath || defaults.ytDlpPath,
       ffmpegPath: parsed.ffmpegPath || defaults.ffmpegPath,
       cookiesFromBrowser: parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,

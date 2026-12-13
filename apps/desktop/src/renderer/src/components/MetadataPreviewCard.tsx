@@ -61,7 +61,7 @@ export function MetadataPreviewCard({
           )}
         </div>
         <ButtonGroup>
-          <Button onClick={onSave} disabled={alreadySaved}>
+          <Button onClick={onSave}>
             {alreadySaved ? "In Download Queue" : "Add to Queue"}
           </Button>
           <ButtonGroupSeparator />

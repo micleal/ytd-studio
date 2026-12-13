@@ -89,7 +89,7 @@ export function TitleBar() {
         className={`flex h-full items-center gap-1 ${isMac && !isFullScreen ? 'pl-[76px]' : 'pl-2.5'}`}
       >
         {!isMac && (
-          <div className="mr-1 flex h-5 w-5 items-center justify-center rounded bg-primary text-primary-foreground">
+          <div className={`mr-1 flex h-5 w-5 items-center justify-center rounded ${import.meta.env.DEV ? 'bg-sky-400' : 'bg-primary'} text-primary-foreground`}>
             <Download className="h-3 w-3" />
           </div>
         )}

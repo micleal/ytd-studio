@@ -12,7 +12,6 @@ import {
   EyeOff,
   Film,
   FolderOpen,
-  Loader2,
   Music,
   Search,
   Settings,
@@ -20,6 +19,10 @@ import {
   CheckCircle2,
   ListVideo,
   Sparkles,
+  Play,
+  Terminal,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import type {
   AppSettings,
@@ -43,11 +46,13 @@ import {
 import { Input } from "@ytd/ui/components/input";
 import { Badge } from "@ytd/ui/components/badge";
 import { Label } from "@ytd/ui/components/label";
+import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { Switch } from "@ytd/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Progress } from "@ytd/ui/components/progress";
+import { Toaster, toast } from "@ytd/ui/components/toast";
 import {
   Select,
   SelectContent,
@@ -63,6 +68,7 @@ import {
   DialogTitle,
 } from "@ytd/ui/components/dialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { Logs } from "@/components/Logs";
 import { DownloadCard } from "@/components/DownloadCard";
 import { TitleBar } from "@/components/TitleBar";
 import { formatDuration, formatViews } from "@/lib/utils";
@@ -157,6 +163,7 @@ function isValidHttpUrl(value: string): boolean {
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>({
     outputDir: "",
+    domainDownloadDirs: {},
     ytDlpPath: "yt-dlp",
     ffmpegPath: "ffmpeg",
     cookiesFromBrowser: "none",
@@ -196,6 +203,13 @@ export default function App() {
   const [historyHydrated, setHistoryHydrated] = useState(false);
   const [savedQueueHydrated, setSavedQueueHydrated] = useState(false);
   const [queueProgressHydrated, setQueueProgressHydrated] = useState(false);
+  const [expandedBatchLogs, setExpandedBatchLogs] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [collapsedBatchItems, setCollapsedBatchItems] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [savedQueueCollapsed, setSavedQueueCollapsed] = useState(false);
   const lastSavedFinishedRef = useRef<DownloadItem[]>([]);
   const analyzeRequestIdRef = useRef(0);
   const lastAnalyzedUrlRef = useRef<string | null>(null);
@@ -259,7 +273,7 @@ export default function App() {
       setBinaryStatus(binaries);
       const restoredById = new Map<string, DownloadItem>();
       for (const item of queueProgress.items) restoredById.set(item.id, item);
-      for (const item of currentDownloads.filter(isActiveDownloadStatus)) {
+      for (const item of currentDownloads.filter((item) => isActiveDownloadStatus(item.status))) {
         restoredById.set(item.id, item);
       }
       if (loadedSettings.saveDownloadHistory) {
@@ -282,7 +296,7 @@ export default function App() {
         ];
       });
       const activeIds = new Set(
-        currentDownloads.filter(isActiveDownloadStatus).map((item) => item.id),
+        currentDownloads.filter((item) => isActiveDownloadStatus(item.status)).map((item) => item.id),
       );
       startupActiveDownloadIdsRef.current = activeIds;
       setDownloadBatches(
@@ -536,6 +550,7 @@ export default function App() {
       audioFormat,
       audioQuality,
       outputDir: settings.outputDir,
+      // Per-domain overrides are resolved against the default folder when the item is created.
       embedSubtitles,
       embedThumbnail,
       embedMetadata,
@@ -569,10 +584,20 @@ export default function App() {
   const saveCurrentToQueue = () => {
     const cleanUrl = url.trim();
     if (!cleanUrl || !settings.outputDir) return;
-    const item = makeDownloadItem(cleanUrl, metadata);
-    setSavedQueue((prev) =>
-      prev.some((saved) => saved.url === cleanUrl) ? prev : [...prev, item],
+    const alreadyQueued = savedQueue.some((saved) => saved.url === cleanUrl);
+    const alreadyDownloading = downloads.some(
+      (item) => item.url === cleanUrl && isActiveDownloadStatus(item.status),
     );
+    if (alreadyQueued || alreadyDownloading) {
+      toast.add({
+        title: "Already in queue",
+        description: "This item is already queued or currently downloading.",
+        type: "warning",
+      });
+      return;
+    }
+    const item = makeDownloadItem(cleanUrl, metadata);
+    setSavedQueue((prev) => [...prev, item]);
   };
 
   const launchDownload = async (newItem: DownloadItem, addToList = true) => {
@@ -623,8 +648,8 @@ export default function App() {
       const queue = savedQueue;
       setSavedQueue([]);
       setDownloadBatches((prev) => [
-        ...prev,
         { id: crypto.randomUUID(), itemIds: queue.map((item) => item.id) },
+        ...prev,
       ]);
       setDownloads((prev) => [...queue, ...prev]);
       for (const item of queue) {
@@ -811,7 +836,11 @@ export default function App() {
       d.status === "cancelled",
   );
 
-  const hiddenCount = downloads.filter((d) => d.hidden).length;
+  const hiddenCount =
+    downloads.filter((d) => d.hidden).length +
+    savedQueue.filter((item) => item.hidden).length;
+  const savedQueueAllHidden =
+    savedQueue.length > 0 && savedQueue.every((item) => item.hidden);
   const batchedDownloadIds = new Set(
     downloadBatches.flatMap((batch) => batch.itemIds),
   );
@@ -850,15 +879,22 @@ export default function App() {
 
   const activeTabMeta =
     DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? DOWNLOAD_TABS[0];
+  const currentUrlAlreadyQueued =
+    savedQueue.some((item) => item.url === url.trim()) ||
+    downloads.some(
+      (item) =>
+        item.url === url.trim() && isActiveDownloadStatus(item.status),
+    );
 
   return (
+    <Toaster>
     <div className="h-screen overflow-hidden bg-background text-foreground flex flex-col">
       <TitleBar />
       {/* Header */}
       <header className="shrink-0 z-20 border-b bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+            <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground shadow-xs`}>
               <Download className="h-4 w-4" />
             </div>
             <div>
@@ -866,7 +902,7 @@ export default function App() {
                 YTD Studio
               </h1>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Media downloader without the terminal
+                Simple downloads with terminal-style logs
               </p>
             </div>
           </div>
@@ -1001,7 +1037,7 @@ export default function App() {
                   }
                 >
                   {analyzing ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                    <Skeleton className="mr-1.5 h-4 w-4 rounded-full" />
                   ) : (
                     <Search className="h-4 w-4 mr-1.5" />
                   )}
@@ -1020,12 +1056,141 @@ export default function App() {
                 <MetadataPreviewCard
                   metadata={metadata}
                   onSave={saveCurrentToQueue}
-                  alreadySaved={savedQueue.some(
-                    (item) => item.url === url.trim(),
-                  )}
+                  alreadySaved={currentUrlAlreadyQueued}
                 />
               )}
-
+              {analyzing && !metadata && (
+                <div className="flex gap-4 rounded-xl border bg-muted/30 p-3.5" aria-label="Loading metadata">
+                  <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
+                  <div className="min-w-0 flex-1 space-y-2 py-1">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/3" />
+                    <Skeleton className="mt-3 h-3 w-1/2" />
+                  </div>
+                </div>
+              )}
+              {savedQueue.some((item) => item.hidden) && (
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="show-hidden-saved-queue"
+                    checked={showHidden}
+                    onCheckedChange={setShowHidden}
+                  />
+                  <Label
+                    htmlFor="show-hidden-saved-queue"
+                    className="cursor-pointer text-xs font-normal text-muted-foreground"
+                  >
+                    Show hidden queue items (
+                    {savedQueue.filter((item) => item.hidden).length})
+                  </Label>
+                </div>
+              )}
+              {savedQueue.length > 0 && (!savedQueueAllHidden || showHidden) && (
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                    <div className="flex items-center gap-2">
+                      <CardTitle className="text-sm">Saved queue</CardTitle>
+                      <Badge variant="secondary">{savedQueue.length}</Badge>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5">
+                        <Checkbox
+                          id="hide-all-saved-queue"
+                          checked={savedQueue.every((item) => item.hidden)}
+                          onCheckedChange={(checked) => {
+                            const hidden = checked === true;
+                            setSavedQueue((current) =>
+                              current.map((item) => ({ ...item, hidden })),
+                            );
+                          }}
+                        />
+                        <Label
+                          htmlFor="hide-all-saved-queue"
+                          className="cursor-pointer select-none text-xs font-normal text-muted-foreground"
+                        >
+                          Hide all
+                        </Label>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        aria-label={savedQueueCollapsed ? "Show saved queue items" : "Collapse saved queue items"}
+                        title={savedQueueCollapsed ? "Show items" : "Collapse items"}
+                        onClick={() => setSavedQueueCollapsed((collapsed) => !collapsed)}
+                      >
+                        {savedQueueCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  {!savedQueueCollapsed && (
+                    <CardContent className="space-y-1.5">
+                      {savedQueue.map((item, index) => (
+                        item.hidden && !showHidden ? null : (
+                        <div
+                          key={item.id}
+                          className="flex items-center gap-2 rounded-md border bg-muted/20 px-2 py-1"
+                        >
+                          <span className="w-5 shrink-0 text-center text-[11px] text-muted-foreground">
+                            {index + 1}
+                          </span>
+                          {item.thumbnail && (
+                            <img
+                              src={item.thumbnail}
+                              alt=""
+                              className="h-8 w-14 shrink-0 rounded object-cover"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-medium">
+                              {item.title}
+                            </div>
+                            <div className="truncate text-[11px] text-muted-foreground">
+                              {item.uploader}
+                            </div>
+                          </div>
+                          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Queued</Badge>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Checkbox
+                              id={`hide-saved-queue-${item.id}`}
+                              checked={Boolean(item.hidden)}
+                              onCheckedChange={(checked) =>
+                                setSavedQueue((current) =>
+                                  current.map((saved) =>
+                                    saved.id === item.id
+                                      ? { ...saved, hidden: checked === true }
+                                      : saved,
+                                  ),
+                                )
+                              }
+                            />
+                            <Label
+                              htmlFor={`hide-saved-queue-${item.id}`}
+                              className="cursor-pointer select-none text-[10px] font-normal text-muted-foreground"
+                            >
+                              Hide
+                            </Label>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() =>
+                              setSavedQueue((prev) =>
+                                prev.filter((saved) => saved.id !== item.id),
+                              )
+                            }
+                            aria-label={`Remove ${item.title} from queue`}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                        )
+                      ))}
+                    </CardContent>
+                  )}
+                </Card>
+              )}
               {/* Format & Quality Controls */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
@@ -1317,6 +1482,9 @@ export default function App() {
             </Tabs>
 
             {visibleDownloadBatches.map((batch, batchIndex) => {
+              const allItemsHidden = batch.items.every((item) => item.hidden);
+              if (allItemsHidden && !showHidden) return null;
+
               const currentIndex = batch.items.findIndex((item) =>
                 isActiveDownloadStatus(item.status),
               );
@@ -1365,11 +1533,65 @@ export default function App() {
                             ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
                             : "Queue finished"}
                       </Badge>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() =>
+                          setExpandedBatchLogs((current) => {
+                            const next = new Set(current);
+                            if (next.has(batch.id)) next.delete(batch.id);
+                            else next.add(batch.id);
+                            return next;
+                          })
+                        }
+                      >
+                        <Terminal className="mr-1 h-3.5 w-3.5" />
+                        {expandedBatchLogs.has(batch.id) ? "Hide logs" : "Logs"}
+                      </Button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Checkbox
+                          id={`hide-all-queue-${batch.id}`}
+                          checked={allItemsHidden}
+                          onCheckedChange={(checked) => {
+                            const hidden = checked === true;
+                            for (const item of batch.items) {
+                              if (Boolean(item.hidden) !== hidden) {
+                                handleToggleHidden(item.id, hidden);
+                              }
+                            }
+                          }}
+                        />
+                        <Label
+                          htmlFor={`hide-all-queue-${batch.id}`}
+                          className="cursor-pointer select-none text-xs font-normal text-muted-foreground"
+                        >
+                          Hide all
+                        </Label>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-label={collapsedBatchItems.has(batch.id) ? "Show queue items" : "Collapse queue items"}
+                        title={collapsedBatchItems.has(batch.id) ? "Show items" : "Collapse items"}
+                        onClick={() =>
+                          setCollapsedBatchItems((current) => {
+                            const next = new Set(current);
+                            if (next.has(batch.id)) next.delete(batch.id);
+                            else next.add(batch.id);
+                            return next;
+                          })
+                        }
+                      >
+                        {collapsedBatchItems.has(batch.id) ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </Button>
                     </div>
                     <Progress value={progressValue} className="h-2" />
                   </CardHeader>
-                  <CardContent className="space-y-2">
+                  {!collapsedBatchItems.has(batch.id) && <CardContent className="space-y-2">
                     {batch.items.map((item, index) => {
+                      if (item.hidden && !showHidden) return null;
                       const statusLabel =
                         paused &&
                         (item.status === "downloading" ||
@@ -1404,7 +1626,7 @@ export default function App() {
                       return (
                         <div
                           key={item.id}
-                          className="flex items-center gap-3 rounded-md border bg-muted/20 p-2"
+                          className="flex items-center gap-2 rounded-md border bg-muted/20 px-2 py-1.5"
                         >
                           <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
                             {index + 1}
@@ -1413,7 +1635,7 @@ export default function App() {
                             <img
                               src={item.thumbnail}
                               alt=""
-                              className="h-12 w-20 rounded object-cover"
+                              className="h-9 w-16 shrink-0 rounded object-cover"
                             />
                           )}
                           <div className="min-w-0 flex-1">
@@ -1424,85 +1646,66 @@ export default function App() {
                               {item.uploader}
                             </div>
                             {isActiveDownloadStatus(item.status) && (
-                              <Progress
-                                value={item.progress}
-                                className="mt-2 h-1.5"
-                              />
+                              <div className="mt-1 flex items-center gap-2">
+                                <Progress value={item.progress} className="h-1 flex-1" />
+                                {(item.status === "downloading" || item.status === "post-processing") && (
+                                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                                    {item.speed || "Starting..."}{item.eta ? ` · ${item.eta}` : ""}
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
-                          <Badge variant={statusVariant}>{statusLabel}</Badge>
+                          <Badge variant={statusVariant} className="shrink-0 text-[10px]">
+                            {item.status === "downloading" && !paused
+                              ? `Downloading ${item.progress.toFixed(1)}%`
+                              : statusLabel}
+                          </Badge>
+                          {item.status === "completed" && item.filePath && (
+                            <>
+                              <Button variant="outline" size="icon" className="h-7 w-7 shrink-0" title="Play" aria-label={`Play ${item.title}`} onClick={() => void window.api.runPlayer({ filePath: item.filePath!, title: item.title, uploader: item.uploader, thumbnail: item.thumbnail, mode: item.options.mode })}>
+                                <Play className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button variant="outline" size="icon" className="h-7 w-7 shrink-0" title="Show in folder" aria-label={`Show ${item.title} in folder`} onClick={() => void window.api.showInFolder(item.filePath!)}>
+                                <FolderOpen className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
+                          {item.status === "completed" && !item.filePath && (
+                            <Button variant="outline" size="icon" className="h-7 w-7 shrink-0" title="Open folder" aria-label={`Open folder for ${item.title}`} onClick={() => void window.api.openPath(item.outputDir)}>
+                              <FolderOpen className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Checkbox
+                              id={`hide-queue-download-${item.id}`}
+                              checked={Boolean(item.hidden)}
+                              onCheckedChange={(checked) =>
+                                handleToggleHidden(item.id, checked === true)
+                              }
+                            />
+                            <Label
+                              htmlFor={`hide-queue-download-${item.id}`}
+                              className="cursor-pointer select-none text-[10px] font-normal text-muted-foreground"
+                            >
+                              Hide
+                            </Label>
+                          </div>
                         </div>
                       );
                     })}
-                  </CardContent>
+                  </CardContent>}
+                  {expandedBatchLogs.has(batch.id) && (
+                    <CardContent className="pt-0">
+                      <Logs items={batch.items.map(({ title, logs }) => ({ title, logs }))} />
+                    </CardContent>
+                  )}
                 </Card>
               );
             })}
 
-            {savedQueue.length > 0 && (
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-sm">Saved queue</CardTitle>
-                    <Badge variant="secondary">{savedQueue.length}</Badge>
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() => void handleStartDownload()}
-                    disabled={
-                      !settings.outputDir || !binaryStatus?.ytDlpAvailable
-                    }
-                  >
-                    <Download className="mr-1.5 h-3.5 w-3.5" />
-                    Start queue
-                  </Button>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {savedQueue.map((item, index) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-3 rounded-md border bg-muted/20 p-2"
-                    >
-                      <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
-                        {index + 1}
-                      </span>
-                      {item.thumbnail && (
-                        <img
-                          src={item.thumbnail}
-                          alt=""
-                          className="h-12 w-20 rounded object-cover"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">
-                          {item.title}
-                        </div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {item.uploader}
-                        </div>
-                      </div>
-                      <Badge variant="outline">Queued</Badge>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setSavedQueue((prev) =>
-                            prev.filter((saved) => saved.id !== item.id),
-                          )
-                        }
-                        aria-label={`Remove ${item.title} from queue`}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-
             {individualFilteredDownloads.length === 0 &&
-            visibleDownloadBatches.length === 0 &&
-            savedQueue.length === 0 ? (
+            visibleDownloadBatches.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-12 text-center">
                 <Sparkles className="h-8 w-8 text-muted-foreground/50 mb-3" />
                 <p className="text-sm font-medium">
@@ -1593,5 +1796,6 @@ export default function App() {
         </DialogContent>
       </Dialog>
     </div>
+    </Toaster>
   );
 }
