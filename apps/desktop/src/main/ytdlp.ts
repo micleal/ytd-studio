@@ -69,7 +69,15 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
   }
 
   if (options.embedSubtitles) {
-    args.push('--write-auto-subs', '--embed-subs', '--sub-langs', 'en.*,pt.*,es.*')
+    args.push(
+      '--write-subs',
+      '--write-auto-subs',
+      '--embed-subs',
+      '--sub-langs',
+      'en.*,pt.*,es.*',
+      '--sleep-subtitles',
+      '5'
+    )
   }
 
   if (options.embedThumbnail) {
@@ -262,169 +270,192 @@ export const YtDlpServiceLive = Layer.effect(
 
         const settings = yield* settingsService.get
         const ytDlpBin = settings.ytDlpPath.trim() || 'yt-dlp'
-        const args = buildDownloadArgs(url, options, settings)
 
-        onEvent({
-          id,
-          status: 'downloading',
-          progress: 0,
-          logLine: `$ ${ytDlpBin} ${args.join(' ')}`
-        })
+        const runAttempt = (attemptOptions: DownloadOptions, allowSubtitleFallback: boolean) => {
+          const args = buildDownloadArgs(url, attemptOptions, settings)
 
-        const child = spawn(ytDlpBin, args, {
-          windowsHide: true,
-          env: {
-            ...process.env,
-            PYTHONUTF8: '1',
-            PYTHONIOENCODING: 'utf-8'
-          }
-        })
-        activeProcesses.set(id, child)
-
-        const isCurrentProcess = () => activeProcesses.get(id) === child
-
-        let finalFilePath: string | undefined
-        let lastError = ''
-
-        const handleLine = (rawLine: string, isErrorStream: boolean) => {
-          if (!isCurrentProcess()) return
-
-          const line = rawLine.trim()
-          if (!line) return
-
-          if (line.startsWith('FINAL_PATH:')) {
-            const parsedPath = parsePrintedFilePath(line.slice('FINAL_PATH:'.length))
-            if (parsedPath) {
-              finalFilePath = parsedPath
-              onEvent({ id, filePath: finalFilePath })
-            }
-            return
-          }
-
-          const progressMatch = line.match(PROGRESS_REGEX)
-          if (progressMatch) {
-            const percent = parseFloat(progressMatch[1])
-            onEvent({
-              id,
-              status: 'downloading',
-              progress: Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0,
-              totalSize: progressMatch[2],
-              speed: progressMatch[3],
-              eta: progressMatch[4]
-            })
-            return
-          }
-
-          if (
-            line.startsWith('[Merger]') ||
-            line.startsWith('[ExtractAudio]') ||
-            line.startsWith('[EmbedThumbnail]') ||
-            line.startsWith('[EmbedSubtitle]') ||
-            line.startsWith('[Metadata]') ||
-            line.startsWith('[SponsorBlock]') ||
-            line.startsWith('[ModifyChapters]') ||
-            line.startsWith('[VideoRemuxer]') ||
-            line.startsWith('[VideoConvertor]') ||
-            line.startsWith('[Fixup')
-          ) {
-            onEvent({
-              id,
-              status: 'post-processing',
-              progress: 99,
-              logLine: line
-            })
-            return
-          }
-
-          if (isErrorStream && line.toLowerCase().includes('error:')) {
-            lastError = line
-          }
-
-          onEvent({ id, logLine: line })
-        }
-
-        let stdoutBuffer = ''
-        child.stdout?.setEncoding('utf8')
-        child.stdout?.on('data', (chunk: string) => {
-          if (!isCurrentProcess()) return
-          stdoutBuffer += chunk
-          const lines = stdoutBuffer.split(/\r?\n/)
-          stdoutBuffer = lines.pop() ?? ''
-          for (const line of lines) {
-            handleLine(line, false)
-          }
-        })
-
-        let stderrBuffer = ''
-        child.stderr?.setEncoding('utf8')
-        child.stderr?.on('data', (chunk: string) => {
-          if (!isCurrentProcess()) return
-          stderrBuffer += chunk
-          const lines = stderrBuffer.split(/\r?\n/)
-          stderrBuffer = lines.pop() ?? ''
-          for (const line of lines) {
-            handleLine(line, true)
-          }
-        })
-
-        child.on('error', (err) => {
-          if (!isCurrentProcess()) return
-          activeProcesses.delete(id)
           onEvent({
             id,
-            status: 'error',
-            speed: '',
-            eta: '',
-            error: err.message,
-            logLine: `Process error: ${err.message}`
+            status: 'downloading',
+            progress: 0,
+            logLine: `$ ${ytDlpBin} ${args.join(' ')}`
           })
-        })
 
-        child.on('close', (code, signal) => {
-          if (!isCurrentProcess()) {
-            return
+          const child = spawn(ytDlpBin, args, {
+            windowsHide: true,
+            env: {
+              ...process.env,
+              PYTHONUTF8: '1',
+              PYTHONIOENCODING: 'utf-8'
+            }
+          })
+          activeProcesses.set(id, child)
+
+          const isCurrentProcess = () => activeProcesses.get(id) === child
+
+          let finalFilePath: string | undefined
+          let lastError = ''
+
+          const handleLine = (rawLine: string, isErrorStream: boolean) => {
+            if (!isCurrentProcess()) return
+
+            const line = rawLine.trim()
+            if (!line) return
+
+            if (line.startsWith('FINAL_PATH:')) {
+              const parsedPath = parsePrintedFilePath(line.slice('FINAL_PATH:'.length))
+              if (parsedPath) {
+                finalFilePath = parsedPath
+                onEvent({ id, filePath: finalFilePath })
+              }
+              return
+            }
+
+            const progressMatch = line.match(PROGRESS_REGEX)
+            if (progressMatch) {
+              const percent = parseFloat(progressMatch[1])
+              onEvent({
+                id,
+                status: 'downloading',
+                progress: Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0,
+                totalSize: progressMatch[2],
+                speed: progressMatch[3],
+                eta: progressMatch[4]
+              })
+              return
+            }
+
+            if (
+              line.startsWith('[Merger]') ||
+              line.startsWith('[ExtractAudio]') ||
+              line.startsWith('[EmbedThumbnail]') ||
+              line.startsWith('[EmbedSubtitle]') ||
+              line.startsWith('[Metadata]') ||
+              line.startsWith('[SponsorBlock]') ||
+              line.startsWith('[ModifyChapters]') ||
+              line.startsWith('[VideoRemuxer]') ||
+              line.startsWith('[VideoConvertor]') ||
+              line.startsWith('[Fixup')
+            ) {
+              onEvent({
+                id,
+                status: 'post-processing',
+                progress: 99,
+                logLine: line
+              })
+              return
+            }
+
+            if (isErrorStream && line.toLowerCase().includes('error:')) {
+              lastError = line
+            }
+
+            onEvent({ id, logLine: line })
           }
 
-          if (stdoutBuffer.trim()) {
-            handleLine(stdoutBuffer, false)
-            stdoutBuffer = ''
-          }
-          if (stderrBuffer.trim()) {
-            handleLine(stderrBuffer, true)
-            stderrBuffer = ''
-          }
+          let stdoutBuffer = ''
+          child.stdout?.setEncoding('utf8')
+          child.stdout?.on('data', (chunk: string) => {
+            if (!isCurrentProcess()) return
+            stdoutBuffer += chunk
+            const lines = stdoutBuffer.split(/\r?\n/)
+            stdoutBuffer = lines.pop() ?? ''
+            for (const line of lines) {
+              handleLine(line, false)
+            }
+          })
 
-          activeProcesses.delete(id)
+          let stderrBuffer = ''
+          child.stderr?.setEncoding('utf8')
+          child.stderr?.on('data', (chunk: string) => {
+            if (!isCurrentProcess()) return
+            stderrBuffer += chunk
+            const lines = stderrBuffer.split(/\r?\n/)
+            stderrBuffer = lines.pop() ?? ''
+            for (const line of lines) {
+              handleLine(line, true)
+            }
+          })
 
-          if (code === 0) {
-            onEvent({
-              id,
-              status: 'completed',
-              progress: 100,
-              speed: '',
-              eta: '',
-              filePath: finalFilePath,
-              logLine: 'Download finished successfully.'
-            })
-          } else if (signal) {
-            onEvent({
-              id,
-              status: 'cancelled',
-              speed: '',
-              eta: '',
-              logLine: `Process terminated (${signal}).`
-            })
-          } else {
+          child.on('error', (err) => {
+            if (!isCurrentProcess()) return
+            activeProcesses.delete(id)
             onEvent({
               id,
               status: 'error',
               speed: '',
               eta: '',
-              error: lastError || `yt-dlp exited with code ${code}`,
-              logLine: `Exited with code ${code}`
+              error: err.message,
+              logLine: `Process error: ${err.message}`
             })
-          }
-        })
+          })
+
+          child.on('close', (code, signal) => {
+            if (!isCurrentProcess()) {
+              return
+            }
+
+            if (stdoutBuffer.trim()) {
+              handleLine(stdoutBuffer, false)
+              stdoutBuffer = ''
+            }
+            if (stderrBuffer.trim()) {
+              handleLine(stderrBuffer, true)
+              stderrBuffer = ''
+            }
+
+            activeProcesses.delete(id)
+
+            const isSubtitleRateLimit =
+              allowSubtitleFallback &&
+              attemptOptions.embedSubtitles &&
+              code !== 0 &&
+              !signal &&
+              /unable to download video subtitles/i.test(lastError) &&
+              /429|too many requests/i.test(lastError)
+
+            if (isSubtitleRateLimit) {
+              onEvent({
+                id,
+                logLine:
+                  'WARNING: Subtitle download was rate-limited by YouTube (HTTP 429). Retrying download without subtitles (try again later or enable browser cookies in Settings)...'
+              })
+              runAttempt({ ...attemptOptions, embedSubtitles: false }, false)
+              return
+            }
+
+            if (code === 0) {
+              onEvent({
+                id,
+                status: 'completed',
+                progress: 100,
+                speed: '',
+                eta: '',
+                filePath: finalFilePath,
+                logLine: 'Download finished successfully.'
+              })
+            } else if (signal) {
+              onEvent({
+                id,
+                status: 'cancelled',
+                speed: '',
+                eta: '',
+                logLine: `Process terminated (${signal}).`
+              })
+            } else {
+              onEvent({
+                id,
+                status: 'error',
+                speed: '',
+                eta: '',
+                error: lastError || `yt-dlp exited with code ${code}`,
+                logLine: `Exited with code ${code}`
+              })
+            }
+          })
+        }
+
+        runAttempt(options, options.embedSubtitles)
 
         return true
       })
