@@ -39,6 +39,7 @@ import {
   buildSidecarSubtitleTrack,
   discoverSubtitlesForVideo,
   extractWebVttContent,
+  extractPgsSubtitleContent,
 } from "./subtitles";
 import { TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
@@ -108,6 +109,8 @@ let trayWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let closeToTaskbar = false;
+let startMinimizedToTray = false;
+let launchAtStartup = false;
 let pendingOpenSettings = false;
 let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
@@ -699,6 +702,26 @@ function registerMediaProtocol(): void {
         return new Response("Forbidden", { status: 403 });
       }
 
+      if (streamIndex !== null && parsed.searchParams.get("format") === "pgs") {
+        try {
+          const ffmpegBin = await getConfiguredFfmpegBin();
+          const sup = await extractPgsSubtitleContent(resolvedPath, streamIndex, ffmpegBin);
+          const origin = request.headers.get("Origin");
+          return new Response(new Uint8Array(sup), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "Cache-Control": "no-store",
+              ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+                ? { "Access-Control-Allow-Origin": origin }
+                : {}),
+            },
+          });
+        } catch {
+          return new Response("Failed to load PGS subtitle", { status: 500 });
+        }
+      }
+
       try {
         const ffmpegBin = await getConfiguredFfmpegBin();
         const vtt = await extractWebVttContent(
@@ -707,11 +730,15 @@ function registerMediaProtocol(): void {
           ffmpegBin,
           subtitleCache,
         );
+        const origin = request.headers.get("Origin");
         return new Response(vtt, {
           status: 200,
           headers: {
             "Content-Type": "text/vtt; charset=utf-8",
             "Cache-Control": "no-store",
+            ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+              ? { "Access-Control-Allow-Origin": origin }
+              : {}),
           },
         });
       } catch {
@@ -1166,6 +1193,34 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle(
+    "player:get-subtitle-content",
+    async (_event, trackId: string): Promise<string | null> => {
+      const embeddedMatch = /^embedded:(\d+)$/.exec(trackId);
+      const sidecarMatch = /^sidecar:(.+)$/.exec(trackId);
+      let filePath: string;
+      let streamIndex: number | null = null;
+
+      if (embeddedMatch && currentPlayerMedia) {
+        filePath = resolve(currentPlayerMedia.filePath);
+        streamIndex = Number(embeddedMatch[1]);
+        if (!allowedMediaPaths.has(filePath)) return null;
+      } else if (sidecarMatch) {
+        filePath = resolve(sidecarMatch[1]);
+        if (!allowedSubtitlePaths.has(filePath)) return null;
+      } else {
+        return null;
+      }
+
+      try {
+        const ffmpegBin = await getConfiguredFfmpegBin();
+        return await extractWebVttContent(filePath, streamIndex, ffmpegBin, subtitleCache);
+      } catch {
+        return null;
+      }
+    },
+  );
+
+  ipcMain.handle(
     "player:pick-subtitle",
     async (event): Promise<PlayerSubtitleTrack | null> => {
       const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
@@ -1197,6 +1252,8 @@ function registerIpcHandlers(): void {
         const settings = yield* SettingsService;
         const loaded = yield* settings.get;
         closeToTaskbar = loaded.closeToTaskbar;
+        startMinimizedToTray = loaded.startMinimizedToTray;
+        launchAtStartup = loaded.launchAtStartup;
         return loaded;
       }),
     ),
@@ -1212,6 +1269,11 @@ function registerIpcHandlers(): void {
         }),
       );
       closeToTaskbar = updated.closeToTaskbar;
+      startMinimizedToTray = updated.startMinimizedToTray;
+      launchAtStartup = updated.launchAtStartup;
+      if (process.platform === "win32") {
+        app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+      }
       broadcastSettingsChanged(updated);
       return updated;
     },
@@ -1394,6 +1456,11 @@ async function hydrateMainState(): Promise<void> {
       }),
     );
     closeToTaskbar = settings.closeToTaskbar;
+    startMinimizedToTray = settings.startMinimizedToTray;
+    launchAtStartup = settings.launchAtStartup;
+    if (process.platform === "win32") {
+      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+    }
     if (history.length > 0) {
       trayStore.initFromHistory(history);
       broadcastTrayDownloads();
@@ -1439,7 +1506,7 @@ if (!gotTheLock) {
     await hydrateMainState();
     createTray();
     createTrayWindow();
-    createWindow();
+    if (!startMinimizedToTray) createWindow();
 
     const startupMediaPath = process.platform === "win32"
       ? getMediaFileFromArgs(process.argv.slice(1))

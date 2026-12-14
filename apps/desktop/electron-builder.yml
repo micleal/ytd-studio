@@ -56,6 +56,8 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: YTD Studio
   uninstallDisplayName: YTD Studio
+  installerSidebar: build/icon.bmp
+  uninstallerSidebar: build/icon.bmp
 portable:
   artifactName: YTD-Studio-Portable-${version}-${arch}.${ext}
 mac:

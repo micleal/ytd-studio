@@ -132,7 +132,12 @@ export const AppSettingsSchema = Schema.Struct({
   theme: ThemeModeSchema,
   saveDownloadHistory: Schema.Boolean,
   autoAnalyzeUrl: Schema.Boolean,
-  closeToTaskbar: Schema.Boolean
+  closeToTaskbar: Schema.Boolean,
+  startMinimizedToTray: Schema.Boolean,
+  launchAtStartup: Schema.Boolean,
+  subtitleFontSize: Schema.Number,
+  subtitleBackgroundEnabled: Schema.Boolean,
+  subtitleColor: Schema.Union([Schema.Literal('white'), Schema.Literal('yellow')])
 })
 export type AppSettings = typeof AppSettingsSchema.Type
 
@@ -170,4 +175,5 @@ export interface PlayerSubtitleTrack {
   language: string
   src: string
   source: 'embedded' | 'sidecar'
+  format?: 'pgs'
 }

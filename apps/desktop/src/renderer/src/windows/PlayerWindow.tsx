@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
-  Captions,
   Check,
   Copy,
   ExternalLink,
@@ -27,7 +26,8 @@ import {
 } from 'lucide-react'
 import type { AppSettings, PlayerMediaState, PlayerSubtitleTrack } from '@ytd/shared'
 import { Button } from '@ytd/ui/components/button'
-import { Skeleton } from '@ytd/ui/components/skeleton'
+import { Player } from '@/components/player/Player'
+import { SubtitlesMenu } from '@/components/player/SubtitlesMenu'
 
 type Platform = Awaited<ReturnType<Window['api']['getWindowState']>>['platform']
 type ControlMenu = 'subtitles' | 'speed' | null
@@ -60,38 +60,6 @@ function formatTime(seconds: number): string {
   return `${minutes}:${paddedSecs}`
 }
 
-function extractNodeText(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent ?? ''
-  }
-  if (node.nodeName === 'BR') {
-    return '\n'
-  }
-  let result = ''
-  node.childNodes.forEach((child) => {
-    result += extractNodeText(child)
-  })
-  return result
-}
-
-function cueToDisplayText(cue: TextTrackCue): string {
-  const vttCue = cue as VTTCue
-  if (typeof vttCue.getCueAsHTML === 'function') {
-    try {
-      const fragment = vttCue.getCueAsHTML()
-      const text = extractNodeText(fragment).trim()
-      if (text) return text
-    } catch {
-      // Fallback to raw text stripping below
-    }
-  }
-  const raw = typeof vttCue.text === 'string' ? vttCue.text : ''
-  return raw
-    .replace(/<\d{2}:\d{2}:\d{2}\.\d{3}>/g, '')
-    .replace(/<\/?[^>]+>/g, '')
-    .trim()
-}
-
 export function PlayerWindow() {
   const [media, setMedia] = useState<PlayerMediaState | null>(null)
   const [platform, setPlatform] = useState<Platform>('win32')
@@ -120,12 +88,17 @@ export function PlayerWindow() {
     time: number
     percent: number
   } | null>(null)
+  const [seekThumbnail, setSeekThumbnail] = useState<string | null>(null)
+  const [seekPreviewReady, setSeekPreviewReady] = useState(false)
 
   // Subtitles state
   const [subtitles, setSubtitles] = useState<PlayerSubtitleTrack[]>([])
   const [subtitlesLoading, setSubtitlesLoading] = useState(false)
   const [activeSubtitleId, setActiveSubtitleId] = useState<string | null>(null)
-  const [activeCueLines, setActiveCueLines] = useState<string[]>([])
+  const [subtitleFontSize, setSubtitleFontSize] = useState(16)
+  const [subtitleBackgroundEnabled, setSubtitleBackgroundEnabled] = useState(true)
+  const [subtitleColor, setSubtitleColor] = useState<'white' | 'yellow'>('white')
+  const [subtitlePreferencesLoaded, setSubtitlePreferencesLoaded] = useState(false)
 
   const playerContainerRef = useRef<HTMLDivElement | null>(null)
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null)
@@ -135,6 +108,8 @@ export function PlayerWindow() {
   const clickTimeoutRef = useRef<number | null>(null)
   const isHoveringControlsRef = useRef(false)
   const lastSubtitleIdRef = useRef<string | null>(null)
+  const seekPreviewVideoRef = useRef<HTMLVideoElement | null>(null)
+  const seekPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const subtitleRequestIdRef = useRef(0)
 
@@ -142,7 +117,6 @@ export function PlayerWindow() {
     const requestId = ++subtitleRequestIdRef.current
     setSubtitles([])
     setActiveSubtitleId(null)
-    setActiveCueLines([])
     lastSubtitleIdRef.current = null
 
     if (!nextMedia || !nextMedia.exists || nextMedia.mode === 'audio') {
@@ -157,6 +131,7 @@ export function PlayerWindow() {
       setSubtitles(tracks)
       if (tracks.length > 0) {
         lastSubtitleIdRef.current = tracks[0].id
+        setActiveSubtitleId(tracks[0].id)
       }
     } catch {
       if (subtitleRequestIdRef.current !== requestId) return
@@ -176,7 +151,6 @@ export function PlayerWindow() {
     setDuration(0)
     setBufferedEnd(0)
     setActiveMenu(null)
-    setActiveCueLines([])
   }, [])
 
   useEffect(() => {
@@ -189,6 +163,10 @@ export function PlayerWindow() {
 
       setMedia(initialMedia)
       setTheme(settings.theme)
+      setSubtitleFontSize(settings.subtitleFontSize)
+      setSubtitleBackgroundEnabled(settings.subtitleBackgroundEnabled)
+      setSubtitleColor(settings.subtitleColor)
+      setSubtitlePreferencesLoaded(true)
       applyThemeMode(settings.theme)
       setPlatform(windowState.platform)
       setIsMaximized(windowState.isMaximized)
@@ -212,6 +190,9 @@ export function PlayerWindow() {
 
     const unsubscribeSettings = window.api.onSettingsChanged((nextSettings) => {
       setTheme(nextSettings.theme)
+      setSubtitleFontSize(nextSettings.subtitleFontSize)
+      setSubtitleBackgroundEnabled(nextSettings.subtitleBackgroundEnabled)
+      setSubtitleColor(nextSettings.subtitleColor)
       applyThemeMode(nextSettings.theme)
     })
 
@@ -226,6 +207,20 @@ export function PlayerWindow() {
       unsubscribeWindowState()
     }
   }, [loadSubtitlesForMedia, resetPlaybackState])
+
+  useEffect(() => {
+    if (!subtitlePreferencesLoaded) return
+    const timeout = window.setTimeout(() => {
+      void window.api
+        .updateSettings({
+          subtitleFontSize,
+          subtitleBackgroundEnabled,
+          subtitleColor
+        })
+        .catch(() => undefined)
+    }, 250)
+    return () => window.clearTimeout(timeout)
+  }, [subtitleBackgroundEnabled, subtitleColor, subtitleFontSize, subtitlePreferencesLoaded])
 
   useEffect(() => {
     if (theme !== 'system') return
@@ -306,53 +301,57 @@ export function PlayerWindow() {
     [activeSubtitleId, subtitles]
   )
 
-  // Read cues from active HTMLTextTrack in hidden mode so our custom HUD renders them cleanly
   useEffect(() => {
-    const videoEl = mediaRef.current instanceof HTMLVideoElement ? mediaRef.current : null
-    if (!videoEl || !activeSubtitleTrack) return
+    setSeekThumbnail(null)
+    setSeekPreviewReady(false)
+    if (!media || media.mode === 'audio' || !media.exists) return
 
-    const syncTrackListeners = () => {
-      const trackList = videoEl.textTracks
-      if (!trackList || trackList.length === 0) return undefined
-
-      const tracksArray = Array.from(trackList)
-      const matchedTrack =
-        tracksArray.find(
-          (t) =>
-            t.label === activeSubtitleTrack.label && t.language === activeSubtitleTrack.language
-        ) ?? tracksArray[tracksArray.length - 1]
-
-      for (const t of tracksArray) {
-        t.mode = t === matchedTrack ? 'hidden' : 'disabled'
-      }
-
-      const updateCues = () => {
-        const cues = matchedTrack.activeCues
-          ? Array.from(matchedTrack.activeCues).map(cueToDisplayText).filter(Boolean)
-          : []
-        setActiveCueLines(cues)
-      }
-
-      updateCues()
-      matchedTrack.addEventListener('cuechange', updateCues)
-      return () => {
-        matchedTrack.removeEventListener('cuechange', updateCues)
+    const video = document.createElement('video')
+    video.muted = true
+    video.preload = 'metadata'
+    video.src = media.mediaUrl
+    const captureFrame = () => {
+      const canvas = seekPreviewCanvasRef.current
+      if (!canvas || video.videoWidth === 0 || video.videoHeight === 0) return
+      const scale = Math.min(1, 240 / video.videoWidth)
+      canvas.width = Math.round(video.videoWidth * scale)
+      canvas.height = Math.round(video.videoHeight * scale)
+      const context = canvas.getContext('2d')
+      if (!context) return
+      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      try {
+        setSeekThumbnail(canvas.toDataURL('image/jpeg', 0.78))
+      } catch {
+        setSeekThumbnail(null)
       }
     }
-
-    let cleanupTrack = syncTrackListeners()
-
-    const onAddTrack = () => {
-      cleanupTrack?.()
-      cleanupTrack = syncTrackListeners()
-    }
-
-    videoEl.textTracks.addEventListener('addtrack', onAddTrack)
+    video.addEventListener('seeked', captureFrame)
+    const handleMetadata = () => setSeekPreviewReady(true)
+    video.addEventListener('loadedmetadata', handleMetadata, { once: true })
+    seekPreviewVideoRef.current = video
     return () => {
-      cleanupTrack?.()
-      videoEl.textTracks.removeEventListener('addtrack', onAddTrack)
+      video.pause()
+      video.removeEventListener('seeked', captureFrame)
+      video.removeEventListener('loadedmetadata', handleMetadata)
+      video.removeAttribute('src')
+      video.load()
+      seekPreviewVideoRef.current = null
     }
-  }, [activeSubtitleTrack])
+  }, [media])
+
+  useEffect(() => {
+    if (!hoverSeek || duration <= 0 || !seekPreviewReady) return
+    const video = seekPreviewVideoRef.current
+    if (!video || video.readyState < HTMLMediaElement.HAVE_METADATA) return
+    const frameTime = Math.min(Math.max(hoverSeek.time, 0), Math.max(0, duration - 0.1))
+    if (Math.abs(video.currentTime - frameTime) < 0.15) return
+    video.currentTime = frameTime
+  }, [duration, hoverSeek, seekPreviewReady])
+
+  const handlePgsSubtitleError = useCallback(() => {
+    setPlaybackError('Could not load this PGS subtitle track.')
+  }, [])
+
 
   const togglePlayPause = useCallback(() => {
     const el = mediaRef.current
@@ -414,12 +413,10 @@ export function PlayerWindow() {
     if (trackId !== null) {
       lastSubtitleIdRef.current = trackId
     }
-    setActiveCueLines([])
     setActiveSubtitleId(trackId)
   }, [])
 
   const toggleSubtitlesEnabled = useCallback(() => {
-    setActiveCueLines([])
     if (activeSubtitleId !== null) {
       lastSubtitleIdRef.current = activeSubtitleId
       setActiveSubtitleId(null)
@@ -445,7 +442,6 @@ export function PlayerWindow() {
       return [...prev, picked]
     })
     lastSubtitleIdRef.current = picked.id
-    setActiveCueLines([])
     setActiveSubtitleId(picked.id)
     setActiveMenu(null)
   }, [])
@@ -556,6 +552,10 @@ export function PlayerWindow() {
       } else if (lower === 'c') {
         toggleSubtitlesEnabled()
         bumpControlsVisibility()
+      } else if (event.key === '-' || event.key === '_') {
+        setSubtitleFontSize((size) => Math.max(12, size - 2))
+      } else if (event.key === '+' || event.key === '=') {
+        setSubtitleFontSize((size) => Math.min(22, size + 2))
       } else if (lower === 'f' && media?.mode !== 'audio') {
         toggleFullscreen()
       } else if (event.key === 'ArrowLeft') {
@@ -627,12 +627,17 @@ export function PlayerWindow() {
     >
       {hoverSeek && duration > 0 && (
         <div
-          className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded bg-zinc-900/95 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white shadow ring-1 ring-white/15 tabular-nums"
+          className="pointer-events-none absolute bottom-full z-50 mb-2 -translate-x-1/2 rounded-lg border border-white/15 bg-zinc-950 p-1.5 text-white shadow-xl"
           style={{
             left: `${Math.min(Math.max(hoverSeek.percent, 4), 96)}%`
           }}
         >
-          {formatTime(hoverSeek.time)}
+          {seekThumbnail && (
+            <img src={seekThumbnail} alt="" className="mb-1 block max-h-28 w-40 rounded object-contain" />
+          )}
+          <span className="block text-center font-mono text-[10px] font-medium tabular-nums">
+            {formatTime(hoverSeek.time)}
+          </span>
         </div>
       )}
 
@@ -666,6 +671,7 @@ export function PlayerWindow() {
 
   return (
     <div className="flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
+      <canvas ref={seekPreviewCanvasRef} className="hidden" aria-hidden="true" />
       {/* Window Titlebar */}
       <div className="app-drag relative z-30 flex h-9 shrink-0 items-center justify-between border-b bg-background/95">
         <div
@@ -1013,17 +1019,20 @@ export function PlayerWindow() {
           </div>
         ) : (
           <>
-            {/* Video Element */}
-            <video
-              key={media.mediaUrl}
-              ref={(node) => {
-                mediaRef.current = node
+            <Player
+              media={media}
+              activeSubtitleTrack={activeSubtitleTrack}
+              volume={volume}
+              muted={isMuted}
+              playbackRate={playbackRate}
+              subtitleFontSize={subtitleFontSize}
+              subtitleBackgroundEnabled={subtitleBackgroundEnabled}
+              subtitleColor={subtitleColor}
+              subtitleControlsVisible={showHud}
+              isDraggingSeek={isDraggingSeek}
+              onElementChange={(element) => {
+                mediaRef.current = element
               }}
-              src={media.mediaUrl}
-              autoPlay
-              playsInline
-              poster={media.thumbnail ?? undefined}
-              className="h-full w-full bg-black object-contain outline-none"
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onWaiting={() => setIsBuffering(true)}
@@ -1034,41 +1043,19 @@ export function PlayerWindow() {
                 setIsPlaying(true)
               }}
               onCanPlay={() => setIsBuffering(false)}
-              onLoadedMetadata={(e) => {
-                e.currentTarget.volume = volume
-                e.currentTarget.muted = isMuted
-                e.currentTarget.playbackRate = playbackRate
-                setDuration(e.currentTarget.duration || 0)
-              }}
-              onTimeUpdate={(e) => {
-                if (!isDraggingSeek) {
-                  setCurrentTime(e.currentTarget.currentTime)
-                }
-              }}
-              onProgress={(e) => {
-                const { buffered } = e.currentTarget
-                if (buffered.length > 0) {
-                  setBufferedEnd(buffered.end(buffered.length - 1))
-                }
+              onLoadedMetadata={(video) => setDuration(video.duration || 0)}
+              onTimeUpdate={setCurrentTime}
+              onProgress={(end) => {
+                if (end !== null) setBufferedEnd(end)
               }}
               onEnded={() => setIsPlaying(false)}
               onError={() =>
                 setPlaybackError('The built-in player could not decode this video format or codec.')
               }
-            >
-              {activeSubtitleTrack && (
-                <track
-                  key={activeSubtitleTrack.id}
-                  kind="subtitles"
-                  src={activeSubtitleTrack.src}
-                  srcLang={activeSubtitleTrack.language}
-                  label={activeSubtitleTrack.label}
-                  default
-                />
-              )}
-            </video>
+              onSubtitleError={handlePgsSubtitleError}
+            />
 
-            {/* Interactive Click Surface (Play/Pause & Double-Click Fullscreen) */}
+            {/* Keep the surface above controls for pointer input while the video paints above it. */}
             <div
               onClick={handleVideoSurfaceClick}
               onDoubleClick={handleVideoSurfaceDoubleClick}
@@ -1121,24 +1108,6 @@ export function PlayerWindow() {
                     <Play className="ml-1 h-7 w-7 fill-current" />
                   </button>
                 )}
-              </div>
-            )}
-
-            {/* Custom Subtitle Overlay */}
-            {activeSubtitleTrack && activeCueLines.length > 0 && (
-              <div
-                className={`pointer-events-none absolute inset-x-6 z-20 flex flex-col items-center gap-1 text-center transition-[bottom] duration-200 ${
-                  showHud ? 'bottom-24' : 'bottom-7'
-                }`}
-              >
-                {activeCueLines.map((cueText, idx) => (
-                  <span
-                    key={idx}
-                    className="max-w-3xl whitespace-pre-line rounded-md bg-black/75 px-3 py-1 text-sm font-medium leading-snug text-white shadow-lg backdrop-blur-xs sm:text-base"
-                  >
-                    {cueText}
-                  </span>
-                ))}
               </div>
             )}
 
@@ -1234,119 +1203,22 @@ export function PlayerWindow() {
 
                 {/* Right Controls */}
                 <div className="flex items-center gap-1">
-                  {/* Subtitles Menu & Toggle */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setActiveMenu((m) => (m === 'subtitles' ? null : 'subtitles'))}
-                      aria-label="Subtitles"
-                      aria-expanded={activeMenu === 'subtitles'}
-                      title="Subtitles (C)"
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
-                        activeSubtitleTrack
-                          ? 'bg-primary/25 text-white ring-1 ring-primary/60 hover:bg-primary/35'
-                          : 'text-white/85 hover:bg-white/15 hover:text-white'
-                      }`}
-                    >
-                      <Captions className="h-4 w-4" />
-                      {activeSubtitleTrack && (
-                        <span className="hidden max-w-20 truncate text-[11px] sm:inline">
-                          {activeSubtitleTrack.language !== 'und'
-                            ? activeSubtitleTrack.language.toUpperCase()
-                            : activeSubtitleTrack.label}
-                        </span>
-                      )}
-                    </button>
-
-                    {activeMenu === 'subtitles' && (
-                      <div className="absolute right-0 bottom-full z-40 mb-2.5 w-64 overflow-hidden rounded-xl border border-white/15 bg-zinc-950/95 text-white shadow-2xl backdrop-blur-md">
-                        {/* Header with Activate / Deactivate Switch */}
-                        <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-                          <span className="text-xs font-semibold text-white/90">Subtitles</span>
-                          <button
-                            type="button"
-                            disabled={subtitles.length === 0}
-                            onClick={toggleSubtitlesEnabled}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                              activeSubtitleTrack
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-white/10 text-white/75 hover:bg-white/20'
-                            }`}
-                          >
-                            {activeSubtitleTrack ? 'Active' : 'Off'}
-                          </button>
-                        </div>
-
-                        {/* Track Selector List */}
-                        <div className="max-h-52 overflow-y-auto p-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              selectSubtitleTrack(null)
-                              setActiveMenu(null)
-                            }}
-                            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-white/90 transition-colors hover:bg-white/10"
-                          >
-                            <span>Off</span>
-                            {activeSubtitleId === null && (
-                              <Check className="h-3.5 w-3.5 text-primary" />
-                            )}
-                          </button>
-
-                          {subtitlesLoading ? (
-                            <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-white/60">
-                              <Skeleton className="h-3 w-3 rounded-full" />
-                              <Skeleton className="h-3 w-28" />
-                            </div>
-                          ) : subtitles.length === 0 ? (
-                            <div className="px-2.5 py-2 text-[11px] text-white/55">
-                              No embedded or local subtitles found.
-                            </div>
-                          ) : (
-                            subtitles.map((track) => {
-                              const isSelected = track.id === activeSubtitleId
-                              return (
-                                <button
-                                  key={track.id}
-                                  type="button"
-                                  onClick={() => {
-                                    selectSubtitleTrack(track.id)
-                                    setActiveMenu(null)
-                                  }}
-                                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-white/90 transition-colors hover:bg-white/10"
-                                >
-                                  <div className="min-w-0 flex-1">
-                                    <p className="truncate font-medium">{track.label}</p>
-                                    <p className="truncate text-[10px] text-white/50">
-                                      {track.source === 'embedded' ? 'Embedded' : 'File'}
-                                      {track.language && track.language !== 'und'
-                                        ? ` • ${track.language}`
-                                        : ''}
-                                    </p>
-                                  </div>
-                                  {isSelected && (
-                                    <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
-                                  )}
-                                </button>
-                              )
-                            })
-                          )}
-                        </div>
-
-                        {/* Load External Subtitle File */}
-                        <div className="border-t border-white/10 p-1">
-                          <button
-                            type="button"
-                            onClick={() => void handleLoadExternalSubtitle()}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-                          >
-                            <FilePlus className="h-3.5 w-3.5 text-white/70" />
-                            <span>Load subtitle file...</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <SubtitlesMenu
+                    tracks={subtitles}
+                    activeTrack={activeSubtitleTrack}
+                    activeTrackId={activeSubtitleId}
+                    backgroundEnabled={subtitleBackgroundEnabled}
+                    subtitleColor={subtitleColor}
+                    open={activeMenu === 'subtitles'}
+                    loading={subtitlesLoading}
+                    onToggleMenu={() => setActiveMenu((menu) => (menu === 'subtitles' ? null : 'subtitles'))}
+                    onToggleSubtitles={toggleSubtitlesEnabled}
+                    onSelectTrack={selectSubtitleTrack}
+                    onLoadExternalSubtitle={() => void handleLoadExternalSubtitle()}
+                    onCloseMenu={() => setActiveMenu(null)}
+                    onBackgroundEnabledChange={setSubtitleBackgroundEnabled}
+                    onSubtitleColorChange={setSubtitleColor}
+                  />
 
                   {/* Playback Speed */}
                   <div className="relative">

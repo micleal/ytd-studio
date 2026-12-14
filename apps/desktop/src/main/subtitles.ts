@@ -31,6 +31,7 @@ const TEXT_SUBTITLE_CODECS = new Set([
   'subviewer1',
   'vplayer'
 ])
+const PGS_SUBTITLE_CODECS = new Set(['hdmv_pgs_subtitle', 'pgs'])
 
 const ISO_639_2_TO_1: Record<string, string> = {
   ara: 'ar',
@@ -126,6 +127,7 @@ interface ProbedStream {
   language: string
   codec: string
   title?: string
+  format: 'text' | 'pgs'
 }
 
 export function parseFfmpegSubtitleStreams(stderr: string): ProbedStream[] {
@@ -145,7 +147,8 @@ export function parseFfmpegSubtitleStreams(stderr: string): ProbedStream[] {
       current = {
         streamIndex: Number(streamMatch[1]),
         language: streamMatch[2]?.trim() || 'und',
-        codec: streamMatch[3].trim().toLowerCase()
+        codec: streamMatch[3].trim().toLowerCase(),
+        format: 'text'
       }
       inMetadata = false
       continue
@@ -187,7 +190,12 @@ export function parseFfmpegSubtitleStreams(stderr: string): ProbedStream[] {
     streams.push(current)
   }
 
-  return streams.filter((s) => TEXT_SUBTITLE_CODECS.has(s.codec))
+  return streams
+    .filter((s) => TEXT_SUBTITLE_CODECS.has(s.codec) || PGS_SUBTITLE_CODECS.has(s.codec))
+    .map((s) => ({
+      ...s,
+      format: PGS_SUBTITLE_CODECS.has(s.codec) ? ('pgs' as const) : ('text' as const)
+    }))
 }
 
 async function runFfmpegProbeStderr(ffmpegBin: string, filePath: string): Promise<string> {
@@ -274,8 +282,9 @@ export async function discoverSubtitlesForVideo(
       id: `embedded:${stream.streamIndex}`,
       label,
       language: stream.language,
-      src: `${mediaProtocol}://local/subtitle?path=${encodeURIComponent(resolvedVideo)}&stream=${stream.streamIndex}`,
-      source: 'embedded'
+      src: `${mediaProtocol}://local/subtitle?path=${encodeURIComponent(resolvedVideo)}&stream=${stream.streamIndex}${stream.format === 'pgs' ? '&format=pgs' : ''}`,
+      source: 'embedded',
+      ...(stream.format === 'pgs' ? { format: 'pgs' as const } : {})
     })
   })
 
@@ -308,6 +317,32 @@ export async function discoverSubtitlesForVideo(
   }
 
   return tracks
+}
+
+export async function extractPgsSubtitleContent(
+  targetPath: string,
+  streamIndex: number,
+  ffmpegBin: string
+): Promise<Buffer> {
+  const resolved = resolve(targetPath)
+  const { stdout } = await execFileAsync(
+    ffmpegBin,
+    [
+      '-v',
+      'error',
+      '-i',
+      resolved,
+      '-map',
+      `0:${streamIndex}`,
+      '-c:s',
+      'copy',
+      '-f',
+      'sup',
+      'pipe:1'
+    ],
+    { windowsHide: true, encoding: 'buffer', maxBuffer: 1024 * 1024 * 100 }
+  )
+  return stdout as Buffer
 }
 
 export async function extractWebVttContent(

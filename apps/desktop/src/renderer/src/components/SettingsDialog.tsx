@@ -109,6 +109,8 @@ function SettingsForm({
   const [saveDownloadHistory, setSaveDownloadHistory] = useState(settings.saveDownloadHistory)
   const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl)
   const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar)
+  const [startMinimizedToTray, setStartMinimizedToTray] = useState(settings.startMinimizedToTray)
+  const [launchAtStartup, setLaunchAtStartup] = useState(settings.launchAtStartup)
   const [checking, setChecking] = useState(false)
 
   const handleBrowse = async () => {
@@ -137,7 +139,9 @@ function SettingsForm({
       theme,
       saveDownloadHistory,
       autoAnalyzeUrl,
-      closeToTaskbar
+      closeToTaskbar,
+      startMinimizedToTray,
+      launchAtStartup
     })
     onClose()
   }
@@ -334,6 +338,38 @@ function SettingsForm({
             id="save-download-history"
             checked={saveDownloadHistory}
             onCheckedChange={setSaveDownloadHistory}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="launch-at-startup" className="cursor-pointer">
+              Launch at Windows startup
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Start YTD Studio when you sign in to Windows.
+            </p>
+          </div>
+          <Switch
+            id="launch-at-startup"
+            checked={launchAtStartup}
+            onCheckedChange={setLaunchAtStartup}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="start-minimized-to-tray" className="cursor-pointer">
+              Start minimized to tray
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Start the app in the system tray without showing the main window.
+            </p>
+          </div>
+          <Switch
+            id="start-minimized-to-tray"
+            checked={startMinimizedToTray}
+            onCheckedChange={setStartMinimizedToTray}
           />
         </div>
 

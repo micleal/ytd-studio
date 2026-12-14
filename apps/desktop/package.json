@@ -2,7 +2,7 @@
   "name": "@ytd/desktop",
   "displayName": "YTD Studio",
   "productName": "YTD Studio (Alpha)",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "private": true,
   "description": "A modern desktop UI for yt-dlp built with Electron, Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Effect",
   "license": "MIT",
@@ -30,7 +30,8 @@
   "dependencies": {
     "@ytd/shared": "workspace:*",
     "@ytd/ui": "workspace:*",
-    "effect": "beta",
+    "effect": "catalog:",
+    "libpgs": "^0.9.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
@@ -45,7 +46,7 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^3.1.0",
     "tailwindcss": "^4.1.7",
-    "typescript": "^5.8.3",
+    "typescript": "catalog:",
     "vite": "^6.3.5"
   }
 }

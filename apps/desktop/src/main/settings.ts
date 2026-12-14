@@ -16,7 +16,12 @@ export function getDefaultSettings(): AppSettings {
     theme: 'dark',
     saveDownloadHistory: true,
     autoAnalyzeUrl: true,
-    closeToTaskbar: false
+    closeToTaskbar: false,
+    startMinimizedToTray: false,
+    launchAtStartup: false,
+    subtitleFontSize: 16,
+    subtitleBackgroundEnabled: true,
+    subtitleColor: 'white'
   }
 }
 
@@ -58,7 +63,27 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
           ? parsed.autoAnalyzeUrl
           : defaults.autoAnalyzeUrl,
       closeToTaskbar:
-        typeof parsed.closeToTaskbar === 'boolean' ? parsed.closeToTaskbar : defaults.closeToTaskbar
+        typeof parsed.closeToTaskbar === 'boolean' ? parsed.closeToTaskbar : defaults.closeToTaskbar,
+      startMinimizedToTray:
+        typeof parsed.startMinimizedToTray === 'boolean'
+          ? parsed.startMinimizedToTray
+          : defaults.startMinimizedToTray,
+      launchAtStartup:
+        typeof parsed.launchAtStartup === 'boolean'
+          ? parsed.launchAtStartup
+          : defaults.launchAtStartup,
+      subtitleFontSize:
+        typeof parsed.subtitleFontSize === 'number' && Number.isFinite(parsed.subtitleFontSize)
+          ? Math.min(22, Math.max(12, parsed.subtitleFontSize))
+          : defaults.subtitleFontSize,
+      subtitleBackgroundEnabled:
+        typeof parsed.subtitleBackgroundEnabled === 'boolean'
+          ? parsed.subtitleBackgroundEnabled
+          : defaults.subtitleBackgroundEnabled,
+      subtitleColor:
+        parsed.subtitleColor === 'yellow' || parsed.subtitleColor === 'white'
+          ? parsed.subtitleColor
+          : defaults.subtitleColor
     }
     return Schema.decodeUnknownSync(AppSettingsSchema)(merged)
   } catch {
