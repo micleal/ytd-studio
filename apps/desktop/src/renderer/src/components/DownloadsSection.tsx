@@ -17,7 +17,7 @@ import { Checkbox } from '@ytd/ui/components/checkbox'
 import { Label } from '@ytd/ui/components/label'
 import { Progress } from '@ytd/ui/components/progress'
 import { Tabs, TabsList, TabsTrigger } from '@ytd/ui/components/tabs'
-import { Logs } from '@/components/Logs'
+import { LogBox } from '@/components/LogBox'
 import { DownloadCard } from '@/components/DownloadCard'
 
 type DownloadTab = 'all' | 'downloading' | 'completed' | 'cancelled' | 'error'
@@ -359,7 +359,7 @@ export function DownloadsSection({
             )}
             {expandedBatchLogs.has(batch.id) && (
               <CardContent className="pt-0">
-                <Logs items={batch.items.map(({ title, logs }) => ({ title, logs }))} />
+                <LogBox items={batch.items.map(({ title, logs }) => ({ title, logs }))} />
               </CardContent>
             )}
           </Card>

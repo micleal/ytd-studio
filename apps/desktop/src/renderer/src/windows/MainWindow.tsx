@@ -5,13 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  ClipboardPaste,
-  Download,
-  FolderOpen,
-  Search,
-  AlertTriangle,
-} from "lucide-react";
+import { FolderOpen, AlertTriangle } from "lucide-react";
 import type {
   AppSettings,
   AudioFormat,
@@ -31,21 +25,23 @@ import {
   CardHeader,
   CardTitle,
 } from "@ytd/ui/components/card";
-import { Input } from "@ytd/ui/components/input";
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Toaster, toast } from "@ytd/ui/components/toast";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
-import { MetadataPreviewCard } from "@/components/MetadataPreviewCard";
-import { DownloadFormatOptions } from "@/components/DownloadFormatOptions";
-import { SavedQueue } from "@/components/SavedQueue";
+import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
+import { ComposerToolbar } from "@/components/downloader/ComposerToolbar";
+import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
+import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
+import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
 import { MainHeader } from "@/components/MainHeader";
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
 import { DownloadsSection } from "@/components/DownloadsSection";
 
 type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
 type DownloadBatch = { id: string; itemIds: string[]; restored?: boolean };
+const METADATA_HISTORY_STORAGE_KEY = "analyzed-metadata-history";
 
 const DOWNLOAD_TABS: ReadonlyArray<{
   value: DownloadTab;
@@ -91,6 +87,21 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function defaultSubtitleSelection(
+  tracks: VideoMetadata["subtitleTracks"],
+  current: string[] = [],
+): string[] {
+  const availableKeys = new Set(tracks.map(subtitleTrackKey));
+  const retained = current.filter((key) => availableKeys.has(key));
+  if (retained.length > 0) return retained;
+  const preferred =
+    tracks.find(
+      (track) =>
+        track.source === "write" && /^en(?:[-_]|$)/i.test(track.language),
+    ) ?? tracks.find((track) => track.source === "write");
+  return preferred ? [subtitleTrackKey(preferred)] : [];
+}
+
 export default function MainWindow() {
   const [settings, setSettings] = useState<AppSettings>({
     outputDir: "",
@@ -106,7 +117,7 @@ export default function MainWindow() {
     launchAtStartup: false,
     subtitleFontSize: 16,
     subtitleBackgroundEnabled: true,
-    subtitleColor: 'white',
+    subtitleColor: "white",
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -118,6 +129,20 @@ export default function MainWindow() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
+  const [metadataHistory, setMetadataHistory] = useState<VideoMetadata[]>(
+    () => {
+      try {
+        const parsed: unknown = JSON.parse(
+          localStorage.getItem(METADATA_HISTORY_STORAGE_KEY) || "[]",
+        );
+        return Array.isArray(parsed)
+          ? (parsed as VideoMetadata[]).slice(0, 20)
+          : [];
+      } catch {
+        return [];
+      }
+    },
+  );
   const [savedQueue, setSavedQueue] = useState<DownloadItem[]>([]);
 
   const [mode, setMode] = useState<DownloadMode>("video");
@@ -126,6 +151,9 @@ export default function MainWindow() {
   const [audioFormat, setAudioFormat] = useState<AudioFormat>("mp3");
   const [audioQuality, setAudioQuality] = useState<AudioQuality>("0");
   const [embedSubtitles, setEmbedSubtitles] = useState(false);
+  const [selectedSubtitleTracks, setSelectedSubtitleTracks] = useState<
+    string[]
+  >([]);
   const [embedThumbnail, setEmbedThumbnail] = useState(true);
   const [embedMetadata, setEmbedMetadata] = useState(true);
   const [sponsorBlock, setSponsorBlock] = useState(false);
@@ -149,6 +177,7 @@ export default function MainWindow() {
   const lastSavedFinishedRef = useRef<DownloadItem[]>([]);
   const analyzeRequestIdRef = useRef(0);
   const lastAnalyzedUrlRef = useRef<string | null>(null);
+  const skipAutoAnalyzeUrlRef = useRef<string | null>(null);
   const downloadCompletionWaitersRef = useRef(new Map<string, () => void>());
   const terminalDownloadIdsRef = useRef(new Set<string>());
   const startupActiveDownloadIdsRef = useRef(new Set<string>());
@@ -158,6 +187,17 @@ export default function MainWindow() {
     if (!savedQueueHydrated) return;
     void window.api.saveSavedQueue(savedQueue);
   }, [savedQueue, savedQueueHydrated]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        METADATA_HISTORY_STORAGE_KEY,
+        JSON.stringify(metadataHistory),
+      );
+    } catch {
+      // Keep analyzed history available for the current session if storage is unavailable.
+    }
+  }, [metadataHistory]);
 
   useEffect(() => {
     if (!queueProgressHydrated) return;
@@ -209,7 +249,9 @@ export default function MainWindow() {
       setBinaryStatus(binaries);
       const restoredById = new Map<string, DownloadItem>();
       for (const item of queueProgress.items) restoredById.set(item.id, item);
-      for (const item of currentDownloads.filter((item) => isActiveDownloadStatus(item.status))) {
+      for (const item of currentDownloads.filter((item) =>
+        isActiveDownloadStatus(item.status),
+      )) {
         restoredById.set(item.id, item);
       }
       if (loadedSettings.saveDownloadHistory) {
@@ -232,7 +274,9 @@ export default function MainWindow() {
         ];
       });
       const activeIds = new Set(
-        currentDownloads.filter((item) => isActiveDownloadStatus(item.status)).map((item) => item.id),
+        currentDownloads
+          .filter((item) => isActiveDownloadStatus(item.status))
+          .map((item) => item.id),
       );
       startupActiveDownloadIdsRef.current = activeIds;
       setDownloadBatches(
@@ -399,6 +443,15 @@ export default function MainWindow() {
       const info = await window.api.fetchMetadata(cleanUrl);
       if (analyzeRequestIdRef.current !== requestId) return;
       setMetadata(info);
+      setSelectedSubtitleTracks((current) =>
+        defaultSubtitleSelection(info.subtitleTracks, current),
+      );
+      setMetadataHistory((current) =>
+        [
+          info,
+          ...current.filter((entry) => entry.webpageUrl !== info.webpageUrl),
+        ].slice(0, 20),
+      );
       setDownloadPlaylist(info.isPlaylist);
     } catch (err) {
       if (analyzeRequestIdRef.current !== requestId) return;
@@ -412,9 +465,33 @@ export default function MainWindow() {
     }
   }, []);
 
+  const handleSelectMetadataHistory = (entry: VideoMetadata) => {
+    analyzeRequestIdRef.current += 1;
+    lastAnalyzedUrlRef.current = entry.webpageUrl;
+    skipAutoAnalyzeUrlRef.current = entry.webpageUrl;
+    setUrl(entry.webpageUrl);
+    setMetadata(entry);
+    setAnalyzeError(null);
+    setAnalyzing(false);
+    setDownloadPlaylist(entry.isPlaylist);
+    setSelectedSubtitleTracks((current) =>
+      defaultSubtitleSelection(entry.subtitleTracks, current),
+    );
+  };
+
+  const handleDeleteMetadataHistory = (webpageUrl: string) => {
+    setMetadataHistory((current) =>
+      current.filter((entry) => entry.webpageUrl !== webpageUrl),
+    );
+  };
+
   // Auto-analyze valid URLs when enabled
   useEffect(() => {
     const cleanUrl = url.trim();
+    if (cleanUrl && skipAutoAnalyzeUrlRef.current === cleanUrl) {
+      skipAutoAnalyzeUrlRef.current = null;
+      return;
+    }
     if (
       !cleanUrl ||
       !settings.autoAnalyzeUrl ||
@@ -488,6 +565,10 @@ export default function MainWindow() {
       outputDir: settings.outputDir,
       // Per-domain overrides are resolved against the default folder when the item is created.
       embedSubtitles,
+      subtitleTracks:
+        itemMetadata?.subtitleTracks.filter((track) =>
+          selectedSubtitleTracks.includes(subtitleTrackKey(track)),
+        ) ?? [],
       embedThumbnail,
       embedMetadata,
       sponsorBlock,
@@ -818,254 +899,221 @@ export default function MainWindow() {
   const currentUrlAlreadyQueued =
     savedQueue.some((item) => item.url === url.trim()) ||
     downloads.some(
-      (item) =>
-        item.url === url.trim() && isActiveDownloadStatus(item.status),
+      (item) => item.url === url.trim() && isActiveDownloadStatus(item.status),
     );
 
   return (
     <Toaster>
-    <div className="h-screen overflow-hidden bg-background text-foreground flex flex-col">
-      <TitleBar />
-      <MainHeader
-        binaryStatus={binaryStatus}
-        onOpenMedia={() => void handleOpenMedia()}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
+      <div className="h-screen overflow-hidden bg-background text-foreground flex flex-col">
+        <TitleBar />
+        <MainHeader
+          binaryStatus={binaryStatus}
+          onOpenMedia={() => void handleOpenMedia()}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
 
-      <ScrollArea className="flex-1 min-h-0">
-        <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
-          {/* Missing yt-dlp alert */}
-          {binaryStatus && !binaryStatus.ytDlpAvailable && (
-            <div className="flex items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-              <div className="flex items-center gap-3">
-                <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
-                <div>
-                  <p className="font-medium text-destructive">
-                    yt-dlp was not found on your system
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Install yt-dlp (e.g.{" "}
-                    <code className="font-mono">
-                      winget install yt-dlp.yt-dlp
-                    </code>
-                    ) or set its path in Settings.
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSettingsOpen(true)}
-              >
-                Configure
-              </Button>
-            </div>
-          )}
-
-          {/* Composer Card */}
-          <Card>
-            <CardHeader className="pb-4">
-              <CardTitle className="text-base">New Download</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {/* URL Bar */}
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    value={url}
-                    onChange={(e) => {
-                      const nextUrl = e.target.value;
-                      const trimmed = nextUrl.trim();
-                      setUrl(nextUrl);
-                      if (!trimmed) {
-                        analyzeRequestIdRef.current += 1;
-                        lastAnalyzedUrlRef.current = null;
-                        setAnalyzing(false);
-                        setAnalyzeError(null);
-                        setMetadata(null);
-                      } else if (trimmed !== lastAnalyzedUrlRef.current) {
-                        setAnalyzeError(null);
-                        if (metadata && trimmed !== metadata.webpageUrl) {
-                          setMetadata(null);
-                        }
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAnalyze();
-                    }}
-                    placeholder="Paste a YouTube, Twitch, Vimeo, or any yt-dlp supported URL..."
-                    className="h-10 pr-10"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1 top-0.5 h-9 w-9 text-muted-foreground"
-                    onClick={handlePaste}
-                    title="Paste from clipboard"
-                  >
-                    <ClipboardPaste className="h-4 w-4" />
-                  </Button>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-10 px-4"
-                  onClick={() => handleAnalyze()}
-                  disabled={
-                    !url.trim() || analyzing || !binaryStatus?.ytDlpAvailable
-                  }
-                >
-                  {analyzing ? (
-                    <Skeleton className="mr-1.5 h-4 w-4 rounded-full" />
-                  ) : (
-                    <Search className="h-4 w-4 mr-1.5" />
-                  )}
-                  Analyze
-                </Button>
-              </div>
-
-              {analyzeError && (
-                <p className="text-xs text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono">
-                  {analyzeError}
-                </p>
-              )}
-
-              {/* Metadata Preview */}
-              {metadata && (
-                <MetadataPreviewCard
-                  metadata={metadata}
-                  onSave={saveCurrentToQueue}
-                  alreadySaved={currentUrlAlreadyQueued}
-                />
-              )}
-              {analyzing && !metadata && (
-                <div className="flex gap-4 rounded-xl border bg-muted/30 p-3.5" aria-label="Loading metadata">
-                  <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
-                  <div className="min-w-0 flex-1 space-y-2 py-1">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-1/3" />
-                    <Skeleton className="mt-3 h-3 w-1/2" />
+        <ScrollArea className="flex-1 min-h-0">
+          <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
+            {/* Missing yt-dlp alert */}
+            {binaryStatus && !binaryStatus.ytDlpAvailable && (
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
+                  <div>
+                    <p className="font-medium text-destructive">
+                      yt-dlp was not found on your system
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Install yt-dlp (e.g.{" "}
+                      <code className="font-mono">
+                        winget install yt-dlp.yt-dlp
+                      </code>
+                      ) or set its path in Settings.
+                    </p>
                   </div>
                 </div>
-              )}
-              <SavedQueue
-                savedQueue={savedQueue}
-                savedQueueAllHidden={savedQueueAllHidden}
-                showHidden={showHidden}
-                onShowHiddenChange={setShowHidden}
-                onSavedQueueChange={setSavedQueue}
-                collapsed={savedQueueCollapsed}
-                onCollapsedChange={setSavedQueueCollapsed}
-              />
-              <DownloadFormatOptions
-                mode={mode}
-                onModeChange={setMode}
-                videoQuality={videoQuality}
-                onVideoQualityChange={setVideoQuality}
-                videoFormat={videoFormat}
-                onVideoFormatChange={setVideoFormat}
-                audioFormat={audioFormat}
-                onAudioFormatChange={setAudioFormat}
-                audioQuality={audioQuality}
-                onAudioQualityChange={setAudioQuality}
-                embedThumbnail={embedThumbnail}
-                onEmbedThumbnailChange={setEmbedThumbnail}
-                embedMetadata={embedMetadata}
-                onEmbedMetadataChange={setEmbedMetadata}
-                embedSubtitles={embedSubtitles}
-                onEmbedSubtitlesChange={setEmbedSubtitles}
-                sponsorBlock={sponsorBlock}
-                onSponsorBlockChange={setSponsorBlock}
-                downloadPlaylist={downloadPlaylist}
-                onDownloadPlaylistChange={setDownloadPlaylist}
-              />
-
-              {/* Destination & Primary Action */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleBrowseOutputDir}
-                    className="shrink-0"
-                  >
-                    <FolderOpen className="h-4 w-4 mr-1.5" />
-                    Save To
-                  </Button>
-                  <span
-                    className="truncate text-xs text-muted-foreground font-mono"
-                    title={settings.outputDir}
-                  >
-                    {settings.outputDir || (
-                      <Skeleton className="animate-bounce" />
-                    )}
-                  </span>
-                </div>
-
                 <Button
-                  type="button"
-                  size="lg"
-                  onClick={handleStartDownload}
-                  disabled={
-                    (savedQueue.length === 0 && !url.trim()) ||
-                    !binaryStatus?.ytDlpAvailable
-                  }
-                  className="shrink-0"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSettingsOpen(true)}
                 >
-                  <Download className="h-4 w-4 mr-1.5" />
-                  {savedQueue.length > 0 ? "Download Queue" : "Download Now"}
+                  Configure
                 </Button>
               </div>
-            </CardContent>
-          </Card>
+            )}
 
-          <DownloadsSection
-            downloads={downloads}
-            visibleDownloads={visibleDownloads}
-            visibleDownloadBatches={visibleDownloadBatches}
-            individualFilteredDownloads={individualFilteredDownloads}
-            tabCounts={tabCounts}
-            downloadTab={downloadTab}
-            setDownloadTab={setDownloadTab}
-            activeTabMeta={activeTabMeta}
-            hiddenCount={hiddenCount}
-            showHidden={showHidden}
-            setShowHidden={setShowHidden}
-            hasFinished={hasFinished}
-            handleClearCompleted={handleClearCompleted}
-            expandedBatchLogs={expandedBatchLogs}
-            setExpandedBatchLogs={setExpandedBatchLogs}
-            collapsedBatchItems={collapsedBatchItems}
-            setCollapsedBatchItems={setCollapsedBatchItems}
-            handleToggleHidden={handleToggleHidden}
-            handleCancel={handleCancel}
-            handleRetry={handleRetry}
-            handleRemove={handleRemove}
-          />
-        </main>
-      </ScrollArea>
+            {/* Composer Card */}
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-base">New Download</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <DownloaderComposer
+                  url={url}
+                  onUrlChange={(nextUrl) => {
+                    const trimmed = nextUrl.trim();
+                    setUrl(nextUrl);
+                    if (!trimmed) {
+                      analyzeRequestIdRef.current += 1;
+                      lastAnalyzedUrlRef.current = null;
+                      setAnalyzing(false);
+                      setAnalyzeError(null);
+                      setMetadata(null);
+                    } else if (trimmed !== lastAnalyzedUrlRef.current) {
+                      setAnalyzeError(null);
+                      if (metadata && trimmed !== metadata.webpageUrl)
+                        setMetadata(null);
+                    }
+                  }}
+                  onAnalyze={() => void handleAnalyze()}
+                  onPaste={() => void handlePaste()}
+                  analyzing={analyzing}
+                  canAnalyze={Boolean(binaryStatus?.ytDlpAvailable)}
+                  metadataHistory={metadataHistory}
+                  onSelectHistoryItem={handleSelectMetadataHistory}
+                  onDeleteHistoryItem={handleDeleteMetadataHistory}
+                />
 
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        settings={settings}
-        binaryStatus={binaryStatus}
-        onSave={handleSaveSettings}
-        onRecheckBinaries={handleRecheckBinaries}
-      />
+                <ComposerToolbar
+                  mode={mode}
+                  onModeChange={setMode}
+                  videoQuality={videoQuality}
+                  onVideoQualityChange={setVideoQuality}
+                  videoFormat={videoFormat}
+                  onVideoFormatChange={setVideoFormat}
+                  audioFormat={audioFormat}
+                  onAudioFormatChange={setAudioFormat}
+                  audioQuality={audioQuality}
+                  onAudioQualityChange={setAudioQuality}
+                  embedThumbnail={embedThumbnail}
+                  onEmbedThumbnailChange={setEmbedThumbnail}
+                  embedMetadata={embedMetadata}
+                  onEmbedMetadataChange={setEmbedMetadata}
+                  embedSubtitles={embedSubtitles}
+                  onEmbedSubtitlesChange={setEmbedSubtitles}
+                  sponsorBlock={sponsorBlock}
+                  onSponsorBlockChange={setSponsorBlock}
+                  downloadPlaylist={downloadPlaylist}
+                  onDownloadPlaylistChange={setDownloadPlaylist}
+                />
 
-      <ConfirmDownloadDialog
-        open={confirmDownloadOpen}
-        onOpenChange={setConfirmDownloadOpen}
-        analyzing={analyzing}
-        customFileName={customFileName}
-        onCustomFileNameChange={setCustomFileName}
-        onSubmit={handleConfirmDownload}
-      />
-    </div>
+                {analyzeError && (
+                  <p className="text-xs text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono">
+                    {analyzeError}
+                  </p>
+                )}
+
+                {/* Metadata Preview */}
+                {metadata && (
+                  <ComposerMetadataPreview
+                    metadata={metadata}
+                    onSave={saveCurrentToQueue}
+                    onDownload={async () => {
+                      const cleanUrl = url.trim();
+                      if (!cleanUrl || !settings.outputDir) return;
+                      await launchDownload(
+                        makeDownloadItem(cleanUrl, metadata),
+                      );
+                    }}
+                    alreadySaved={currentUrlAlreadyQueued}
+                    selectedSubtitleTracks={selectedSubtitleTracks}
+                    onSelectedSubtitleTracksChange={setSelectedSubtitleTracks}
+                  />
+                )}
+                {analyzing && !metadata && (
+                  <div
+                    className="flex gap-4 rounded-xl border bg-muted/30 p-3.5"
+                    aria-label="Loading metadata"
+                  >
+                    <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
+                    <div className="min-w-0 flex-1 space-y-2 py-1">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-3 w-1/3" />
+                      <Skeleton className="mt-3 h-3 w-1/2" />
+                    </div>
+                  </div>
+                )}
+                <DownloaderSavedQueue
+                  savedQueue={savedQueue}
+                  savedQueueAllHidden={savedQueueAllHidden}
+                  showHidden={showHidden}
+                  onShowHiddenChange={setShowHidden}
+                  onSavedQueueChange={setSavedQueue}
+                  collapsed={savedQueueCollapsed}
+                  onCollapsedChange={setSavedQueueCollapsed}
+                  onDownloadQueue={handleStartDownload}
+                  canDownload={Boolean(binaryStatus?.ytDlpAvailable)}
+                />
+                {/* Destination & Primary Action */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleBrowseOutputDir}
+                      className="shrink-0"
+                    >
+                      <FolderOpen className="h-4 w-4 mr-1.5" />
+                      Save To
+                    </Button>
+                    <span
+                      className="truncate text-xs text-muted-foreground font-mono"
+                      title={settings.outputDir}
+                    >
+                      {settings.outputDir || (
+                        <Skeleton className="animate-bounce" />
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <DownloadsSection
+              downloads={downloads}
+              visibleDownloads={visibleDownloads}
+              visibleDownloadBatches={visibleDownloadBatches}
+              individualFilteredDownloads={individualFilteredDownloads}
+              tabCounts={tabCounts}
+              downloadTab={downloadTab}
+              setDownloadTab={setDownloadTab}
+              activeTabMeta={activeTabMeta}
+              hiddenCount={hiddenCount}
+              showHidden={showHidden}
+              setShowHidden={setShowHidden}
+              hasFinished={hasFinished}
+              handleClearCompleted={handleClearCompleted}
+              expandedBatchLogs={expandedBatchLogs}
+              setExpandedBatchLogs={setExpandedBatchLogs}
+              collapsedBatchItems={collapsedBatchItems}
+              setCollapsedBatchItems={setCollapsedBatchItems}
+              handleToggleHidden={handleToggleHidden}
+              handleCancel={handleCancel}
+              handleRetry={handleRetry}
+              handleRemove={handleRemove}
+            />
+          </main>
+        </ScrollArea>
+
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          settings={settings}
+          binaryStatus={binaryStatus}
+          onSave={handleSaveSettings}
+          onRecheckBinaries={handleRecheckBinaries}
+        />
+
+        <ConfirmDownloadDialog
+          open={confirmDownloadOpen}
+          onOpenChange={setConfirmDownloadOpen}
+          analyzing={analyzing}
+          customFileName={customFileName}
+          onCustomFileNameChange={setCustomFileName}
+          onSubmit={handleConfirmDownload}
+        />
+      </div>
     </Toaster>
   );
 }

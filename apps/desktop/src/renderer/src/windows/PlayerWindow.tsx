@@ -88,8 +88,9 @@ export function PlayerWindow() {
     time: number
     percent: number
   } | null>(null)
-  const [seekThumbnail, setSeekThumbnail] = useState<string | null>(null)
-  const [seekPreviewReady, setSeekPreviewReady] = useState(false)
+  const [seekPreview, setSeekPreview] = useState<{ mediaUrl: string; thumbnail: string | null; ready: boolean } | null>(null)
+  const seekThumbnail = seekPreview && seekPreview.mediaUrl === media?.mediaUrl ? seekPreview.thumbnail : null
+  const seekPreviewReady = Boolean(seekPreview && seekPreview.mediaUrl === media?.mediaUrl && seekPreview.ready)
 
   // Subtitles state
   const [subtitles, setSubtitles] = useState<PlayerSubtitleTrack[]>([])
@@ -302,8 +303,6 @@ export function PlayerWindow() {
   )
 
   useEffect(() => {
-    setSeekThumbnail(null)
-    setSeekPreviewReady(false)
     if (!media || media.mode === 'audio' || !media.exists) return
 
     const video = document.createElement('video')
@@ -320,13 +319,17 @@ export function PlayerWindow() {
       if (!context) return
       context.drawImage(video, 0, 0, canvas.width, canvas.height)
       try {
-        setSeekThumbnail(canvas.toDataURL('image/jpeg', 0.78))
+        setSeekPreview({ mediaUrl: media.mediaUrl, thumbnail: canvas.toDataURL('image/jpeg', 0.78), ready: true })
       } catch {
-        setSeekThumbnail(null)
+        setSeekPreview({ mediaUrl: media.mediaUrl, thumbnail: null, ready: true })
       }
     }
     video.addEventListener('seeked', captureFrame)
-    const handleMetadata = () => setSeekPreviewReady(true)
+    const handleMetadata = () => setSeekPreview((current) => ({
+      mediaUrl: media.mediaUrl,
+      thumbnail: current?.mediaUrl === media.mediaUrl ? current.thumbnail : null,
+      ready: true
+    }))
     video.addEventListener('loadedmetadata', handleMetadata, { once: true })
     seekPreviewVideoRef.current = video
     return () => {

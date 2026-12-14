@@ -6,9 +6,8 @@ import type {
   VideoFormat,
   VideoQuality
 } from '@ytd/shared'
-import { Label } from '@ytd/ui/components/label'
-import { Switch } from '@ytd/ui/components/switch'
 import { Tabs, TabsList, TabsTrigger } from '@ytd/ui/components/tabs'
+import { ToggleGroup, ToggleGroupItem } from '@ytd/ui/components/toggle-group'
 import {
   Select,
   SelectContent,
@@ -48,7 +47,7 @@ const AUDIO_QUALITY_ITEMS: ReadonlyArray<{ value: AudioQuality; label: string }>
   { value: '128K', label: '128 kbps' }
 ]
 
-interface DownloadFormatOptionsProps {
+export interface ToolbarFormatOptionsProps {
   mode: DownloadMode
   onModeChange: (mode: DownloadMode) => void
   videoQuality: VideoQuality
@@ -71,7 +70,7 @@ interface DownloadFormatOptionsProps {
   onDownloadPlaylistChange: (enabled: boolean) => void
 }
 
-export function DownloadFormatOptions({
+export function ToolbarFormatOptions({
   mode,
   onModeChange,
   videoQuality,
@@ -92,14 +91,13 @@ export function DownloadFormatOptions({
   onSponsorBlockChange,
   downloadPlaylist,
   onDownloadPlaylistChange
-}: DownloadFormatOptionsProps) {
+}: ToolbarFormatOptionsProps) {
   return (
-    <>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="space-y-2">
-          <Label>Mode</Label>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/20 p-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="shrink-0">
           <Tabs value={mode} onValueChange={(value) => onModeChange(value as DownloadMode)}>
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="h-8">
               <TabsTrigger value="video">
                 <Film className="mr-1.5 h-3.5 w-3.5" />
                 Video
@@ -114,7 +112,6 @@ export function DownloadFormatOptions({
         {mode === 'video' ? (
           <>
             <div className="space-y-2">
-              <Label>Quality</Label>
               <Select
                 items={VIDEO_QUALITY_ITEMS}
                 value={videoQuality}
@@ -122,7 +119,7 @@ export function DownloadFormatOptions({
                   if (value) onVideoQualityChange(value as VideoQuality)
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-8 w-36 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -135,7 +132,6 @@ export function DownloadFormatOptions({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Container Format</Label>
               <Select
                 items={VIDEO_FORMAT_ITEMS}
                 value={videoFormat}
@@ -143,7 +139,7 @@ export function DownloadFormatOptions({
                   if (value) onVideoFormatChange(value as VideoFormat)
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-8 w-40 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -159,7 +155,6 @@ export function DownloadFormatOptions({
         ) : (
           <>
             <div className="space-y-2">
-              <Label>Audio Format</Label>
               <Select
                 items={AUDIO_FORMAT_ITEMS}
                 value={audioFormat}
@@ -167,7 +162,7 @@ export function DownloadFormatOptions({
                   if (value) onAudioFormatChange(value as AudioFormat)
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-8 w-32 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -180,7 +175,6 @@ export function DownloadFormatOptions({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Audio Quality</Label>
               <Select
                 items={AUDIO_QUALITY_ITEMS}
                 value={audioQuality}
@@ -188,7 +182,7 @@ export function DownloadFormatOptions({
                   if (value) onAudioQualityChange(value as AudioQuality)
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-8 w-36 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -203,62 +197,35 @@ export function DownloadFormatOptions({
           </>
         )}
       </div>
-
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-muted/20 px-4 py-3">
-        <OptionSwitch
-          id="embed-thumb"
-          label="Embed Thumbnail"
-          checked={embedThumbnail}
-          onChange={onEmbedThumbnailChange}
-        />
-        <OptionSwitch
-          id="embed-meta"
-          label="Embed Metadata"
-          checked={embedMetadata}
-          onChange={onEmbedMetadataChange}
-        />
-        {mode === 'video' && (
-          <OptionSwitch
-            id="embed-subs"
-            label="Embed Subtitles"
-            checked={embedSubtitles}
-            onChange={onEmbedSubtitlesChange}
-          />
-        )}
-        <OptionSwitch
-          id="sponsorblock"
-          label="SponsorBlock"
-          checked={sponsorBlock}
-          onChange={onSponsorBlockChange}
-        />
-        <OptionSwitch
-          id="playlist-toggle"
-          label="Download Playlist"
-          checked={downloadPlaylist}
-          onChange={onDownloadPlaylistChange}
-        />
-      </div>
-    </>
-  )
-}
-
-function OptionSwitch({
-  id,
-  label,
-  checked,
-  onChange
-}: {
-  id: string
-  label: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-      <Label htmlFor={id} className="cursor-pointer text-xs font-normal">
-        {label}
-      </Label>
+      <ToggleGroup
+        multiple
+        variant="outline"
+        size="sm"
+        spacing={0}
+        value={[
+          ...(embedThumbnail ? ['thumbnail'] : []),
+          ...(embedMetadata ? ['metadata'] : []),
+          ...(mode === 'video' && embedSubtitles ? ['subtitles'] : []),
+          ...(sponsorBlock ? ['sponsorblock'] : []),
+          ...(downloadPlaylist ? ['playlist'] : [])
+        ]}
+        onValueChange={(values) => {
+          const selected = new Set(values)
+          onEmbedThumbnailChange(selected.has('thumbnail'))
+          onEmbedMetadataChange(selected.has('metadata'))
+          onEmbedSubtitlesChange(selected.has('subtitles'))
+          onSponsorBlockChange(selected.has('sponsorblock'))
+          onDownloadPlaylistChange(selected.has('playlist'))
+        }}
+        aria-label="Download options"
+        className="flex-wrap"
+      >
+        <ToggleGroupItem value="thumbnail" aria-label="Embed thumbnail" className="h-8 px-2.5 text-xs">Thumbnail</ToggleGroupItem>
+        <ToggleGroupItem value="metadata" aria-label="Embed metadata" className="h-8 px-2.5 text-xs">Metadata</ToggleGroupItem>
+        {mode === 'video' && <ToggleGroupItem value="subtitles" aria-label="Embed subtitles" className="h-8 px-2.5 text-xs">Subtitles</ToggleGroupItem>}
+        <ToggleGroupItem value="sponsorblock" aria-label="SponsorBlock" className="h-8 px-2.5 text-xs">SponsorBlock</ToggleGroupItem>
+        <ToggleGroupItem value="playlist" aria-label="Download playlist" className="h-8 px-2.5 text-xs">Playlist</ToggleGroupItem>
+      </ToggleGroup>
     </div>
   )
 }

@@ -18,6 +18,27 @@ const execFileAsync = promisify(execFile)
 const PROGRESS_REGEX =
   /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)\s+at\s+([^\s]+)\s+ETA\s+([^\s]+)/i
 
+function readSubtitleTracks(
+  value: unknown,
+  source: 'write' | 'generated'
+): Array<{ language: string; label: string; source: 'write' | 'generated' }> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return []
+
+  return Object.entries(value).map(([language, rawFormats]) => {
+    const firstFormat = Array.isArray(rawFormats) ? rawFormats[0] : undefined
+    const name =
+      firstFormat && typeof firstFormat === 'object' && 'name' in firstFormat &&
+      typeof firstFormat.name === 'string'
+        ? firstFormat.name.trim()
+        : ''
+    return {
+      language,
+      label: name && name.toLowerCase() !== language.toLowerCase() ? `${name} (${language})` : language,
+      source
+    }
+  })
+}
+
 function sanitizeFileName(name: string): string {
   return Array.from(name.trim(), (ch) => (ch.charCodeAt(0) < 32 ? '_' : ch))
     .join('')
@@ -67,16 +88,23 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
         `bv*[height<=${options.videoQuality}]+ba/b[height<=${options.videoQuality}]/bv*+ba/b`
       )
     }
-    args.push('--merge-output-format', options.videoFormat)
+    // --merge-output-format only applies when yt-dlp has to merge separate
+    // audio and video streams. Remux as well so single-file source formats
+    // use the selected container before subtitle embedding runs.
+    args.push('--merge-output-format', options.videoFormat, '--remux-video', options.videoFormat)
   }
 
-  if (options.embedSubtitles) {
+  const selectedSubtitleTracks = options.subtitleTracks ?? []
+  if (options.embedSubtitles && selectedSubtitleTracks.length > 0) {
+    const subtitleLanguages = [...new Set(selectedSubtitleTracks.map((track) => track.language))]
     args.push(
-      '--write-subs',
-      '--write-auto-subs',
+      ...(selectedSubtitleTracks.some((track) => track.source === 'write') ? ['--write-subs'] : []),
+      ...(selectedSubtitleTracks.some((track) => track.source === 'generated') ? ['--write-auto-subs'] : []),
       '--embed-subs',
       '--sub-langs',
-      'en.*,pt.*,es.*',
+      subtitleLanguages.join(','),
+      '--extractor-args',
+      'youtube:skip=translated_subs',
       '--sleep-subtitles',
       '5'
     )
@@ -259,6 +287,11 @@ export const YtDlpServiceLive = Layer.effect(
             ? (thumbnails[thumbnails.length - 1].url as string)
             : null)
 
+        const subtitleTracks = [
+          ...readSubtitleTracks(data.subtitles, 'write'),
+          ...readSubtitleTracks(data.automatic_captions, 'generated')
+        ]
+
         return {
           id: String(data.id || Date.now()),
           title: String(data.title || 'Untitled Media'),
@@ -274,7 +307,8 @@ export const YtDlpServiceLive = Layer.effect(
             ? typeof data.playlist_count === 'number'
               ? data.playlist_count
               : entries.length
-            : null
+            : null,
+          subtitleTracks
         }
       })
 
@@ -296,7 +330,7 @@ export const YtDlpServiceLive = Layer.effect(
           outputDir: resolveDomainOutputDir(url, options, settings)
         }
 
-        const runAttempt = (attemptOptions: DownloadOptions, allowSubtitleFallback: boolean) => {
+        const runAttempt = (attemptOptions: DownloadOptions) => {
           const args = buildDownloadArgs(url, { ...attemptOptions, outputDir: resolvedOptions.outputDir }, settings)
 
           onEvent({
@@ -431,24 +465,6 @@ export const YtDlpServiceLive = Layer.effect(
 
             activeProcesses.delete(id)
 
-            const isSubtitleRateLimit =
-              allowSubtitleFallback &&
-              attemptOptions.embedSubtitles &&
-              code !== 0 &&
-              !signal &&
-              /unable to download video subtitles/i.test(lastError) &&
-              /429|too many requests/i.test(lastError)
-
-            if (isSubtitleRateLimit) {
-              onEvent({
-                id,
-                logLine:
-                  'WARNING: Subtitle download was rate-limited by YouTube (HTTP 429). Retrying download without subtitles (try again later or enable browser cookies in Settings)...'
-              })
-              runAttempt({ ...attemptOptions, embedSubtitles: false }, false)
-              return
-            }
-
             if (code === 0) {
               onEvent({
                 id,
@@ -480,7 +496,7 @@ export const YtDlpServiceLive = Layer.effect(
           })
         }
 
-        runAttempt(options, options.embedSubtitles)
+        runAttempt(options)
 
         return true
       })

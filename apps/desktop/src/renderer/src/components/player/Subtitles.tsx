@@ -155,7 +155,7 @@ export function SubtitleRenderer({
   }
 
   return (
-    cueText ? (
+    track && cueText ? (
       <div
         className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center font-bold leading-tight ${backgroundEnabled ? 'bg-black/75 px-3 py-1.5 shadow-sm' : 'bg-transparent px-0 py-0'}`}
         style={{

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@ytd/ui/components/car
 import { Checkbox } from '@ytd/ui/components/checkbox'
 import { Label } from '@ytd/ui/components/label'
 import { Switch } from '@ytd/ui/components/switch'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download } from 'lucide-react'
 
 interface SavedQueueProps {
   savedQueue: DownloadItem[]
@@ -16,16 +16,20 @@ interface SavedQueueProps {
   onSavedQueueChange: Dispatch<SetStateAction<DownloadItem[]>>
   collapsed: boolean
   onCollapsedChange: Dispatch<SetStateAction<boolean>>
+  onDownloadQueue: () => void
+  canDownload: boolean
 }
 
-export function SavedQueue({
+export function DownloaderSavedQueue({
   savedQueue,
   savedQueueAllHidden,
   showHidden,
   onShowHiddenChange,
   onSavedQueueChange,
   collapsed,
-  onCollapsedChange
+  onCollapsedChange,
+  onDownloadQueue,
+  canDownload,
 }: SavedQueueProps) {
   const setSavedQueue = onSavedQueueChange
   const setShowHidden = onShowHiddenChange
@@ -56,6 +60,9 @@ export function SavedQueue({
               <Badge variant="secondary">{savedQueue.length}</Badge>
             </div>
             <div className="flex items-center gap-3">
+              <Button size="sm" onClick={onDownloadQueue} disabled={!canDownload}>
+                <Download className="mr-1.5 h-4 w-4" /> Download Queue
+              </Button>
               <div className="flex items-center gap-1.5">
                 <Checkbox
                   id="hide-all-saved-queue"
@@ -117,6 +124,11 @@ export function SavedQueue({
                     <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                       Queued
                     </Badge>
+                    {item.options.embedSubtitles && (item.options.subtitleTracks?.length ?? 0) > 0 && (
+                      <Badge variant="secondary" className="max-w-40 truncate px-1.5 py-0 text-[10px]">
+                        Subs: {item.options.subtitleTracks?.map((track) => track.language).join(', ')}
+                      </Badge>
+                    )}
                     <div className="flex shrink-0 items-center gap-1">
                       <Checkbox
                         id={`hide-saved-queue-${item.id}`}

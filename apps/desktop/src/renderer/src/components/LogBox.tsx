@@ -17,7 +17,7 @@ interface LogsProps {
   items: readonly DownloadLogItem[];
 }
 
-export function Logs({ items }: LogsProps) {
+export function LogBox({ items }: LogsProps) {
   const copiedText = items
     .map((item, index) => [`[${String(index + 1).padStart(2, "0")}] ${item.title}`, ...item.logs].join("\n"))
     .join("\n\n");

@@ -1,26 +1,25 @@
 import { formatDuration, formatViews } from "@/lib/utils";
-import { VideoMetadata } from "@ytd/shared";
-import {
-  Badge,
-  Button,
-  ButtonGroupSeparator,
-  buttonGroupVariants,
-  buttonVariants,
-  cn,
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from "@ytd/ui";
-import { ChevronDown, ChevronDownIcon, ListVideoIcon } from "lucide-react";
+import type { VideoMetadata } from "@ytd/shared";
+import { Badge, Button, ButtonGroupSeparator } from "@ytd/ui";
+import { Download, ListVideoIcon } from "lucide-react";
 import { ButtonGroup } from "@ytd/ui";
+import type { SubtitleTrack } from '@ytd/shared'
+import { MetadataSubtitleLanguageCombobox } from './MetadadaSubtitleLanguage'
 
-export function MetadataPreviewCard({
+export function ComposerMetadataPreview({
   metadata,
   onSave,
+  onDownload,
   alreadySaved = false,
+  selectedSubtitleTracks,
+  onSelectedSubtitleTracksChange,
 }: React.ComponentProps<"div"> & {
   metadata: VideoMetadata;
   onSave: () => void;
+  onDownload: () => void;
   alreadySaved?: boolean;
+  selectedSubtitleTracks: string[];
+  onSelectedSubtitleTracksChange: (tracks: string[]) => void;
 }) {
   return (
     <div className="flex flex-col sm:flex-row gap-4 rounded-xl border bg-muted/30 p-3.5">
@@ -60,18 +59,22 @@ export function MetadataPreviewCard({
             </Badge>
           )}
         </div>
+        <div className="space-y-1.5 pt-2">
+          <span className="block text-xs text-muted-foreground">Subtitle languages</span>
+          <MetadataSubtitleLanguageCombobox
+            tracks={metadata.subtitleTracks}
+            selectedTracks={selectedSubtitleTracks}
+            onSelectedTracksChange={onSelectedSubtitleTracksChange}
+          />
+        </div>
         <ButtonGroup>
-          <Button onClick={onSave}>
+          <Button onClick={onSave} disabled={alreadySaved}>
             {alreadySaved ? "In Download Queue" : "Add to Queue"}
           </Button>
           <ButtonGroupSeparator />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={cn(buttonVariants({ variant: "default", size: "icon" }))}
-            >
-              <ChevronDownIcon />
-            </DropdownMenuTrigger>
-          </DropdownMenu>
+          <Button size="icon" onClick={onDownload} aria-label="Download now">
+            <Download />
+          </Button>
         </ButtonGroup>
       </div>
     </div>

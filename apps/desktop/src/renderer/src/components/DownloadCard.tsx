@@ -16,7 +16,7 @@ import { Button } from "@ytd/ui/components/button";
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
-import { Logs } from "@/components/Logs";
+import { LogBox } from "@/components/LogBox";
 import {
   ButtonGroup,
   ButtonGroupSeparator,
@@ -270,7 +270,7 @@ export function DownloadCard({
 
           {showLogs && (
             <div className="mt-2">
-              <Logs items={[{ title: item.title, logs: item.logs }]} />
+              <LogBox items={[{ title: item.title, logs: item.logs }]} />
             </div>
           )}
         </div>

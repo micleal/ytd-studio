@@ -17,6 +17,16 @@ export type VideoQuality = typeof VideoQualitySchema.Type
 export const VideoFormatSchema = Schema.Literals(['mp4', 'mkv', 'webm'])
 export type VideoFormat = typeof VideoFormatSchema.Type
 
+export const SubtitleSourceSchema = Schema.Literals(['write', 'generated'])
+export type SubtitleSource = typeof SubtitleSourceSchema.Type
+
+export const SubtitleTrackSchema = Schema.Struct({
+  language: Schema.String,
+  label: Schema.String,
+  source: SubtitleSourceSchema
+})
+export type SubtitleTrack = typeof SubtitleTrackSchema.Type
+
 export const AudioFormatSchema = Schema.Literals(['mp3', 'm4a', 'opus', 'flac', 'wav'])
 export type AudioFormat = typeof AudioFormatSchema.Type
 
@@ -59,7 +69,8 @@ export const VideoMetadataSchema = Schema.Struct({
   webpageUrl: Schema.String,
   extractor: Schema.String,
   isPlaylist: Schema.Boolean,
-  playlistCount: Schema.NullOr(Schema.Number)
+  playlistCount: Schema.NullOr(Schema.Number),
+  subtitleTracks: Schema.Array(SubtitleTrackSchema)
 })
 export type VideoMetadata = typeof VideoMetadataSchema.Type
 
@@ -71,6 +82,7 @@ export const DownloadOptionsSchema = Schema.Struct({
   audioQuality: AudioQualitySchema,
   outputDir: Schema.String,
   embedSubtitles: Schema.Boolean,
+  subtitleTracks: Schema.optional(Schema.Array(SubtitleTrackSchema)),
   embedThumbnail: Schema.Boolean,
   embedMetadata: Schema.Boolean,
   sponsorBlock: Schema.Boolean,

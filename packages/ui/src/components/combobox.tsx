@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronsUpDown, Search } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox'
+import { Check, ChevronsUpDown, Search, X } from 'lucide-react'
 import { cn } from '@ytd/ui/lib/utils'
 import { ScrollArea } from '@ytd/ui/components/scroll-area'
 
@@ -7,6 +8,133 @@ export interface ComboboxOption {
   value: string
   label: string
   description?: string
+}
+
+export interface ComboboxOptionGroup {
+  label: string
+  options: ComboboxOption[]
+}
+
+interface ComboboxMultiSelectProps {
+  groups: ComboboxOptionGroup[]
+  value: string[]
+  onValueChange: (value: string[]) => void
+  placeholder?: string
+  emptyText?: string
+  ariaLabel?: string
+  disabled?: boolean
+  className?: string
+}
+
+export function ComboboxMultiSelect({
+  groups,
+  value,
+  onValueChange,
+  placeholder = 'Add items...',
+  emptyText = 'No items found.',
+  ariaLabel = 'Select items',
+  disabled = false,
+  className
+}: ComboboxMultiSelectProps) {
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const optionsByValue = useMemo(
+    () => new Map(groups.flatMap((group) => group.options.map((option) => [option.value, option] as const))),
+    [groups]
+  )
+  const values = groups.flatMap((group) => group.options.map((option) => option.value))
+  const availableGroups = groups.filter((group) => group.options.length > 0)
+
+  return (
+    <ComboboxPrimitive.Root
+      items={values}
+      multiple
+      value={value}
+      onValueChange={onValueChange}
+      itemToStringLabel={(optionValue) => optionsByValue.get(optionValue)?.label ?? optionValue}
+      itemToStringValue={(optionValue) => optionValue}
+      disabled={disabled || values.length === 0}
+    >
+      <ComboboxPrimitive.Chips
+        ref={anchorRef}
+        aria-label={ariaLabel}
+        className={cn(
+          'flex max-h-24 min-h-9 w-full flex-wrap items-center gap-1.5 overflow-y-auto rounded-md border border-input bg-background px-2 py-1 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 data-disabled:cursor-not-allowed data-disabled:opacity-50 dark:bg-input/30',
+          className
+        )}
+      >
+        <ComboboxPrimitive.Value>
+          {(selectedValues: readonly string[]) => selectedValues.map((selectedValue) => {
+            const option = optionsByValue.get(selectedValue)
+            const label = option?.label ?? selectedValue
+            return (
+              <ComboboxPrimitive.Chip
+                key={selectedValue}
+                aria-label={label}
+                className="flex h-6 max-w-full items-center gap-1 rounded-sm bg-muted px-1.5 text-xs font-medium text-foreground"
+              >
+                <span className="truncate">{label}</span>
+                <ComboboxPrimitive.ChipRemove
+                  aria-label={`Remove ${label}`}
+                  className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3" />
+                </ComboboxPrimitive.ChipRemove>
+              </ComboboxPrimitive.Chip>
+            )
+          })}
+        </ComboboxPrimitive.Value>
+        <ComboboxPrimitive.Input
+          aria-label={ariaLabel}
+          placeholder={placeholder}
+          className="h-6 min-w-36 flex-1 bg-transparent px-1 text-xs outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        />
+      </ComboboxPrimitive.Chips>
+
+      <ComboboxPrimitive.Portal>
+        <ComboboxPrimitive.Positioner
+          anchor={anchorRef}
+          sideOffset={5}
+          align="start"
+          className="z-50 outline-none"
+        >
+          <ComboboxPrimitive.Popup className="group/combobox-content relative max-h-80 w-(--anchor-width) min-w-64 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+            <ComboboxPrimitive.Empty className="hidden w-full justify-center px-3 py-6 text-center text-xs text-muted-foreground group-data-empty/combobox-content:flex">
+              {emptyText}
+            </ComboboxPrimitive.Empty>
+            <ComboboxPrimitive.List className="max-h-80 overflow-y-auto p-1 data-empty:p-0">
+              {availableGroups.map((group, index) => (
+                <div key={group.label}>
+                  {index > 0 && <ComboboxPrimitive.Separator className="-mx-1 my-1 h-px bg-border" />}
+                  <ComboboxPrimitive.Group items={group.options.map((option) => option.value)}>
+                    <ComboboxPrimitive.GroupLabel className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {group.label}
+                    </ComboboxPrimitive.GroupLabel>
+                    <ComboboxPrimitive.Collection>
+                      {(optionValue: string) => {
+                        const option = optionsByValue.get(optionValue)
+                        return (
+                          <ComboboxPrimitive.Item
+                            key={optionValue}
+                            value={optionValue}
+                            className="relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-xs outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+                          >
+                            <span className="min-w-0 flex-1 truncate">{option?.label ?? optionValue}</span>
+                            <ComboboxPrimitive.ItemIndicator className="absolute right-2 flex size-4 items-center justify-center">
+                              <Check className="size-3.5" />
+                            </ComboboxPrimitive.ItemIndicator>
+                          </ComboboxPrimitive.Item>
+                        )
+                      }}
+                    </ComboboxPrimitive.Collection>
+                  </ComboboxPrimitive.Group>
+                </div>
+              ))}
+            </ComboboxPrimitive.List>
+          </ComboboxPrimitive.Popup>
+        </ComboboxPrimitive.Positioner>
+      </ComboboxPrimitive.Portal>
+    </ComboboxPrimitive.Root>
+  )
 }
 
 interface ComboboxProps {
