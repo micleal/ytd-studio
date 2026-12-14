@@ -1,8 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
-import { AboutWindow } from './components/AboutWindow'
-import { PlayerWindow } from './components/PlayerWindow'
+import { AboutWindow } from './windows/AboutWindow'
+import { PlayerWindow } from './windows/PlayerWindow'
 import { TrayPopover } from './components/TrayPopover'
 import './globals.css'
 

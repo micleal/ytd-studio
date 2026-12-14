@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  type OpenDialogOptions,
   protocol,
   screen,
   shell,
@@ -29,9 +30,16 @@ import type {
 import { HistoryService, HistoryServiceLive } from "./history";
 import { SettingsService, SettingsServiceLive } from "./settings";
 import {
+  loadQueueProgress,
+  loadSavedQueue,
+  saveQueueProgress,
+  saveSavedQueue,
+} from "./saved-queue";
+import {
   buildSidecarSubtitleTrack,
   discoverSubtitlesForVideo,
   extractWebVttContent,
+  extractPgsSubtitleContent,
 } from "./subtitles";
 import { TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
@@ -50,6 +58,8 @@ const TRAY_WINDOW_WIDTH = 360;
 const TRAY_WINDOW_HEIGHT = 460;
 const TRAY_MARGIN = 8;
 const MEDIA_PROTOCOL = "ytd-media";
+const IS_DEV = !app.isPackaged;
+const APP_TITLE = IS_DEV ? "YTD Studio [DEV]" : "YTD Studio";
 
 const AUDIO_EXTENSIONS = new Set([
   ".mp3",
@@ -77,6 +87,8 @@ const MEDIA_MIME_TYPES: Record<string, string> = {
   ".wav": "audio/wav",
 };
 
+const PLAYER_FILE_EXTENSIONS = new Set(Object.keys(MEDIA_MIME_TYPES));
+
 protocol.registerSchemesAsPrivileged([
   {
     scheme: MEDIA_PROTOCOL,
@@ -97,10 +109,26 @@ let trayWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let closeToTaskbar = false;
+let startMinimizedToTray = false;
+let launchAtStartup = false;
 let pendingOpenSettings = false;
 let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
 let currentPlayerMedia: PlayerMediaState | null = null;
+
+function getMediaFileFromArgs(args: readonly string[]): string | null {
+  for (const arg of args) {
+    if (!arg || arg.startsWith("--")) continue;
+    const filePath = resolve(arg);
+    if (!PLAYER_FILE_EXTENSIONS.has(extname(filePath).toLowerCase())) continue;
+    try {
+      if (existsSync(filePath) && statSync(filePath).isFile()) return filePath;
+    } catch {
+      // Ignore paths that disappeared or cannot be accessed.
+    }
+  }
+  return null;
+}
 
 const allowedMediaPaths = new Set<string>();
 const allowedSubtitlePaths = new Set<string>();
@@ -115,12 +143,31 @@ function resolveAppIconPath(): string | undefined {
   return candidates.find((candidate) => existsSync(candidate));
 }
 
+function tintDevIcon(image: Electron.NativeImage): Electron.NativeImage {
+  if (!IS_DEV || image.isEmpty()) return image;
+  const { width, height } = image.getSize();
+  const bitmap = image.toBitmap();
+  for (let i = 0; i < bitmap.length; i += 4) {
+    const alpha = bitmap[i + 3] / 255;
+    const blue = bitmap[i];
+    const green = bitmap[i + 1];
+    const red = bitmap[i + 2];
+    if (red > green * 1.2 && red > blue * 1.2) {
+      const shade = red / 255;
+      bitmap[i] = Math.round(0xf8 * shade * alpha); // B
+      bitmap[i + 1] = Math.round(0xbd * shade * alpha); // G
+      bitmap[i + 2] = Math.round(0x38 * shade * alpha); // R
+    }
+  }
+  return nativeImage.createFromBitmap(bitmap, { width, height });
+}
+
 function createTrayIcon(): Electron.NativeImage {
   const iconPath = resolveAppIconPath();
   if (!iconPath) {
     return nativeImage.createEmpty();
   }
-  const image = nativeImage.createFromPath(iconPath);
+  const image = tintDevIcon(nativeImage.createFromPath(iconPath));
   if (image.isEmpty()) {
     return image;
   }
@@ -146,10 +193,10 @@ function updateTrayTooltip(): void {
 
   const nextTooltip =
     active.length === 0
-      ? "YTD Studio"
+      ? APP_TITLE
       : active.length === 1
-        ? `YTD Studio — Downloading (${Math.round(active[0].progress)}%)`
-        : `YTD Studio — ${active.length} downloading`;
+        ? `${APP_TITLE} — Downloading (${Math.round(active[0].progress)}%)`
+        : `${APP_TITLE} — ${active.length} downloading`;
 
   if (nextTooltip !== lastTrayTooltip) {
     lastTrayTooltip = nextTooltip;
@@ -261,8 +308,8 @@ function createTrayWindow(): BrowserWindow {
     skipTaskbar: true,
     alwaysOnTop: true,
     backgroundColor: "#09090b",
-    title: "YTD Studio Tray",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: `${APP_TITLE} Tray`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -404,7 +451,7 @@ function buildTrayContextMenu(includePanelItem = false): Menu {
     },
     { type: "separator" },
     {
-      label: "Quit YTD Studio",
+      label: `Quit ${APP_TITLE}`,
       click: () => quitApp(),
     },
   ];
@@ -414,8 +461,8 @@ function buildTrayContextMenu(includePanelItem = false): Menu {
 function createTray(): void {
   if (tray) return;
   tray = new Tray(createTrayIcon());
-  tray.setToolTip("YTD Studio");
-  lastTrayTooltip = "YTD Studio";
+  tray.setToolTip(APP_TITLE);
+  lastTrayTooltip = APP_TITLE;
 
   tray.on("click", () => {
     toggleTrayWindow();
@@ -461,8 +508,8 @@ function createWindow(): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: "YTD Studio",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: APP_TITLE,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -536,8 +583,8 @@ function createAboutWindow(): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: "About YTD Studio",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: `About ${APP_TITLE}`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -655,6 +702,26 @@ function registerMediaProtocol(): void {
         return new Response("Forbidden", { status: 403 });
       }
 
+      if (streamIndex !== null && parsed.searchParams.get("format") === "pgs") {
+        try {
+          const ffmpegBin = await getConfiguredFfmpegBin();
+          const sup = await extractPgsSubtitleContent(resolvedPath, streamIndex, ffmpegBin);
+          const origin = request.headers.get("Origin");
+          return new Response(new Uint8Array(sup), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "Cache-Control": "no-store",
+              ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+                ? { "Access-Control-Allow-Origin": origin }
+                : {}),
+            },
+          });
+        } catch {
+          return new Response("Failed to load PGS subtitle", { status: 500 });
+        }
+      }
+
       try {
         const ffmpegBin = await getConfiguredFfmpegBin();
         const vtt = await extractWebVttContent(
@@ -663,11 +730,15 @@ function registerMediaProtocol(): void {
           ffmpegBin,
           subtitleCache,
         );
+        const origin = request.headers.get("Origin");
         return new Response(vtt, {
           status: 200,
           headers: {
             "Content-Type": "text/vtt; charset=utf-8",
             "Cache-Control": "no-store",
+            ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+              ? { "Access-Control-Allow-Origin": origin }
+              : {}),
           },
         });
       } catch {
@@ -786,13 +857,15 @@ function registerMediaProtocol(): void {
   });
 }
 
-function createPlayerWindow(media: string | PlayerMediaPayload): void {
-  const nextMedia = buildPlayerMediaState(media);
-  currentPlayerMedia = nextMedia;
+function createPlayerWindow(media?: string | PlayerMediaPayload): void {
+  const nextMedia = media === undefined ? null : buildPlayerMediaState(media);
+  if (nextMedia) currentPlayerMedia = nextMedia;
 
   if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.setTitle(nextMedia.title || "YTD Studio Player");
-    playerWindow.webContents.send("player:media-changed", nextMedia);
+    if (nextMedia) {
+      playerWindow.setTitle(nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
+      playerWindow.webContents.send("player:media-changed", nextMedia);
+    }
     if (playerWindow.isMinimized()) {
       playerWindow.restore();
     }
@@ -818,8 +891,8 @@ function createPlayerWindow(media: string | PlayerMediaPayload): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: nextMedia.title || "YTD Studio Player",
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: nextMedia?.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -1072,6 +1145,34 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle("player:open", () => {
+    createPlayerWindow();
+  });
+
+  ipcMain.handle("player:pick-media", async (event): Promise<string | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
+    const options: OpenDialogOptions = {
+      title: "Open Media File",
+      properties: ["openFile"],
+      filters: [
+        {
+          name: "Video and audio",
+          extensions: [
+            "3g2", "3gp", "aac", "ac3", "aif", "aiff", "alac", "amr", "ape", "asf",
+            "avi", "dts", "flac", "flv", "m2ts", "m4a", "m4v", "mka", "mkv", "mov",
+            "mp3", "mp4", "mpeg", "mpg", "oga", "ogg", "ogv", "opus", "wav",
+            "webm", "wma", "wmv"
+          ],
+        },
+        { name: "All files", extensions: ["*"] },
+      ],
+    };
+    const result = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  });
+
   ipcMain.handle("player:get-media", () => currentPlayerMedia);
 
   ipcMain.handle(
@@ -1088,6 +1189,34 @@ function registerIpcHandlers(): void {
         MEDIA_PROTOCOL,
         allowedSubtitlePaths,
       );
+    },
+  );
+
+  ipcMain.handle(
+    "player:get-subtitle-content",
+    async (_event, trackId: string): Promise<string | null> => {
+      const embeddedMatch = /^embedded:(\d+)$/.exec(trackId);
+      const sidecarMatch = /^sidecar:(.+)$/.exec(trackId);
+      let filePath: string;
+      let streamIndex: number | null = null;
+
+      if (embeddedMatch && currentPlayerMedia) {
+        filePath = resolve(currentPlayerMedia.filePath);
+        streamIndex = Number(embeddedMatch[1]);
+        if (!allowedMediaPaths.has(filePath)) return null;
+      } else if (sidecarMatch) {
+        filePath = resolve(sidecarMatch[1]);
+        if (!allowedSubtitlePaths.has(filePath)) return null;
+      } else {
+        return null;
+      }
+
+      try {
+        const ffmpegBin = await getConfiguredFfmpegBin();
+        return await extractWebVttContent(filePath, streamIndex, ffmpegBin, subtitleCache);
+      } catch {
+        return null;
+      }
     },
   );
 
@@ -1123,6 +1252,8 @@ function registerIpcHandlers(): void {
         const settings = yield* SettingsService;
         const loaded = yield* settings.get;
         closeToTaskbar = loaded.closeToTaskbar;
+        startMinimizedToTray = loaded.startMinimizedToTray;
+        launchAtStartup = loaded.launchAtStartup;
         return loaded;
       }),
     ),
@@ -1138,6 +1269,11 @@ function registerIpcHandlers(): void {
         }),
       );
       closeToTaskbar = updated.closeToTaskbar;
+      startMinimizedToTray = updated.startMinimizedToTray;
+      launchAtStartup = updated.launchAtStartup;
+      if (process.platform === "win32") {
+        app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+      }
       broadcastSettingsChanged(updated);
       return updated;
     },
@@ -1181,6 +1317,20 @@ function registerIpcHandlers(): void {
         yield* history.clear;
       }),
     ),
+  );
+
+  ipcMain.handle("saved-queue:get", () => loadSavedQueue());
+  ipcMain.handle("saved-queue:save", (_event, items: DownloadItem[]) => {
+    saveSavedQueue(items);
+    if (trayWindow && !trayWindow.isDestroyed()) {
+      trayWindow.webContents.send("saved-queue:updated", items);
+    }
+  });
+  ipcMain.handle("download-queue-progress:get", () => loadQueueProgress());
+  ipcMain.handle(
+    "download-queue-progress:save",
+    (_event, snapshot: Parameters<typeof saveQueueProgress>[0]) =>
+      saveQueueProgress(snapshot),
   );
 
   ipcMain.handle("system:check-binaries", () =>
@@ -1306,6 +1456,11 @@ async function hydrateMainState(): Promise<void> {
       }),
     );
     closeToTaskbar = settings.closeToTaskbar;
+    startMinimizedToTray = settings.startMinimizedToTray;
+    launchAtStartup = settings.launchAtStartup;
+    if (process.platform === "win32") {
+      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+    }
     if (history.length > 0) {
       trayStore.initFromHistory(history);
       broadcastTrayDownloads();
@@ -1316,6 +1471,9 @@ async function hydrateMainState(): Promise<void> {
 }
 
 app.setName("YTD Studio");
+if (!app.isPackaged) {
+  app.setPath("userData", join(app.getPath("appData"), "YTD Studio Dev"));
+}
 if (process.platform === "win32") {
   app.setAppUserModelId("com.ytdstudio.app");
 }
@@ -1325,13 +1483,20 @@ const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, commandLine) => {
+    const mediaPath = process.platform === "win32"
+      ? getMediaFileFromArgs(commandLine.slice(1))
+      : null;
+    if (mediaPath) {
+      createPlayerWindow(mediaPath);
+      return;
+    }
     showMainWindow();
   });
 
   app.whenReady().then(async () => {
     app.setAboutPanelOptions({
-      applicationName: "YTD Studio",
+      applicationName: APP_TITLE,
       applicationVersion: app.getVersion(),
       version: `Electron ${process.versions.electron} • Vite ${BUILD_VITE_VERSION}`,
       copyright: "Copyright © 2026 YTD Studio",
@@ -1341,7 +1506,12 @@ if (!gotTheLock) {
     await hydrateMainState();
     createTray();
     createTrayWindow();
-    createWindow();
+    if (!startMinimizedToTray) createWindow();
+
+    const startupMediaPath = process.platform === "win32"
+      ? getMediaFileFromArgs(process.argv.slice(1))
+      : null;
+    if (startupMediaPath) createPlayerWindow(startupMediaPath);
 
     app.on("activate", () => {
       if (!mainWindow || mainWindow.isDestroyed()) {

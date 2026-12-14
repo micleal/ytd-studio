@@ -1,5 +1,7 @@
 import { spawn, execFile, type ChildProcess } from 'child_process'
 import { promisify } from 'util'
+import { isAbsolute, join, resolve } from 'path'
+import { mkdirSync } from 'fs'
 import { Context, Effect, Layer } from 'effect'
 import {
   MetadataFetchError,
@@ -95,6 +97,25 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
   args.push('--print', 'after_move:FINAL_PATH:%(filepath)j')
   args.push(url)
   return args
+}
+
+function resolveDomainOutputDir(url: string, options: DownloadOptions, settings: AppSettings): string {
+  let configured: string | undefined
+  try {
+    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+    const rule = Object.entries(settings.domainDownloadDirs)
+      .map(([domain, folder]) => ({ domain: domain.toLowerCase().replace(/^www\./, ''), folder }))
+      .sort((a, b) => b.domain.length - a.domain.length)
+      .find(({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`))
+    configured = rule?.folder
+  } catch {
+    // Keep the configured general output folder for malformed or local URLs.
+  }
+  if (!configured?.trim()) return options.outputDir
+  const expanded = configured.replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (_, key: string) => process.env[key] ?? `%${key}%`)
+  const outputDir = isAbsolute(expanded) ? expanded : resolve(options.outputDir, expanded)
+  mkdirSync(outputDir, { recursive: true })
+  return outputDir
 }
 
 function parsePrintedFilePath(raw: string): string | undefined {
@@ -270,9 +291,13 @@ export const YtDlpServiceLive = Layer.effect(
 
         const settings = yield* settingsService.get
         const ytDlpBin = settings.ytDlpPath.trim() || 'yt-dlp'
+        const resolvedOptions = {
+          ...options,
+          outputDir: resolveDomainOutputDir(url, options, settings)
+        }
 
         const runAttempt = (attemptOptions: DownloadOptions, allowSubtitleFallback: boolean) => {
-          const args = buildDownloadArgs(url, attemptOptions, settings)
+          const args = buildDownloadArgs(url, { ...attemptOptions, outputDir: resolvedOptions.outputDir }, settings)
 
           onEvent({
             id,

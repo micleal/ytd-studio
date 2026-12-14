@@ -16,7 +16,7 @@ import { Button } from "@ytd/ui/components/button";
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
-import { ScrollArea } from "@ytd/ui/components/scroll-area";
+import { Logs } from "@/components/Logs";
 import {
   ButtonGroup,
   ButtonGroupSeparator,
@@ -269,19 +269,9 @@ export function DownloadCard({
           </div>
 
           {showLogs && (
-            <ScrollArea className="mt-2 max-h-36 rounded-md bg-muted/60">
-              <div className="p-2.5 font-mono text-[11px] text-muted-foreground space-y-0.5">
-                {item.logs.length === 0 ? (
-                  <span>No logs yet.</span>
-                ) : (
-                  item.logs.map((line, idx) => (
-                    <div key={idx} className="break-all">
-                      {line}
-                    </div>
-                  ))
-                )}
-              </div>
-            </ScrollArea>
+            <div className="mt-2">
+              <Logs items={[{ title: item.title, logs: item.logs }]} />
+            </div>
           )}
         </div>
       </div>

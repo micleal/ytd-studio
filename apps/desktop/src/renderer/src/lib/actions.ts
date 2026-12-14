@@ -9,7 +9,7 @@ export const AnalyzeUrl = (
   setDownloadPlaylist: (isPlaylist: boolean) => void,
   analyzeRequestIdRef: React.RefObject<number>,
   lastAnalyzedUrlRef: React.RefObject<string | null>,
-) {
+) => {
   return useCallback(async (cleanUrl: string) => {
     const requestId = ++analyzeRequestIdRef.current;
     lastAnalyzedUrlRef.current = cleanUrl;

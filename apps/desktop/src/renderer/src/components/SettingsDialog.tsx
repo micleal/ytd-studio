@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import type { AppSettings, BinaryStatus, CookiesBrowser, ThemeMode } from '@ytd/shared'
 import {
   Dialog,
@@ -97,6 +97,9 @@ function SettingsForm({
   onClose
 }: SettingsFormProps) {
   const [outputDir, setOutputDir] = useState(settings.outputDir)
+  const [domainFolders, setDomainFolders] = useState(
+    Object.entries(settings.domainDownloadDirs).map(([domain, folder]) => ({ domain, folder }))
+  )
   const [ytDlpPath, setYtDlpPath] = useState(settings.ytDlpPath)
   const [ffmpegPath, setFfmpegPath] = useState(settings.ffmpegPath)
   const [cookiesFromBrowser, setCookiesFromBrowser] = useState<CookiesBrowser>(
@@ -106,6 +109,8 @@ function SettingsForm({
   const [saveDownloadHistory, setSaveDownloadHistory] = useState(settings.saveDownloadHistory)
   const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl)
   const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar)
+  const [startMinimizedToTray, setStartMinimizedToTray] = useState(settings.startMinimizedToTray)
+  const [launchAtStartup, setLaunchAtStartup] = useState(settings.launchAtStartup)
   const [checking, setChecking] = useState(false)
 
   const handleBrowse = async () => {
@@ -113,16 +118,30 @@ function SettingsForm({
     if (dir) setOutputDir(dir)
   }
 
+  const handleBrowseDomainFolder = async (index: number) => {
+    const folder = await window.api.selectDirectory()
+    if (folder) {
+      setDomainFolders((current) => current.map((entry, i) => i === index ? { ...entry, folder } : entry))
+    }
+  }
+
   const handleSave = async () => {
     await onSave({
       outputDir,
+      domainDownloadDirs: Object.fromEntries(
+        domainFolders
+          .map(({ domain, folder }) => [domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, ''), folder.trim()] as const)
+          .filter(([domain, folder]) => domain && folder)
+      ),
       ytDlpPath,
       ffmpegPath,
       cookiesFromBrowser,
       theme,
       saveDownloadHistory,
       autoAnalyzeUrl,
-      closeToTaskbar
+      closeToTaskbar,
+      startMinimizedToTray,
+      launchAtStartup
     })
     onClose()
   }
@@ -153,6 +172,37 @@ function SettingsForm({
               <FolderOpen className="h-4 w-4" />
             </Button>
           </div>
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Label>Domain Download Folders</Label>
+            <Button type="button" variant="outline" size="sm" onClick={() => setDomainFolders((current) => [...current, { domain: '', folder: '' }])}>
+              <Plus className="mr-1 h-4 w-4" /> Add Domain
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Choose a folder for any domain. Downloads from domains without a rule use the default download folder.</p>
+          {domainFolders.map((entry, index) => (
+            <div key={index} className="space-y-2 rounded-lg border p-3">
+              <div className="flex gap-2">
+                <Input
+                  aria-label="Domain"
+                  value={entry.domain}
+                  onChange={(event) => setDomainFolders((current) => current.map((item, i) => i === index ? { ...item, domain: event.target.value } : item))}
+                  placeholder="youtube.com"
+                />
+                <Button type="button" variant="ghost" size="icon" aria-label="Remove domain folder" onClick={() => setDomainFolders((current) => current.filter((_, i) => i !== index))}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Input aria-label="Download folder" value={entry.folder} readOnly placeholder="Choose a folder" />
+                <Button type="button" variant="outline" size="icon" aria-label="Choose folder" onClick={() => void handleBrowseDomainFolder(index)}>
+                  <FolderOpen className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="space-y-2">
@@ -288,6 +338,38 @@ function SettingsForm({
             id="save-download-history"
             checked={saveDownloadHistory}
             onCheckedChange={setSaveDownloadHistory}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="launch-at-startup" className="cursor-pointer">
+              Launch at Windows startup
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Start YTD Studio when you sign in to Windows.
+            </p>
+          </div>
+          <Switch
+            id="launch-at-startup"
+            checked={launchAtStartup}
+            onCheckedChange={setLaunchAtStartup}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+          <div className="space-y-0.5">
+            <Label htmlFor="start-minimized-to-tray" className="cursor-pointer">
+              Start minimized to tray
+            </Label>
+            <p className="text-[11px] text-muted-foreground">
+              Start the app in the system tray without showing the main window.
+            </p>
+          </div>
+          <Switch
+            id="start-minimized-to-tray"
+            checked={startMinimizedToTray}
+            onCheckedChange={setStartMinimizedToTray}
           />
         </div>
 
