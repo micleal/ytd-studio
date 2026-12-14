@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Copy, Download, Minus, Square, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Copy, Download, Minus, Square, X } from "lucide-react";
 import {
   Menubar,
   MenubarContent,
@@ -7,77 +7,83 @@ import {
   MenubarMenu,
   MenubarSeparator,
   MenubarShortcut,
-  MenubarTrigger
-} from '@ytd/ui/components/menubar'
+  MenubarTrigger,
+} from "@ytd/ui/components/menubar";
+import { Badge } from "@ytd/ui";
 
-type MenuAction = Parameters<Window['api']['runMenuAction']>[0]
-type Platform = Awaited<ReturnType<Window['api']['getWindowState']>>['platform']
+type MenuAction = Parameters<Window["api"]["runMenuAction"]>[0];
+type Platform = Awaited<
+  ReturnType<Window["api"]["getWindowState"]>
+>["platform"];
 
 const EDIT_ACTIONS = new Set<MenuAction>([
-  'undo',
-  'redo',
-  'cut',
-  'copy',
-  'paste',
-  'pasteAndMatchStyle',
-  'delete',
-  'selectAll'
-])
+  "undo",
+  "redo",
+  "cut",
+  "copy",
+  "paste",
+  "pasteAndMatchStyle",
+  "delete",
+  "selectAll",
+]);
 
 export function TitleBar() {
-  const [platform, setPlatform] = useState<Platform>('win32')
-  const [isMaximized, setIsMaximized] = useState(false)
-  const [isFullScreen, setIsFullScreen] = useState(false)
+  const [platform, setPlatform] = useState<Platform>("win32");
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
-  const titleBarRef = useRef<HTMLDivElement>(null)
-  const lastFocusedRef = useRef<HTMLElement | null>(null)
+  const titleBarRef = useRef<HTMLDivElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     void window.api.getWindowState().then((state) => {
-      setPlatform(state.platform)
-      setIsMaximized(state.isMaximized)
-      setIsFullScreen(state.isFullScreen)
-    })
+      setPlatform(state.platform);
+      setIsMaximized(state.isMaximized);
+      setIsFullScreen(state.isFullScreen);
+    });
 
     return window.api.onWindowStateChange((state) => {
-      setIsMaximized(state.isMaximized)
-      setIsFullScreen(state.isFullScreen)
-    })
-  }, [])
+      setIsMaximized(state.isMaximized);
+      setIsFullScreen(state.isFullScreen);
+    });
+  }, []);
 
   // Track last focused element outside the titlebar so Edit actions (cut/copy/paste/undo/redo)
   // restore focus to the active input before executing via Electron webContents.
   useEffect(() => {
     const handleFocusIn = (event: FocusEvent) => {
-      const target = event.target
-      if (target instanceof HTMLElement && !titleBarRef.current?.contains(target)) {
-        lastFocusedRef.current = target
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        !titleBarRef.current?.contains(target)
+      ) {
+        lastFocusedRef.current = target;
       }
-    }
+    };
 
-    document.addEventListener('focusin', handleFocusIn)
+    document.addEventListener("focusin", handleFocusIn);
     return () => {
-      document.removeEventListener('focusin', handleFocusIn)
-    }
-  }, [])
+      document.removeEventListener("focusin", handleFocusIn);
+    };
+  }, []);
 
   const runAction = useCallback((action: MenuAction) => {
     if (EDIT_ACTIONS.has(action)) {
-      const target = lastFocusedRef.current
+      const target = lastFocusedRef.current;
       window.setTimeout(() => {
         if (target && target.isConnected) {
-          target.focus()
+          target.focus();
         }
-        void window.api.runMenuAction(action)
-      }, 20)
-      return
+        void window.api.runMenuAction(action);
+      }, 20);
+      return;
     }
 
-    void window.api.runMenuAction(action)
-  }, [])
+    void window.api.runMenuAction(action);
+  }, []);
 
-  const isMac = platform === 'darwin'
-  const isWindows = platform === 'win32'
+  const isMac = platform === "darwin";
+  const isWindows = platform === "win32";
 
   return (
     <div
@@ -86,10 +92,12 @@ export function TitleBar() {
     >
       {/* Left: App Icon + Menubar */}
       <div
-        className={`flex h-full items-center gap-1 ${isMac && !isFullScreen ? 'pl-[76px]' : 'pl-2.5'}`}
+        className={`flex h-full items-center gap-1 ${isMac && !isFullScreen ? "pl-19" : "pl-2.5"}`}
       >
         {!isMac && (
-          <div className={`mr-1 flex h-5 w-5 items-center justify-center rounded ${import.meta.env.DEV ? 'bg-sky-400' : 'bg-primary'} text-primary-foreground`}>
+          <div
+            className={`mr-1 flex h-5 w-5 items-center justify-center rounded ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground`}
+          >
             <Download className="h-3 w-3" />
           </div>
         )}
@@ -97,21 +105,27 @@ export function TitleBar() {
         <Menubar className="app-no-drag h-auto border-0 bg-transparent p-0 shadow-none">
           {isMac && (
             <MenubarMenu>
-              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">YTD Studio</MenubarTrigger>
+              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">
+                YTD Studio
+              </MenubarTrigger>
               <MenubarContent align="start" sideOffset={4}>
-                <MenubarItem onClick={() => runAction('about')}>About YTD Studio</MenubarItem>
+                <MenubarItem onClick={() => runAction("about")}>
+                  About YTD Studio
+                </MenubarItem>
                 <MenubarSeparator />
-                <MenubarItem onClick={() => runAction('hide')}>
+                <MenubarItem onClick={() => runAction("hide")}>
                   Hide YTD Studio
                   <MenubarShortcut>⌘H</MenubarShortcut>
                 </MenubarItem>
-                <MenubarItem onClick={() => runAction('hideOthers')}>
+                <MenubarItem onClick={() => runAction("hideOthers")}>
                   Hide Others
                   <MenubarShortcut>⌥⌘H</MenubarShortcut>
                 </MenubarItem>
-                <MenubarItem onClick={() => runAction('unhide')}>Show All</MenubarItem>
+                <MenubarItem onClick={() => runAction("unhide")}>
+                  Show All
+                </MenubarItem>
                 <MenubarSeparator />
-                <MenubarItem onClick={() => runAction('quit')}>
+                <MenubarItem onClick={() => runAction("quit")}>
                   Quit YTD Studio
                   <MenubarShortcut>⌘Q</MenubarShortcut>
                 </MenubarItem>
@@ -126,14 +140,16 @@ export function TitleBar() {
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
               {isMac ? (
-                <MenubarItem onClick={() => runAction('close')}>
+                <MenubarItem onClick={() => runAction("close")}>
                   Close Window
                   <MenubarShortcut>⌘W</MenubarShortcut>
                 </MenubarItem>
               ) : (
-                <MenubarItem onClick={() => runAction('quit')}>
-                  {isWindows ? 'Exit' : 'Quit'}
-                  <MenubarShortcut>{isWindows ? 'Alt+F4' : 'Ctrl+Q'}</MenubarShortcut>
+                <MenubarItem onClick={() => runAction("quit")}>
+                  {isWindows ? "Exit" : "Quit"}
+                  <MenubarShortcut>
+                    {isWindows ? "Alt+F4" : "Ctrl+Q"}
+                  </MenubarShortcut>
                 </MenubarItem>
               )}
             </MenubarContent>
@@ -145,38 +161,40 @@ export function TitleBar() {
               Edit
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
-              <MenubarItem onClick={() => runAction('undo')}>
+              <MenubarItem onClick={() => runAction("undo")}>
                 Undo
-                <MenubarShortcut>{isMac ? '⌘Z' : 'Ctrl+Z'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘Z" : "Ctrl+Z"}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('redo')}>
+              <MenubarItem onClick={() => runAction("redo")}>
                 Redo
-                <MenubarShortcut>{isMac ? '⇧⌘Z' : 'Ctrl+Y'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⇧⌘Z" : "Ctrl+Y"}</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => runAction('cut')}>
+              <MenubarItem onClick={() => runAction("cut")}>
                 Cut
-                <MenubarShortcut>{isMac ? '⌘X' : 'Ctrl+X'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘X" : "Ctrl+X"}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('copy')}>
+              <MenubarItem onClick={() => runAction("copy")}>
                 Copy
-                <MenubarShortcut>{isMac ? '⌘C' : 'Ctrl+C'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘C" : "Ctrl+C"}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('paste')}>
+              <MenubarItem onClick={() => runAction("paste")}>
                 Paste
-                <MenubarShortcut>{isMac ? '⌘V' : 'Ctrl+V'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘V" : "Ctrl+V"}</MenubarShortcut>
               </MenubarItem>
               {isMac && (
-                <MenubarItem onClick={() => runAction('pasteAndMatchStyle')}>
+                <MenubarItem onClick={() => runAction("pasteAndMatchStyle")}>
                   Paste and Match Style
                   <MenubarShortcut>⌥⇧⌘V</MenubarShortcut>
                 </MenubarItem>
               )}
-              <MenubarItem onClick={() => runAction('delete')}>Delete</MenubarItem>
+              <MenubarItem onClick={() => runAction("delete")}>
+                Delete
+              </MenubarItem>
               {!isMac && <MenubarSeparator />}
-              <MenubarItem onClick={() => runAction('selectAll')}>
+              <MenubarItem onClick={() => runAction("selectAll")}>
                 Select All
-                <MenubarShortcut>{isMac ? '⌘A' : 'Ctrl+A'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘A" : "Ctrl+A"}</MenubarShortcut>
               </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
@@ -187,35 +205,39 @@ export function TitleBar() {
               View
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
-              <MenubarItem onClick={() => runAction('reload')}>
+              <MenubarItem onClick={() => runAction("reload")}>
                 Reload
-                <MenubarShortcut>{isMac ? '⌘R' : 'Ctrl+R'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘R" : "Ctrl+R"}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('forceReload')}>
+              <MenubarItem onClick={() => runAction("forceReload")}>
                 Force Reload
-                <MenubarShortcut>{isMac ? '⇧⌘R' : 'Ctrl+Shift+R'}</MenubarShortcut>
+                <MenubarShortcut>
+                  {isMac ? "⇧⌘R" : "Ctrl+Shift+R"}
+                </MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('toggleDevTools')}>
+              <MenubarItem onClick={() => runAction("toggleDevTools")}>
                 Toggle Developer Tools
-                <MenubarShortcut>{isMac ? '⌥⌘I' : 'Ctrl+Shift+I'}</MenubarShortcut>
+                <MenubarShortcut>
+                  {isMac ? "⌥⌘I" : "Ctrl+Shift+I"}
+                </MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => runAction('resetZoom')}>
+              <MenubarItem onClick={() => runAction("resetZoom")}>
                 Actual Size
-                <MenubarShortcut>{isMac ? '⌘0' : 'Ctrl+0'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘0" : "Ctrl+0"}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('zoomIn')}>
+              <MenubarItem onClick={() => runAction("zoomIn")}>
                 Zoom In
-                <MenubarShortcut>{isMac ? '⌘+' : 'Ctrl+='}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘+" : "Ctrl+="}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('zoomOut')}>
+              <MenubarItem onClick={() => runAction("zoomOut")}>
                 Zoom Out
-                <MenubarShortcut>{isMac ? '⌘-' : 'Ctrl+-'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘-" : "Ctrl+-"}</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => runAction('toggleFullScreen')}>
+              <MenubarItem onClick={() => runAction("toggleFullScreen")}>
                 Toggle Full Screen
-                <MenubarShortcut>{isMac ? '⌃⌘F' : 'F11'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌃⌘F" : "F11"}</MenubarShortcut>
               </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
@@ -226,20 +248,22 @@ export function TitleBar() {
               Window
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
-              <MenubarItem onClick={() => runAction('minimize')}>
+              <MenubarItem onClick={() => runAction("minimize")}>
                 Minimize
-                <MenubarShortcut>{isMac ? '⌘M' : 'Ctrl+M'}</MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌘M" : "Ctrl+M"}</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('zoom')}>
-                {isMac ? 'Zoom' : isMaximized ? 'Restore' : 'Maximize'}
+              <MenubarItem onClick={() => runAction("zoom")}>
+                {isMac ? "Zoom" : isMaximized ? "Restore" : "Maximize"}
               </MenubarItem>
               {isMac ? (
                 <>
                   <MenubarSeparator />
-                  <MenubarItem onClick={() => runAction('front')}>Bring All to Front</MenubarItem>
+                  <MenubarItem onClick={() => runAction("front")}>
+                    Bring All to Front
+                  </MenubarItem>
                 </>
               ) : (
-                <MenubarItem onClick={() => runAction('close')}>
+                <MenubarItem onClick={() => runAction("close")}>
                   Close
                   <MenubarShortcut>Ctrl+W</MenubarShortcut>
                 </MenubarItem>
@@ -253,14 +277,22 @@ export function TitleBar() {
               Help
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
-              <MenubarItem onClick={() => runAction('learnMore')}>Learn More</MenubarItem>
-              <MenubarItem onClick={() => runAction('documentation')}>Documentation</MenubarItem>
-              <MenubarItem onClick={() => runAction('communityDiscussions')}>
+              <MenubarItem onClick={() => runAction("learnMore")}>
+                Learn More
+              </MenubarItem>
+              <MenubarItem onClick={() => runAction("documentation")}>
+                Documentation
+              </MenubarItem>
+              <MenubarItem onClick={() => runAction("communityDiscussions")}>
                 Community Discussions
               </MenubarItem>
-              <MenubarItem onClick={() => runAction('searchIssues')}>Search Issues</MenubarItem>
+              <MenubarItem onClick={() => runAction("searchIssues")}>
+                Search Issues
+              </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => runAction('about')}>About</MenubarItem>
+              <MenubarItem onClick={() => runAction("about")}>
+                About
+              </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -269,7 +301,8 @@ export function TitleBar() {
       {/* Center: Window Title */}
       <div className="pointer-events-none absolute inset-x-0 flex justify-center">
         <span className="truncate text-xs font-medium text-muted-foreground">
-          YTD Studio{import.meta.env.DEV ? ' · DEV' : ''}
+          YTD Studio
+          {import.meta.env.DEV ? <Badge variant="outline" className="ml-2">DEV</Badge> : null}
         </span>
       </div>
 
@@ -288,8 +321,8 @@ export function TitleBar() {
           <button
             type="button"
             onClick={() => void window.api.toggleMaximizeWindow()}
-            aria-label={isMaximized ? 'Restore' : 'Maximize'}
-            title={isMaximized ? 'Restore' : 'Maximize'}
+            aria-label={isMaximized ? "Restore" : "Maximize"}
+            title={isMaximized ? "Restore" : "Maximize"}
             className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             {isMaximized ? (
@@ -310,5 +343,5 @@ export function TitleBar() {
         </div>
       )}
     </div>
-  )
+  );
 }

@@ -10,11 +10,11 @@ import {
 
 interface DownloadLogItem {
   title: string;
-  logs: string[];
+  logs: readonly string[];
 }
 
 interface LogsProps {
-  items: DownloadLogItem[];
+  items: readonly DownloadLogItem[];
 }
 
 export function Logs({ items }: LogsProps) {
