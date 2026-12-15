@@ -11,9 +11,5 @@
   </defs>
   <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg)" />
   <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#gloss)" />
-  <g fill="none" stroke="#fafafa" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M256 128v180" />
-    <path d="M174 234l82 82 82-82" />
-    <path d="M132 328v32a28 28 0 0 0 28 28h192a28 28 0 0 0 28-28v-32" />
-  </g>
+  <path d="M208 148a24 24 0 0 0-36 20v176a24 24 0 0 0 36 20l132-88a24 24 0 0 0 0-40z" fill="#fafafa" />
 </svg>
