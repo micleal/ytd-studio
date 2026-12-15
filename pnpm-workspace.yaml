@@ -12,3 +12,13 @@ catalog:
   effect: 4.2.1
   electron: 36.3.1
   typescript: 5.8.3
+
+minimumReleaseAgeExclude:
+  - '@turbo/darwin-64@2.11.15'
+  - '@turbo/darwin-arm64@2.11.15'
+  - '@turbo/gen@2.11.15'
+  - '@turbo/linux-64@2.11.15'
+  - '@turbo/linux-arm64@2.11.15'
+  - '@turbo/windows-64@2.11.15'
+  - '@turbo/windows-arm64@2.11.15'
+  - turbo@2.11.15
