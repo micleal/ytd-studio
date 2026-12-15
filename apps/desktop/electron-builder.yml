@@ -3,7 +3,7 @@ productName: YTD Studio
 copyright: Copyright © 2026 YTD Studio
 directories:
   buildResources: build
-  output: ../../dist
+  output: ../../dist/desktop
 asar: true
 npmRebuild: false
 nodeGypRebuild: false

@@ -1,41 +1,43 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { PgsRenderer } from 'libpgs'
 import pgsWorkerUrl from 'libpgs/dist/libpgs.worker.js?url'
-import type { PlayerSubtitleTrack } from '@ytd/shared'
+import type { PlayerSubtitleTrack, SubtitleColor } from '@ytd/shared'
 
 interface SubtitleTrackProps {
   track: PlayerSubtitleTrack | null
+  getSubtitleContent: (trackId: string) => Promise<string | null>
 }
 
-export function SubtitleTrack({ track }: SubtitleTrackProps) {
-  const [src, setSrc] = useState<string | null>(null)
+export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps) {
+  const [loadedTrack, setLoadedTrack] = useState<{ id: string; src: string } | null>(null)
 
   useEffect(() => {
     if (!track || track.format === 'pgs') {
-      setSrc(null)
       return
     }
 
     let objectUrl: string | null = null
     let cancelled = false
-    void window.api.getPlayerSubtitleContent(track.id).then((content) => {
+    void getSubtitleContent(track.id).then((content) => {
       if (cancelled || !content) return
       objectUrl = URL.createObjectURL(new Blob([content], { type: 'text/vtt' }))
-      setSrc(objectUrl)
+      setLoadedTrack({ id: track.id, src: objectUrl })
     })
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [track])
+  }, [getSubtitleContent, track])
 
   if (!track || track.format === 'pgs') return null
+
+  const src = loadedTrack?.id === track.id ? loadedTrack.src : undefined
 
   return (
     <track
       key={track.id}
       kind="subtitles"
-      src={src ?? undefined}
+      src={src}
       srcLang={track.language}
       label={track.label}
       default
@@ -48,7 +50,7 @@ interface SubtitleRendererProps {
   videoRef: RefObject<HTMLVideoElement | null>
   fontSize: number
   backgroundEnabled: boolean
-  subtitleColor: 'white' | 'yellow'
+  subtitleColor: SubtitleColor
   controlsVisible: boolean
   onPgsError: () => void
 }
@@ -105,7 +107,7 @@ export function SubtitleRenderer({
     const updatePosition = () => {
       if (!video.videoWidth || !video.videoHeight) return
       const bounds = video.getBoundingClientRect()
-      const renderedHeight = Math.min(bounds.height, bounds.width * video.videoHeight / video.videoWidth)
+      const renderedHeight = Math.min(bounds.height, (bounds.width * video.videoHeight) / video.videoWidth)
       const letterbox = (bounds.height - renderedHeight) / 2
       setBottomOffset(letterbox + renderedHeight * 0.045)
     }
@@ -154,21 +156,19 @@ export function SubtitleRenderer({
     )
   }
 
-  return (
-    track && cueText ? (
-      <div
-        className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center font-bold leading-tight ${backgroundEnabled ? 'bg-black/75 px-3 py-1.5 shadow-sm' : 'bg-transparent px-0 py-0'}`}
-        style={{
-          left: '50%',
-          bottom: bottomOffset + (controlsVisible ? 80 : 0),
-          fontSize,
-          color: subtitleColor === 'yellow' ? '#fde047' : '#fff',
-          textShadow: backgroundEnabled ? undefined : '0 1px 2px #000, 0 0 4px #000, 0 0 8px #000'
-        }}
-        aria-live="off"
-      >
-        {cueText}
-      </div>
-    ) : null
-  )
+  return track && cueText ? (
+    <div
+      className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center leading-tight font-bold ${backgroundEnabled ? 'bg-black/75 px-3 py-1.5 shadow-sm' : 'bg-transparent px-0 py-0'}`}
+      style={{
+        left: '50%',
+        bottom: bottomOffset + (controlsVisible ? 80 : 0),
+        fontSize,
+        color: subtitleColor === 'yellow' ? '#fde047' : '#fff',
+        textShadow: backgroundEnabled ? undefined : '0 1px 2px #000, 0 0 4px #000, 0 0 8px #000'
+      }}
+      aria-live="off"
+    >
+      {cueText}
+    </div>
+  ) : null
 }

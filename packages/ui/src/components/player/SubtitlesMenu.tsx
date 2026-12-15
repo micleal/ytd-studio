@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Captions, Check, ChevronDown, FilePlus, Settings2 } from 'lucide-react'
-import type { PlayerSubtitleTrack } from '@ytd/shared'
-import { Skeleton } from '@ytd/ui/components/skeleton'
+import type { PlayerSubtitleTrack, SubtitleColor } from '@ytd/shared'
+import { Skeleton } from '../skeleton'
 
 interface SubtitlesMenuProps {
   tracks: PlayerSubtitleTrack[]
   activeTrack: PlayerSubtitleTrack | null
   activeTrackId: string | null
   backgroundEnabled: boolean
-  subtitleColor: 'white' | 'yellow'
+  subtitleColor: SubtitleColor
   open: boolean
   loading: boolean
   onToggleMenu: () => void
@@ -17,7 +17,7 @@ interface SubtitlesMenuProps {
   onLoadExternalSubtitle: () => void
   onCloseMenu: () => void
   onBackgroundEnabledChange: (enabled: boolean) => void
-  onSubtitleColorChange: (color: 'white' | 'yellow') => void
+  onSubtitleColorChange: (color: SubtitleColor) => void
 }
 
 export function SubtitlesMenu({
@@ -132,7 +132,7 @@ export function SubtitlesMenu({
             <button
               type="button"
               aria-expanded={settingsOpen}
-              onClick={() => setSettingsOpen((open) => !open)}
+              onClick={() => setSettingsOpen((prev) => !prev)}
               className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-white/85 transition-colors hover:bg-white/10 hover:text-white"
             >
               <span className="inline-flex items-center gap-2">
@@ -144,7 +144,7 @@ export function SubtitlesMenu({
               />
             </button>
             {settingsOpen && (
-              <div className="space-y-2 px-2.5 pb-2 pt-1">
+              <div className="space-y-2 px-2.5 pt-1 pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-white/65">Background</span>
                   <button

@@ -1,5 +1,5 @@
 import { useRef, type SyntheticEvent } from 'react'
-import type { PlayerMediaState, PlayerSubtitleTrack } from '@ytd/shared'
+import type { PlayerMediaState, PlayerSubtitleTrack, SubtitleColor } from '@ytd/shared'
 import { SubtitleRenderer, SubtitleTrack } from './Subtitles'
 
 interface PlayerProps {
@@ -10,9 +10,10 @@ interface PlayerProps {
   playbackRate: number
   subtitleFontSize: number
   subtitleBackgroundEnabled: boolean
-  subtitleColor: 'white' | 'yellow'
+  subtitleColor: SubtitleColor
   subtitleControlsVisible: boolean
   isDraggingSeek: boolean
+  getSubtitleContent: (trackId: string) => Promise<string | null>
   onElementChange: (element: HTMLVideoElement | null) => void
   onPlay: () => void
   onPause: () => void
@@ -40,6 +41,7 @@ export function Player({
   subtitleColor,
   subtitleControlsVisible,
   isDraggingSeek,
+  getSubtitleContent,
   onElementChange,
   onPlay,
   onPause,
@@ -96,7 +98,7 @@ export function Player({
         onEnded={onEnded}
         onError={onError}
       >
-        <SubtitleTrack track={activeSubtitleTrack} />
+        <SubtitleTrack track={activeSubtitleTrack} getSubtitleContent={getSubtitleContent} />
       </video>
       <SubtitleRenderer
         track={activeSubtitleTrack}

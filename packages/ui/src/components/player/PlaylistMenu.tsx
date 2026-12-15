@@ -13,9 +13,15 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import type { MediaPayload, PlayerMediaPlaylist, PlayerMediaState } from '@ytd/shared'
+import {
+  normalizeMediaPathForCompare,
+  type MediaPayload,
+  type PlayerMediaPlaylist,
+  type PlayerMediaState,
+  type PlaylistLoopMode
+} from '@ytd/shared'
 
-export type PlaylistLoopMode = 'none' | 'all' | 'one'
+export type { PlaylistLoopMode }
 
 interface PlaylistMenuProps {
   playlists: readonly PlayerMediaPlaylist[]
@@ -36,10 +42,6 @@ interface PlaylistMenuProps {
   onDeletePlaylist: (id: string) => void
   onCycleLoopMode: () => void
   onToggleShuffle: () => void
-}
-
-function normalizePathForCompare(filePath: string): string {
-  return filePath.replace(/\\/g, '/').toLowerCase()
 }
 
 interface PlaylistTrackRowProps {
@@ -143,11 +145,11 @@ export function PlaylistMenu({
   const [creating, setCreating] = useState(false)
   const [newLabel, setNewLabel] = useState('')
 
-  const currentNorm = currentMedia ? normalizePathForCompare(currentMedia.filePath) : null
+  const currentNorm = currentMedia ? normalizeMediaPathForCompare(currentMedia.filePath) : null
   const trackCount = activePlaylist?.medias.length ?? 0
   const isCurrentInPlaylist = Boolean(
     currentNorm &&
-      activePlaylist?.medias.some((m) => normalizePathForCompare(m.filepath) === currentNorm)
+      activePlaylist?.medias.some((m) => normalizeMediaPathForCompare(m.filepath) === currentNorm)
   )
   const isSavedPlaylist = Boolean(
     activePlaylist && playlists.some((p) => p.id === activePlaylist.id)
@@ -325,7 +327,7 @@ export function PlaylistMenu({
               activePlaylist.medias.map((track, index) => {
                 const isActive =
                   currentNorm !== null &&
-                  normalizePathForCompare(track.filepath) === currentNorm
+                  normalizeMediaPathForCompare(track.filepath) === currentNorm
                 return (
                   <PlaylistTrackRow
                     key={`${track.filepath}-${index}`}

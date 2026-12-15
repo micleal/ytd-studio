@@ -1,0 +1,358 @@
+import type {
+  DownloadMode,
+  MediaPayload,
+  PlayerMediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlayerSubtitleTrack,
+  SubtitleColor,
+  ThemeMode,
+} from "./schemas";
+
+export const MEDIA_PROTOCOL = "ytd-media";
+
+export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+
+export type PlaylistLoopMode = "none" | "all" | "one";
+
+export interface WindowState {
+  isMaximized: boolean;
+  isFullScreen: boolean;
+  platform: string;
+}
+
+export interface PlayerPreferences {
+  theme: ThemeMode;
+  subtitleFontSize: number;
+  subtitleBackgroundEnabled: boolean;
+  subtitleColor: SubtitleColor;
+}
+
+export interface PlayerWindowApi {
+  getWindowState: () => Promise<WindowState>;
+  minimizeWindow: () => Promise<void>;
+  toggleMaximizeWindow: () => Promise<void>;
+  closeWindow: () => Promise<void>;
+  onWindowStateChange: (
+    callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
+  ) => () => void;
+  getPlayerMedia: () => Promise<PlayerMediaState | null>;
+  onPlayerMediaChanged: (
+    callback: (media: PlayerMediaState) => void,
+  ) => () => void;
+  runPlayer: (media: string | PlayerMediaPayload) => Promise<void>;
+  switchPlayerMedia: (media: string | PlayerMediaPayload) => Promise<void>;
+  pickPlayerMedia: () => Promise<string | null>;
+  getPlayerSubtitles: (filePath: string) => Promise<PlayerSubtitleTrack[]>;
+  getPlayerSubtitleContent: (trackId: string) => Promise<string | null>;
+  pickPlayerSubtitle: () => Promise<PlayerSubtitleTrack | null>;
+  pickPlayerPlaylistMedia: () => Promise<MediaPayload[]>;
+  getPlayerMediaPlaylist: (
+    filePath: string,
+  ) => Promise<PlayerMediaPlaylist | null>;
+  getPlayerPlaylists: () => Promise<PlayerMediaPlaylist[]>;
+  savePlayerMediaPlaylist: (
+    playlist: PlayerMediaPlaylist,
+  ) => Promise<PlayerMediaPlaylist>;
+  deletePlayerMediaPlaylist: (id: string) => Promise<void>;
+  onPlayerPlaylistsUpdated: (
+    callback: (playlists: PlayerMediaPlaylist[]) => void,
+  ) => () => void;
+  getSettings: () => Promise<PlayerPreferences>;
+  updateSettings: (
+    partial: Partial<PlayerPreferences>,
+  ) => Promise<PlayerPreferences>;
+  onSettingsChanged: (
+    callback: (settings: PlayerPreferences) => void,
+  ) => () => void;
+  showInFolder: (filePath: string) => Promise<void>;
+  openPath: (targetPath: string) => Promise<void>;
+}
+
+export const AUDIO_EXTENSIONS = new Set([
+  ".mp3",
+  ".m4a",
+  ".aac",
+  ".opus",
+  ".ogg",
+  ".flac",
+  ".wav",
+]);
+
+export const MEDIA_MIME_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".m4v": "video/x-m4v",
+  ".webm": "video/webm",
+  ".mkv": "video/x-matroska",
+  ".mov": "video/quicktime",
+  ".avi": "video/x-msvideo",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".opus": "audio/opus",
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".wav": "audio/wav",
+};
+
+export const PLAYER_FILE_EXTENSIONS = new Set(Object.keys(MEDIA_MIME_TYPES));
+
+export const PLAYER_MEDIA_DIALOG_EXTENSIONS = [
+  "3g2",
+  "3gp",
+  "aac",
+  "ac3",
+  "aif",
+  "aiff",
+  "alac",
+  "amr",
+  "ape",
+  "asf",
+  "avi",
+  "dts",
+  "flac",
+  "flv",
+  "m2ts",
+  "m4a",
+  "m4v",
+  "mka",
+  "mkv",
+  "mov",
+  "mp3",
+  "mp4",
+  "mpeg",
+  "mpg",
+  "oga",
+  "ogg",
+  "ogv",
+  "opus",
+  "wav",
+  "webm",
+  "wma",
+  "wmv",
+];
+
+export const SUBTITLE_EXTENSIONS = new Set([".vtt", ".srt", ".ass", ".ssa"]);
+export const SUBTITLE_DIALOG_EXTENSIONS = ["vtt", "srt", "ass", "ssa"];
+
+export function normalizeMediaPathForCompare(filePath: string): string {
+  return filePath.replace(/\\/g, "/").toLowerCase();
+}
+
+export function formatPlayerTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const totalSeconds = Math.floor(seconds);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  const paddedSecs = String(secs).padStart(2, "0");
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${paddedSecs}`;
+  }
+  return `${minutes}:${paddedSecs}`;
+}
+
+export function resolveMediaMode(
+  filePath: string,
+  requestedMode?: DownloadMode,
+): DownloadMode {
+  if (requestedMode) {
+    return requestedMode;
+  }
+  const dotIndex = filePath.lastIndexOf(".");
+  const ext = dotIndex >= 0 ? filePath.slice(dotIndex).toLowerCase() : "";
+  return AUDIO_EXTENSIONS.has(ext) ? "audio" : "video";
+}
+
+const TEXT_SUBTITLE_CODECS = new Set([
+  "mov_text",
+  "tx3g",
+  "subrip",
+  "srt",
+  "ass",
+  "ssa",
+  "webvtt",
+  "vtt",
+  "text",
+  "eia_608",
+  "cc_dec",
+  "microdvd",
+  "jacosub",
+  "mpl2",
+  "pjs",
+  "realtext",
+  "sami",
+  "stl",
+  "subviewer",
+  "subviewer1",
+  "vplayer",
+]);
+
+const PGS_SUBTITLE_CODECS = new Set(["hdmv_pgs_subtitle", "pgs"]);
+
+const ISO_639_2_TO_1: Record<string, string> = {
+  ara: "ar",
+  chi: "zh",
+  zho: "zh",
+  ces: "cs",
+  cze: "cs",
+  dan: "da",
+  deu: "de",
+  ger: "de",
+  dut: "nl",
+  nld: "nl",
+  ell: "el",
+  gre: "el",
+  eng: "en",
+  fin: "fi",
+  fra: "fr",
+  fre: "fr",
+  heb: "he",
+  hin: "hi",
+  hun: "hu",
+  ind: "id",
+  ita: "it",
+  jpn: "ja",
+  kor: "ko",
+  msa: "ms",
+  may: "ms",
+  nob: "nb",
+  nor: "no",
+  pol: "pl",
+  por: "pt",
+  ron: "ro",
+  rum: "ro",
+  rus: "ru",
+  spa: "es",
+  swe: "sv",
+  tha: "th",
+  tur: "tr",
+  ukr: "uk",
+  vie: "vi",
+};
+
+const languageNames = (() => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" });
+  } catch {
+    return null;
+  }
+})();
+
+export function formatLanguageLabel(rawTag: string): string {
+  const cleaned = rawTag.trim();
+  if (!cleaned || cleaned.toLowerCase() === "und") {
+    return "Unknown";
+  }
+
+  const normalized = ISO_639_2_TO_1[cleaned.toLowerCase()] ?? cleaned;
+  if (languageNames) {
+    try {
+      const display = languageNames.of(normalized);
+      if (display && display.toLowerCase() !== normalized.toLowerCase()) {
+        return display;
+      }
+    } catch {
+      // Fall back to raw tag when BCP-47 parsing rejects custom tags like "orig"
+    }
+  }
+  return cleaned;
+}
+
+export interface ProbedSubtitleStream {
+  streamIndex: number;
+  language: string;
+  codec: string;
+  title?: string;
+  format: "text" | "pgs";
+}
+
+export function parseFfmpegSubtitleStreams(
+  stderr: string,
+): ProbedSubtitleStream[] {
+  const lines = stderr.split(/\r?\n/);
+  const streams: ProbedSubtitleStream[] = [];
+  let current: ProbedSubtitleStream | null = null;
+  let inMetadata = false;
+
+  for (const line of lines) {
+    const streamMatch = line.match(
+      /^\s*Stream\s+#0:(\d+)(?:\[[^\]]+\])?(?:\(([^)]+)\))?:\s*Subtitle:\s*([^\s(,]+)/i,
+    );
+    if (streamMatch) {
+      if (current) {
+        streams.push(current);
+      }
+      current = {
+        streamIndex: Number(streamMatch[1]),
+        language: streamMatch[2]?.trim() || "und",
+        codec: streamMatch[3].trim().toLowerCase(),
+        format: "text",
+      };
+      inMetadata = false;
+      continue;
+    }
+
+    if (/^\s*Stream\s+#/i.test(line) || /^\S/.test(line)) {
+      if (current) {
+        streams.push(current);
+        current = null;
+      }
+      inMetadata = false;
+      continue;
+    }
+
+    if (!current) continue;
+
+    if (/^\s*Metadata:\s*$/i.test(line)) {
+      inMetadata = true;
+      continue;
+    }
+
+    if (inMetadata) {
+      const metaMatch = line.match(/^\s+([a-zA-Z0-9_-]+)\s*:\s*(.+)$/);
+      if (metaMatch) {
+        const key = metaMatch[1].toLowerCase();
+        const value = metaMatch[2].trim();
+        if (key === "title" && value) {
+          current.title = value;
+        } else if (key === "language" && value && current.language === "und") {
+          current.language = value;
+        }
+      } else if (!/^\s{4,}/.test(line)) {
+        inMetadata = false;
+      }
+    }
+  }
+
+  if (current) {
+    streams.push(current);
+  }
+
+  return streams
+    .filter(
+      (s) => TEXT_SUBTITLE_CODECS.has(s.codec) || PGS_SUBTITLE_CODECS.has(s.codec),
+    )
+    .map((s) => ({
+      ...s,
+      format: PGS_SUBTITLE_CODECS.has(s.codec)
+        ? ("pgs" as const)
+        : ("text" as const),
+    }));
+}
+
+export function convertSrtToVtt(srtContent: string): string {
+  const normalized = srtContent
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n");
+
+  const converted = normalized.replace(
+    /^(\d{1,2}:)?(\d{2}:\d{2}),(\d{3})(\s*-->\s*)(\d{1,2}:)?(\d{2}:\d{2}),(\d{3})(.*)$/gm,
+    (_m, h1 = "", m1, ms1, arrow, h2 = "", m2, ms2, rest = "") =>
+      `${h1}${m1}.${ms1}${arrow}${h2}${m2}.${ms2}${rest}`,
+  );
+
+  return `WEBVTT\n\n${converted.trim()}\n`;
+}

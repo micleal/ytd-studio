@@ -10,7 +10,8 @@
     },
     "./globals.css": "./src/styles/globals.css",
     "./lib/*": "./src/lib/*.ts",
-    "./components/*": "./src/components/*.tsx"
+    "./components/*": "./src/components/*.tsx",
+    "./components/player/*": "./src/components/player/*.tsx"
   },
   "scripts": {
     "build": "tsc --noEmit",
@@ -18,10 +19,12 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@ytd/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
+    "libpgs": "^0.9.0",
     "lucide-react": "^1.91.0",
     "recharts": "3.8.0",
     "shiki": "^4.6.1",
@@ -33,7 +36,8 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.7",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
   },
   "peerDependencies": {
     "react": "^19.1.0",

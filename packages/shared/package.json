@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./node": {
+      "types": "./src/node.ts",
+      "default": "./src/node.ts"
     }
   },
   "scripts": {
@@ -17,6 +21,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@types/node": "^22.15.21",
     "typescript": "catalog:"
   }
 }

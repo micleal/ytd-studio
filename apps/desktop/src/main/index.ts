@@ -12,25 +12,35 @@ import {
   shell,
   Tray,
 } from "electron";
-import { createReadStream, existsSync, statSync } from "fs";
-import { stat } from "fs/promises";
-import { basename, extname, join, resolve } from "path";
-import { Readable } from "stream";
+import { existsSync } from "fs";
+import { basename, join, resolve } from "path";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import type {
-  AppSettings,
-  DownloadItem,
-  DownloadMode,
-  DownloadProgressEvent,
-  PlayerMediaPayload,
-  PlayerMediaState,
-  PlayerSubtitleTrack,
-  StartDownloadPayload,
-  MediaPayload,
-  PlayerMediaPlaylist,
+import {
+  MEDIA_PROTOCOL,
+  PLAYER_MEDIA_DIALOG_EXTENSIONS,
+  SUBTITLE_DIALOG_EXTENSIONS,
+  resolveMediaMode,
+  type AppSettings,
+  type DownloadItem,
+  type DownloadProgressEvent,
+  type MediaPayload,
+  type PlayerMediaPayload,
+  type PlayerMediaPlaylist,
+  type PlayerMediaState,
+  type PlayerSubtitleTrack,
+  type StartDownloadPayload,
 } from "@ytd/shared";
+import {
+  PlaylistService,
+  buildPlayerMediaState as buildSharedPlayerMediaState,
+  buildSidecarSubtitleTrack,
+  createMediaProtocolHandler,
+  discoverSubtitlesForVideo,
+  extractWebVttContent,
+  getMediaFileFromArgs,
+  makePlaylistServiceLive,
+} from "@ytd/shared/node";
 import { HistoryService, HistoryServiceLive } from "./history";
-import { PlaylistService, PlaylistServiceLive } from "./playlist";
 import { SettingsService, SettingsServiceLive } from "./settings";
 import {
   loadQueueProgress,
@@ -38,14 +48,12 @@ import {
   saveQueueProgress,
   saveSavedQueue,
 } from "./saved-queue";
-import {
-  buildSidecarSubtitleTrack,
-  discoverSubtitlesForVideo,
-  extractWebVttContent,
-  extractPgsSubtitleContent,
-} from "./subtitles";
 import { TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
+
+const PlaylistServiceLive = makePlaylistServiceLive(() =>
+  app.getPath("userData"),
+);
 
 const AppLayer = Layer.mergeAll(
   SettingsServiceLive,
@@ -61,37 +69,8 @@ declare const BUILD_VITE_VERSION: string;
 const TRAY_WINDOW_WIDTH = 360;
 const TRAY_WINDOW_HEIGHT = 460;
 const TRAY_MARGIN = 8;
-const MEDIA_PROTOCOL = "ytd-media";
 const IS_DEV = !app.isPackaged;
 const APP_TITLE = IS_DEV ? "YTD Studio [DEV]" : "YTD Studio";
-
-const AUDIO_EXTENSIONS = new Set([
-  ".mp3",
-  ".m4a",
-  ".aac",
-  ".opus",
-  ".ogg",
-  ".flac",
-  ".wav",
-]);
-
-const MEDIA_MIME_TYPES: Record<string, string> = {
-  ".mp4": "video/mp4",
-  ".m4v": "video/x-m4v",
-  ".webm": "video/webm",
-  ".mkv": "video/x-matroska",
-  ".mov": "video/quicktime",
-  ".avi": "video/x-msvideo",
-  ".mp3": "audio/mpeg",
-  ".m4a": "audio/mp4",
-  ".aac": "audio/aac",
-  ".opus": "audio/opus",
-  ".ogg": "audio/ogg",
-  ".flac": "audio/flac",
-  ".wav": "audio/wav",
-};
-
-const PLAYER_FILE_EXTENSIONS = new Set(Object.keys(MEDIA_MIME_TYPES));
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -119,20 +98,6 @@ let pendingOpenSettings = false;
 let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
 let currentPlayerMedia: PlayerMediaState | null = null;
-
-function getMediaFileFromArgs(args: readonly string[]): string | null {
-  for (const arg of args) {
-    if (!arg || arg.startsWith("--")) continue;
-    const filePath = resolve(arg);
-    if (!PLAYER_FILE_EXTENSIONS.has(extname(filePath).toLowerCase())) continue;
-    try {
-      if (existsSync(filePath) && statSync(filePath).isFile()) return filePath;
-    } catch {
-      // Ignore paths that disappeared or cannot be accessed.
-    }
-  }
-  return null;
-}
 
 const allowedMediaPaths = new Set<string>();
 const allowedSubtitlePaths = new Set<string>();
@@ -629,42 +594,10 @@ function createAboutWindow(): void {
   }
 }
 
-function resolveMediaMode(
-  filePath: string,
-  requestedMode?: DownloadMode,
-): DownloadMode {
-  if (requestedMode) {
-    return requestedMode;
-  }
-  return AUDIO_EXTENSIONS.has(extname(filePath).toLowerCase())
-    ? "audio"
-    : "video";
-}
-
 function buildPlayerMediaState(
   input: string | PlayerMediaPayload,
 ): PlayerMediaState {
-  const payload: PlayerMediaPayload =
-    typeof input === "string" ? { filePath: input } : input;
-  const resolvedPath = resolve(payload.filePath);
-  let exists = false;
-  try {
-    exists = existsSync(resolvedPath) && statSync(resolvedPath).isFile();
-  } catch {
-    exists = false;
-  }
-
-  allowedMediaPaths.add(resolvedPath);
-
-  return {
-    filePath: resolvedPath,
-    mediaUrl: `${MEDIA_PROTOCOL}://local/media?path=${encodeURIComponent(resolvedPath)}`,
-    title: payload.title?.trim() || basename(resolvedPath),
-    uploader: payload.uploader?.trim() || null,
-    thumbnail: payload.thumbnail ?? null,
-    mode: resolveMediaMode(resolvedPath, payload.mode),
-    exists,
-  };
+  return buildSharedPlayerMediaState(input, allowedMediaPaths, MEDIA_PROTOCOL);
 }
 
 async function getConfiguredFfmpegBin(): Promise<string> {
@@ -682,197 +615,15 @@ async function getConfiguredFfmpegBin(): Promise<string> {
 }
 
 function registerMediaProtocol(): void {
-  protocol.handle(MEDIA_PROTOCOL, async (request) => {
-    let parsed: URL;
-    try {
-      parsed = new URL(request.url);
-    } catch {
-      return new Response("Bad Request", { status: 400 });
-    }
-
-    const targetPath = parsed.searchParams.get("path");
-    if (!targetPath) {
-      return new Response("Bad Request", { status: 400 });
-    }
-
-    const resolvedPath = resolve(targetPath);
-
-    if (parsed.pathname === "/subtitle") {
-      const streamParam = parsed.searchParams.get("stream");
-      const streamIndex =
-        streamParam !== null && /^\d+$/.test(streamParam)
-          ? Number(streamParam)
-          : null;
-
-      if (streamIndex !== null) {
-        if (!allowedMediaPaths.has(resolvedPath)) {
-          return new Response("Forbidden", { status: 403 });
-        }
-      } else if (!allowedSubtitlePaths.has(resolvedPath)) {
-        return new Response("Forbidden", { status: 403 });
-      }
-
-      if (streamIndex !== null && parsed.searchParams.get("format") === "pgs") {
-        try {
-          const ffmpegBin = await getConfiguredFfmpegBin();
-          const sup = await extractPgsSubtitleContent(
-            resolvedPath,
-            streamIndex,
-            ffmpegBin,
-          );
-          const origin = request.headers.get("Origin");
-          return new Response(new Uint8Array(sup), {
-            status: 200,
-            headers: {
-              "Content-Type": "application/octet-stream",
-              "Cache-Control": "no-store",
-              ...(origin &&
-              (origin === "null" ||
-                /^https?:\/\/localhost(?::\d+)?$/.test(origin))
-                ? { "Access-Control-Allow-Origin": origin }
-                : {}),
-            },
-          });
-        } catch {
-          return new Response("Failed to load PGS subtitle", { status: 500 });
-        }
-      }
-
-      try {
-        const ffmpegBin = await getConfiguredFfmpegBin();
-        const vtt = await extractWebVttContent(
-          resolvedPath,
-          streamIndex,
-          ffmpegBin,
-          subtitleCache,
-        );
-        const origin = request.headers.get("Origin");
-        return new Response(vtt, {
-          status: 200,
-          headers: {
-            "Content-Type": "text/vtt; charset=utf-8",
-            "Cache-Control": "no-store",
-            ...(origin &&
-            (origin === "null" ||
-              /^https?:\/\/localhost(?::\d+)?$/.test(origin))
-              ? { "Access-Control-Allow-Origin": origin }
-              : {}),
-          },
-        });
-      } catch {
-        return new Response("Failed to load subtitle", { status: 500 });
-      }
-    }
-
-    if (!allowedMediaPaths.has(resolvedPath)) {
-      return new Response("Forbidden", { status: 403 });
-    }
-
-    let fileStat;
-    try {
-      fileStat = await stat(resolvedPath);
-    } catch {
-      return new Response("Not Found", { status: 404 });
-    }
-
-    if (!fileStat.isFile()) {
-      return new Response("Not Found", { status: 404 });
-    }
-
-    const totalSize = fileStat.size;
-    const ext = extname(resolvedPath).toLowerCase();
-    const contentType = MEDIA_MIME_TYPES[ext] ?? "application/octet-stream";
-    const rangeHeader = request.headers.get("range");
-
-    if (rangeHeader) {
-      const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-      if (!match) {
-        return new Response("Range Not Satisfiable", {
-          status: 416,
-          headers: { "Content-Range": `bytes */${totalSize}` },
-        });
-      }
-
-      const startStr = match[1];
-      const endStr = match[2];
-      let start: number;
-      let end: number;
-
-      if (startStr === "" && endStr !== "") {
-        const suffixLength = Number(endStr);
-        start = Math.max(totalSize - suffixLength, 0);
-        end = totalSize - 1;
-      } else {
-        start = startStr ? Number(startStr) : 0;
-        end = endStr ? Math.min(Number(endStr), totalSize - 1) : totalSize - 1;
-      }
-
-      if (
-        !Number.isFinite(start) ||
-        !Number.isFinite(end) ||
-        start < 0 ||
-        start >= totalSize ||
-        end < start
-      ) {
-        return new Response("Range Not Satisfiable", {
-          status: 416,
-          headers: { "Content-Range": `bytes */${totalSize}` },
-        });
-      }
-
-      if (request.method === "HEAD") {
-        return new Response(null, {
-          status: 206,
-          headers: {
-            "Content-Type": contentType,
-            "Content-Length": String(end - start + 1),
-            "Content-Range": `bytes ${start}-${end}/${totalSize}`,
-            "Accept-Ranges": "bytes",
-          },
-        });
-      }
-
-      const nodeStream = createReadStream(resolvedPath, { start, end });
-      nodeStream.on("error", () => {});
-      return new Response(
-        Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>,
-        {
-          status: 206,
-          headers: {
-            "Content-Type": contentType,
-            "Content-Length": String(end - start + 1),
-            "Content-Range": `bytes ${start}-${end}/${totalSize}`,
-            "Accept-Ranges": "bytes",
-          },
-        },
-      );
-    }
-
-    if (request.method === "HEAD") {
-      return new Response(null, {
-        status: 200,
-        headers: {
-          "Content-Type": contentType,
-          "Content-Length": String(totalSize),
-          "Accept-Ranges": "bytes",
-        },
-      });
-    }
-
-    const nodeStream = createReadStream(resolvedPath);
-    nodeStream.on("error", () => {});
-    return new Response(
-      Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>,
-      {
-        status: 200,
-        headers: {
-          "Content-Type": contentType,
-          "Content-Length": String(totalSize),
-          "Accept-Ranges": "bytes",
-        },
-      },
-    );
-  });
+  protocol.handle(
+    MEDIA_PROTOCOL,
+    createMediaProtocolHandler({
+      allowedMediaPaths,
+      allowedSubtitlePaths,
+      subtitleCache,
+      getFfmpegBin: getConfiguredFfmpegBin,
+    }),
+  );
 }
 
 function createPlayerWindow(media?: string | PlayerMediaPayload): void {
@@ -1183,40 +934,7 @@ function registerIpcHandlers(): void {
       filters: [
         {
           name: "Video and audio",
-          extensions: [
-            "3g2",
-            "3gp",
-            "aac",
-            "ac3",
-            "aif",
-            "aiff",
-            "alac",
-            "amr",
-            "ape",
-            "asf",
-            "avi",
-            "dts",
-            "flac",
-            "flv",
-            "m2ts",
-            "m4a",
-            "m4v",
-            "mka",
-            "mkv",
-            "mov",
-            "mp3",
-            "mp4",
-            "mpeg",
-            "mpg",
-            "oga",
-            "ogg",
-            "ogv",
-            "opus",
-            "wav",
-            "webm",
-            "wma",
-            "wmv",
-          ],
+          extensions: PLAYER_MEDIA_DIALOG_EXTENSIONS,
         },
         { name: "All files", extensions: ["*"] },
       ],
@@ -1289,7 +1007,7 @@ function registerIpcHandlers(): void {
         filters: [
           {
             name: "Subtitles",
-            extensions: ["vtt", "srt", "ass", "ssa"],
+            extensions: SUBTITLE_DIALOG_EXTENSIONS,
           },
         ],
       };
@@ -1331,40 +1049,7 @@ function registerIpcHandlers(): void {
         filters: [
           {
             name: "Video and audio",
-            extensions: [
-              "3g2",
-              "3gp",
-              "aac",
-              "ac3",
-              "aif",
-              "aiff",
-              "alac",
-              "amr",
-              "ape",
-              "asf",
-              "avi",
-              "dts",
-              "flac",
-              "flv",
-              "m2ts",
-              "m4a",
-              "m4v",
-              "mka",
-              "mkv",
-              "mov",
-              "mp3",
-              "mp4",
-              "mpeg",
-              "mpg",
-              "oga",
-              "ogg",
-              "ogv",
-              "opus",
-              "wav",
-              "webm",
-              "wma",
-              "wmv",
-            ],
+            extensions: PLAYER_MEDIA_DIALOG_EXTENSIONS,
           },
           { name: "All files", extensions: ["*"] },
         ],

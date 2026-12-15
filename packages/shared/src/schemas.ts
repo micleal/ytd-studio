@@ -146,6 +146,18 @@ export const DownloadItemSchema = Schema.Struct({
 });
 export type DownloadItem = typeof DownloadItemSchema.Type;
 
+export const SubtitleColorSchema = Schema.Literals(["white", "yellow"]);
+export type SubtitleColor = typeof SubtitleColorSchema.Type;
+
+export const PlayerSettingsSchema = Schema.Struct({
+  ffmpegPath: Schema.String,
+  theme: ThemeModeSchema,
+  subtitleFontSize: Schema.Number,
+  subtitleBackgroundEnabled: Schema.Boolean,
+  subtitleColor: SubtitleColorSchema,
+});
+export type PlayerSettings = typeof PlayerSettingsSchema.Type;
+
 export const AppSettingsSchema = Schema.Struct({
   outputDir: Schema.String,
   domainDownloadDirs: Schema.Record(Schema.String, Schema.String),
@@ -160,10 +172,7 @@ export const AppSettingsSchema = Schema.Struct({
   launchAtStartup: Schema.Boolean,
   subtitleFontSize: Schema.Number,
   subtitleBackgroundEnabled: Schema.Boolean,
-  subtitleColor: Schema.Union([
-    Schema.Literal("white"),
-    Schema.Literal("yellow"),
-  ]),
+  subtitleColor: SubtitleColorSchema,
 });
 export type AppSettings = typeof AppSettingsSchema.Type;
 
