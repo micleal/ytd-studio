@@ -1,21 +1,24 @@
 {
-  "name": "yt-dlp-app-monorepo",
+  "name": "@ytd/apps",
   "private": true,
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
-    "dev": "turbo run dev --filter=@ytd/desktop",
+    "dev": "turbo run dev",
+    "dev:studio": "turbo run dev --filter=@ytd/studio",
+    "dev:player": "turbo run dev --filter=@ytd/player",
     "build": "turbo run build",
-    "build:desktop": "turbo run build --filter=@ytd/desktop",
+    "build:studio": "turbo run build --filter=@ytd/studio",
     "build:player": "turbo run build --filter=@ytd/player",
     "package": "turbo run package",
     "package:dir": "turbo run package:dir",
     "package:win": "turbo run package:win",
     "package:mac": "turbo run package:mac",
     "package:linux": "turbo run package:linux",
-    "package:desktop": "turbo run package --filter=@ytd/desktop",
-    "package:desktop:dir": "turbo run package:dir --filter=@ytd/desktop",
-    "package:desktop:win": "turbo run package:win --filter=@ytd/desktop",
-    "package:desktop:mac": "turbo run package:mac --filter=@ytd/desktop",
-    "package:desktop:linux": "turbo run package:linux --filter=@ytd/desktop",
+    "package:studio": "turbo run package --filter=@ytd/studio",
+    "package:studio:dir": "turbo run package:dir --filter=@ytd/studio",
+    "package:studio:win": "turbo run package:win --filter=@ytd/studio",
+    "package:studio:mac": "turbo run package:mac --filter=@ytd/studio",
+    "package:studio:linux": "turbo run package:linux --filter=@ytd/studio",
     "package:player": "turbo run package --filter=@ytd/player",
     "package:player:dir": "turbo run package:dir --filter=@ytd/player",
     "package:player:win": "turbo run package:win --filter=@ytd/player",
@@ -28,10 +31,10 @@
     "format:check": "oxfmt --check ."
   },
   "devDependencies": {
+    "@turbo/gen": "^2.11.14",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.14",
     "typescript": "^5.8.3"
-  },
-  "packageManager": "pnpm@12.18.0"
+  }
 }
