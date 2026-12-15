@@ -31,7 +31,6 @@ import { Toaster, toast } from "@ytd/ui/components/toast";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
 import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
-import { ComposerToolbar } from "@/components/downloader/ComposerToolbar";
 import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
 import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
 import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
@@ -972,9 +971,6 @@ export default function MainWindow() {
                   metadataHistory={metadataHistory}
                   onSelectHistoryItem={handleSelectMetadataHistory}
                   onDeleteHistoryItem={handleDeleteMetadataHistory}
-                />
-
-                <ComposerToolbar
                   mode={mode}
                   onModeChange={setMode}
                   videoQuality={videoQuality}
@@ -996,6 +992,53 @@ export default function MainWindow() {
                   downloadPlaylist={downloadPlaylist}
                   onDownloadPlaylistChange={setDownloadPlaylist}
                 />
+                {/* 
+                <ComposerToolbar
+                  mode={mode}
+                  onModeChange={setMode}
+                  videoQuality={videoQuality}
+                  onVideoQualityChange={setVideoQuality}
+                  videoFormat={videoFormat}
+                  onVideoFormatChange={setVideoFormat}
+                  audioFormat={audioFormat}
+                  onAudioFormatChange={setAudioFormat}
+                  audioQuality={audioQuality}
+                  onAudioQualityChange={setAudioQuality}
+                  embedThumbnail={embedThumbnail}
+                  onEmbedThumbnailChange={setEmbedThumbnail}
+                  embedMetadata={embedMetadata}
+                  onEmbedMetadataChange={setEmbedMetadata}
+                  embedSubtitles={embedSubtitles}
+                  onEmbedSubtitlesChange={setEmbedSubtitles}
+                  sponsorBlock={sponsorBlock}
+                  onSponsorBlockChange={setSponsorBlock}
+                  downloadPlaylist={downloadPlaylist}
+                  onDownloadPlaylistChange={setDownloadPlaylist}
+                /> */}
+
+                {/* Destination & Primary Action */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleBrowseOutputDir}
+                      className="shrink-0"
+                    >
+                      <FolderOpen className="h-4 w-4 mr-1.5" />
+                      Save To
+                    </Button>
+                    <span
+                      className="truncate text-xs text-muted-foreground font-mono"
+                      title={settings.outputDir}
+                    >
+                      {settings.outputDir || (
+                        <Skeleton className="animate-bounce" />
+                      )}
+                    </span>
+                  </div>
+                </div>
 
                 {analyzeError && (
                   <p className="text-xs text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono">
@@ -1044,29 +1087,6 @@ export default function MainWindow() {
                   onDownloadQueue={handleStartDownload}
                   canDownload={Boolean(binaryStatus?.ytDlpAvailable)}
                 />
-                {/* Destination & Primary Action */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleBrowseOutputDir}
-                      className="shrink-0"
-                    >
-                      <FolderOpen className="h-4 w-4 mr-1.5" />
-                      Save To
-                    </Button>
-                    <span
-                      className="truncate text-xs text-muted-foreground font-mono"
-                      title={settings.outputDir}
-                    >
-                      {settings.outputDir || (
-                        <Skeleton className="animate-bounce" />
-                      )}
-                    </span>
-                  </div>
-                </div>
               </CardContent>
             </Card>
 

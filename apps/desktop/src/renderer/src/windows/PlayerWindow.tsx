@@ -18,19 +18,32 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  SkipBack,
+  SkipForward,
   Square,
   Volume1,
   Volume2,
   VolumeX,
   X
 } from 'lucide-react'
-import type { AppSettings, PlayerMediaState, PlayerSubtitleTrack } from '@ytd/shared'
+import type {
+  AppSettings,
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlayerSubtitleTrack
+} from '@ytd/shared'
 import { Button } from '@ytd/ui/components/button'
 import { Player } from '@/components/player/Player'
+import { PlaylistMenu, type PlaylistLoopMode } from '@/components/player/PlaylistMenu'
 import { SubtitlesMenu } from '@/components/player/SubtitlesMenu'
 
 type Platform = Awaited<ReturnType<Window['api']['getWindowState']>>['platform']
-type ControlMenu = 'subtitles' | 'speed' | null
+type ControlMenu = 'subtitles' | 'speed' | 'playlist' | null
+
+function normalizeMediaPathForCompare(filePath: string): string {
+  return filePath.replace(/\\/g, '/').toLowerCase()
+}
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
 
@@ -101,6 +114,14 @@ export function PlayerWindow() {
   const [subtitleColor, setSubtitleColor] = useState<'white' | 'yellow'>('white')
   const [subtitlePreferencesLoaded, setSubtitlePreferencesLoaded] = useState(false)
 
+  // Playlist state
+  const [playlists, setPlaylists] = useState<PlayerMediaPlaylist[]>([])
+  const [activePlaylist, setActivePlaylist] = useState<PlayerMediaPlaylist | null>(null)
+  const [loopMode, setLoopMode] = useState<PlaylistLoopMode>('none')
+  const [shuffleEnabled, setShuffleEnabled] = useState(false)
+  const activePlaylistRef = useRef<PlayerMediaPlaylist | null>(null)
+  activePlaylistRef.current = activePlaylist
+
   const playerContainerRef = useRef<HTMLDivElement | null>(null)
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null)
   const progressBarRef = useRef<HTMLDivElement | null>(null)
@@ -155,14 +176,29 @@ export function PlayerWindow() {
   }, [])
 
   useEffect(() => {
+    const syncPlaylistForMedia = async (nextMedia: PlayerMediaState | null) => {
+      if (!nextMedia) return
+      const current = activePlaylistRef.current
+      const nextNorm = normalizeMediaPathForCompare(nextMedia.filePath)
+      if (current?.medias.some((item) => normalizeMediaPathForCompare(item.filepath) === nextNorm)) {
+        return
+      }
+      const matched = await window.api.getPlayerMediaPlaylist(nextMedia.filePath)
+      if (matched) {
+        setActivePlaylist(matched)
+      }
+    }
+
     const init = async () => {
-      const [initialMedia, settings, windowState] = await Promise.all([
+      const [initialMedia, settings, windowState, savedPlaylists] = await Promise.all([
         window.api.getPlayerMedia(),
         window.api.getSettings(),
-        window.api.getWindowState()
+        window.api.getWindowState(),
+        window.api.getPlayerPlaylists()
       ])
 
       setMedia(initialMedia)
+      setPlaylists(savedPlaylists)
       setTheme(settings.theme)
       setSubtitleFontSize(settings.subtitleFontSize)
       setSubtitleBackgroundEnabled(settings.subtitleBackgroundEnabled)
@@ -177,6 +213,7 @@ export function PlayerWindow() {
         ? `${initialMedia.title} — ${appTitle}`
         : `${appTitle} Player`
       void loadSubtitlesForMedia(initialMedia)
+      void syncPlaylistForMedia(initialMedia)
     }
 
     void init()
@@ -187,6 +224,16 @@ export function PlayerWindow() {
       const appTitle = `YTD Studio${import.meta.env.DEV ? ' [DEV]' : ''}`
       document.title = nextMedia.title ? `${nextMedia.title} — ${appTitle}` : `${appTitle} Player`
       void loadSubtitlesForMedia(nextMedia)
+      void syncPlaylistForMedia(nextMedia)
+    })
+
+    const unsubscribePlaylists = window.api.onPlayerPlaylistsUpdated((nextPlaylists) => {
+      setPlaylists(nextPlaylists)
+      setActivePlaylist((prev) => {
+        if (!prev) return prev
+        const updated = nextPlaylists.find((item) => item.id === prev.id)
+        return updated ?? prev
+      })
     })
 
     const unsubscribeSettings = window.api.onSettingsChanged((nextSettings) => {
@@ -204,6 +251,7 @@ export function PlayerWindow() {
 
     return () => {
       unsubscribeMedia()
+      unsubscribePlaylists()
       unsubscribeSettings()
       unsubscribeWindowState()
     }
@@ -456,6 +504,210 @@ export function PlayerWindow() {
     }
   }, [])
 
+  const currentPlaylistIndex = useMemo(() => {
+    if (!media || !activePlaylist) return -1
+    const currentNorm = normalizeMediaPathForCompare(media.filePath)
+    return activePlaylist.medias.findIndex(
+      (item) => normalizeMediaPathForCompare(item.filepath) === currentNorm
+    )
+  }, [activePlaylist, media])
+
+  const hasPreviousTrack = useMemo(() => {
+    if (!activePlaylist || activePlaylist.medias.length === 0) return false
+    if (loopMode === 'all' || shuffleEnabled) return activePlaylist.medias.length > 1
+    return currentPlaylistIndex > 0
+  }, [activePlaylist, currentPlaylistIndex, loopMode, shuffleEnabled])
+
+  const hasNextTrack = useMemo(() => {
+    if (!activePlaylist || activePlaylist.medias.length === 0) return false
+    if (loopMode === 'all' || shuffleEnabled) return activePlaylist.medias.length > 1
+    return currentPlaylistIndex >= 0
+      ? currentPlaylistIndex < activePlaylist.medias.length - 1
+      : activePlaylist.medias.length > 0
+  }, [activePlaylist, currentPlaylistIndex, loopMode, shuffleEnabled])
+
+  const playPlaylistItem = useCallback((item: MediaPayload) => {
+    void window.api.switchPlayerMedia({
+      filePath: item.filepath,
+      title: item.title,
+      uploader: item.uploader ?? item.author,
+      thumbnail: item.thumbnail,
+      mode: item.mode
+    })
+  }, [])
+
+  const playAdjacentTrack = useCallback(
+    (direction: -1 | 1) => {
+      if (!activePlaylist || activePlaylist.medias.length === 0) return
+      const items = activePlaylist.medias
+      if (direction === 1 && shuffleEnabled && items.length > 1) {
+        const candidates = items.filter((_, i) => i !== currentPlaylistIndex)
+        const nextItem = candidates[Math.floor(Math.random() * candidates.length)]
+        if (nextItem) playPlaylistItem(nextItem)
+        return
+      }
+
+      const len = items.length
+      let nextIndex = currentPlaylistIndex + direction
+      if (currentPlaylistIndex < 0) {
+        nextIndex = direction === 1 ? 0 : len - 1
+      } else if (nextIndex < 0 || nextIndex >= len) {
+        if (loopMode !== 'all') return
+        nextIndex = (nextIndex + len) % len
+      }
+      const nextItem = items[nextIndex]
+      if (nextItem) playPlaylistItem(nextItem)
+    },
+    [activePlaylist, currentPlaylistIndex, loopMode, playPlaylistItem, shuffleEnabled]
+  )
+
+  const handleMediaEnded = useCallback(() => {
+    if (loopMode === 'one' && mediaRef.current) {
+      mediaRef.current.currentTime = 0
+      void mediaRef.current.play()
+      return
+    }
+    if (hasNextTrack) {
+      playAdjacentTrack(1)
+      return
+    }
+    setIsPlaying(false)
+  }, [hasNextTrack, loopMode, playAdjacentTrack])
+
+  const persistIfSaved = useCallback(
+    async (nextPlaylist: PlayerMediaPlaylist) => {
+      setActivePlaylist(nextPlaylist)
+      if (playlists.some((p) => p.id === nextPlaylist.id)) {
+        await window.api.savePlayerMediaPlaylist(nextPlaylist)
+      }
+    },
+    [playlists]
+  )
+
+  const handleAddFilesToPlaylist = useCallback(async () => {
+    const picked = await window.api.pickPlayerPlaylistMedia()
+    if (picked.length === 0) return
+
+    const baseList = activePlaylist?.medias ?? []
+    const existingNorms = new Set(baseList.map((item) => normalizeMediaPathForCompare(item.filepath)))
+    const additions = picked.filter((item) => {
+      const norm = normalizeMediaPathForCompare(item.filepath)
+      if (existingNorms.has(norm)) return false
+      existingNorms.add(norm)
+      return true
+    })
+
+    let seeded = [...baseList]
+    if (!activePlaylist && media) {
+      const currentNorm = normalizeMediaPathForCompare(media.filePath)
+      if (!existingNorms.has(currentNorm)) {
+        seeded.push({
+          filepath: media.filePath,
+          title: media.title,
+          uploader: media.uploader ?? undefined,
+          thumbnail: media.thumbnail,
+          mode: media.mode
+        })
+      }
+    }
+    seeded = [...seeded, ...additions]
+
+    const nextPlaylist: PlayerMediaPlaylist = activePlaylist
+      ? { ...activePlaylist, medias: seeded }
+      : { id: 'session-queue', label: 'Queue', src: 'session', medias: seeded }
+
+    await persistIfSaved(nextPlaylist)
+    if (!media && seeded[0]) {
+      playPlaylistItem(seeded[0])
+    }
+  }, [activePlaylist, media, persistIfSaved, playPlaylistItem])
+
+  const handleAddCurrentMediaToPlaylist = useCallback(async () => {
+    if (!media) return
+    const currentItem: MediaPayload = {
+      filepath: media.filePath,
+      title: media.title,
+      uploader: media.uploader ?? undefined,
+      thumbnail: media.thumbnail,
+      mode: media.mode
+    }
+    const baseList = activePlaylist?.medias ?? []
+    const norm = normalizeMediaPathForCompare(media.filePath)
+    if (baseList.some((item) => normalizeMediaPathForCompare(item.filepath) === norm)) return
+
+    const nextPlaylist: PlayerMediaPlaylist = activePlaylist
+      ? { ...activePlaylist, medias: [...baseList, currentItem] }
+      : { id: 'session-queue', label: 'Queue', src: 'session', medias: [currentItem] }
+    await persistIfSaved(nextPlaylist)
+  }, [activePlaylist, media, persistIfSaved])
+
+  const handleRemoveTrackFromPlaylist = useCallback(
+    async (filepath: string) => {
+      if (!activePlaylist) return
+      const targetNorm = normalizeMediaPathForCompare(filepath)
+      const nextMedias = activePlaylist.medias.filter(
+        (item) => normalizeMediaPathForCompare(item.filepath) !== targetNorm
+      )
+      await persistIfSaved({ ...activePlaylist, medias: nextMedias })
+    },
+    [activePlaylist, persistIfSaved]
+  )
+
+  const handleMoveTrackInPlaylist = useCallback(
+    async (index: number, direction: -1 | 1) => {
+      if (!activePlaylist) return
+      const targetIndex = index + direction
+      if (targetIndex < 0 || targetIndex >= activePlaylist.medias.length) return
+      const nextMedias = [...activePlaylist.medias]
+      const [moved] = nextMedias.splice(index, 1)
+      if (!moved) return
+      nextMedias.splice(targetIndex, 0, moved)
+      await persistIfSaved({ ...activePlaylist, medias: nextMedias })
+    },
+    [activePlaylist, persistIfSaved]
+  )
+
+  const handleCreatePlaylist = useCallback(
+    async (label: string) => {
+      const medias =
+        activePlaylist && activePlaylist.medias.length > 0
+          ? activePlaylist.medias
+          : media
+            ? [
+                {
+                  filepath: media.filePath,
+                  title: media.title,
+                  uploader: media.uploader ?? undefined,
+                  thumbnail: media.thumbnail,
+                  mode: media.mode
+                }
+              ]
+            : []
+      const created = await window.api.savePlayerMediaPlaylist({
+        id: crypto.randomUUID(),
+        label,
+        src: 'custom',
+        medias
+      })
+      setActivePlaylist(created)
+    },
+    [activePlaylist, media]
+  )
+
+  const handleDeletePlaylist = useCallback(
+    async (id: string) => {
+      await window.api.deletePlayerMediaPlaylist(id)
+      if (activePlaylist?.id === id) {
+        setActivePlaylist(null)
+      }
+    },
+    [activePlaylist?.id]
+  )
+
+  const handleCycleLoopMode = useCallback(() => {
+    setLoopMode((mode) => (mode === 'none' ? 'all' : mode === 'all' ? 'one' : 'none'))
+  }, [])
+
   // Seek bar pointer interaction
   const computeSeekPosition = useCallback(
     (clientX: number) => {
@@ -571,6 +823,12 @@ export function PlayerWindow() {
         seekBy(-10)
       } else if (lower === 'l') {
         seekBy(10)
+      } else if (lower === 'n' && hasNextTrack) {
+        playAdjacentTrack(1)
+        bumpControlsVisibility()
+      } else if (lower === 'p' && hasPreviousTrack) {
+        playAdjacentTrack(-1)
+        bumpControlsVisibility()
       } else if (event.key === 'ArrowUp') {
         event.preventDefault()
         setIsMuted(false)
@@ -590,7 +848,10 @@ export function PlayerWindow() {
   }, [
     activeMenu,
     bumpControlsVisibility,
+    hasNextTrack,
+    hasPreviousTrack,
     media?.mode,
+    playAdjacentTrack,
     seekBy,
     toggleFullscreen,
     toggleMute,
@@ -885,7 +1146,7 @@ export function PlayerWindow() {
                   setBufferedEnd(buffered.end(buffered.length - 1))
                 }
               }}
-              onEnded={() => setIsPlaying(false)}
+              onEnded={handleMediaEnded}
               onError={() =>
                 setPlaybackError('The built-in player could not decode this audio format.')
               }
@@ -947,6 +1208,19 @@ export function PlayerWindow() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    {activePlaylist && activePlaylist.medias.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={!hasPreviousTrack}
+                        className="h-8 w-8 rounded-full"
+                        onClick={() => playAdjacentTrack(-1)}
+                        title="Previous track (P)"
+                      >
+                        <SkipBack className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="ghost"
@@ -982,39 +1256,81 @@ export function PlayerWindow() {
                     >
                       <RotateCw className="h-4 w-4" />
                     </Button>
+                    {activePlaylist && activePlaylist.medias.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={!hasNextTrack}
+                        className="h-8 w-8 rounded-full"
+                        onClick={() => playAdjacentTrack(1)}
+                        title="Next track (N)"
+                      >
+                        <SkipForward className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
 
-                  <div className="relative">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 px-2 font-mono text-xs text-muted-foreground hover:text-foreground"
-                      onClick={() => setActiveMenu((m) => (m === 'speed' ? null : 'speed'))}
-                      title="Playback speed"
-                    >
-                      {playbackRate}x
-                    </Button>
-                    {activeMenu === 'speed' && (
-                      <div className="absolute right-0 bottom-full z-40 mb-2 w-28 rounded-xl border bg-popover p-1 shadow-xl">
-                        {PLAYBACK_RATES.map((rate) => (
-                          <button
-                            key={rate}
-                            type="button"
-                            onClick={() => {
-                              setPlaybackRate(rate)
-                              setActiveMenu(null)
-                            }}
-                            className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-popover-foreground transition-colors hover:bg-accent"
-                          >
-                            <span className="font-mono">{rate}x</span>
-                            {playbackRate === rate && (
-                              <Check className="h-3.5 w-3.5 text-primary" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                  <div className="flex items-center gap-1">
+                    <PlaylistMenu
+                      playlists={playlists}
+                      activePlaylist={activePlaylist}
+                      currentMedia={media}
+                      open={activeMenu === 'playlist'}
+                      loopMode={loopMode}
+                      shuffleEnabled={shuffleEnabled}
+                      onToggleMenu={() =>
+                        setActiveMenu((menu) => (menu === 'playlist' ? null : 'playlist'))
+                      }
+                      onCloseMenu={() => setActiveMenu(null)}
+                      onSelectPlaylist={(playlist) => {
+                        setActivePlaylist(playlist)
+                        if (playlist?.medias[0]) {
+                          playPlaylistItem(playlist.medias[0])
+                        }
+                      }}
+                      onPlayTrack={playPlaylistItem}
+                      onAddFiles={() => void handleAddFilesToPlaylist()}
+                      onAddCurrentMedia={() => void handleAddCurrentMediaToPlaylist()}
+                      onRemoveTrack={(filepath) => void handleRemoveTrackFromPlaylist(filepath)}
+                      onMoveTrack={(index, dir) => void handleMoveTrackInPlaylist(index, dir)}
+                      onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
+                      onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
+                      onCycleLoopMode={handleCycleLoopMode}
+                      onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
+                    />
+                    <div className="relative">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 font-mono text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setActiveMenu((m) => (m === 'speed' ? null : 'speed'))}
+                        title="Playback speed"
+                      >
+                        {playbackRate}x
+                      </Button>
+                      {activeMenu === 'speed' && (
+                        <div className="absolute right-0 bottom-full z-40 mb-2 w-28 rounded-xl border bg-popover p-1 shadow-xl">
+                          {PLAYBACK_RATES.map((rate) => (
+                            <button
+                              key={rate}
+                              type="button"
+                              onClick={() => {
+                                setPlaybackRate(rate)
+                                setActiveMenu(null)
+                              }}
+                              className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-popover-foreground transition-colors hover:bg-accent"
+                            >
+                              <span className="font-mono">{rate}x</span>
+                              {playbackRate === rate && (
+                                <Check className="h-3.5 w-3.5 text-primary" />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1051,7 +1367,7 @@ export function PlayerWindow() {
               onProgress={(end) => {
                 if (end !== null) setBufferedEnd(end)
               }}
-              onEnded={() => setIsPlaying(false)}
+              onEnded={handleMediaEnded}
               onError={() =>
                 setPlaybackError('The built-in player could not decode this video format or codec.')
               }
@@ -1136,6 +1452,18 @@ export function PlayerWindow() {
               <div className="mt-1 flex items-center justify-between gap-2 text-white">
                 {/* Left Controls */}
                 <div className="flex items-center gap-1">
+                  {activePlaylist && activePlaylist.medias.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={!hasPreviousTrack}
+                      onClick={() => playAdjacentTrack(-1)}
+                      aria-label="Previous track"
+                      title="Previous track (P)"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <SkipBack className="h-4 w-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={togglePlayPause}
@@ -1149,6 +1477,18 @@ export function PlayerWindow() {
                       <Play className="ml-0.5 h-4 w-4 fill-current" />
                     )}
                   </button>
+                  {activePlaylist && activePlaylist.medias.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={!hasNextTrack}
+                      onClick={() => playAdjacentTrack(1)}
+                      aria-label="Next track"
+                      title="Next track (N)"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <SkipForward className="h-4 w-4" />
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -1206,6 +1546,33 @@ export function PlayerWindow() {
 
                 {/* Right Controls */}
                 <div className="flex items-center gap-1">
+                  <PlaylistMenu
+                    playlists={playlists}
+                    activePlaylist={activePlaylist}
+                    currentMedia={media}
+                    open={activeMenu === 'playlist'}
+                    loopMode={loopMode}
+                    shuffleEnabled={shuffleEnabled}
+                    onToggleMenu={() =>
+                      setActiveMenu((menu) => (menu === 'playlist' ? null : 'playlist'))
+                    }
+                    onCloseMenu={() => setActiveMenu(null)}
+                    onSelectPlaylist={(playlist) => {
+                      setActivePlaylist(playlist)
+                      if (playlist?.medias[0]) {
+                        playPlaylistItem(playlist.medias[0])
+                      }
+                    }}
+                    onPlayTrack={playPlaylistItem}
+                    onAddFiles={() => void handleAddFilesToPlaylist()}
+                    onAddCurrentMedia={() => void handleAddCurrentMediaToPlaylist()}
+                    onRemoveTrack={(filepath) => void handleRemoveTrackFromPlaylist(filepath)}
+                    onMoveTrack={(index, dir) => void handleMoveTrackInPlaylist(index, dir)}
+                    onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
+                    onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
+                    onCycleLoopMode={handleCycleLoopMode}
+                    onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
+                  />
                   <SubtitlesMenu
                     tracks={subtitles}
                     activeTrack={activeSubtitleTrack}

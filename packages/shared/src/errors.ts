@@ -10,6 +10,11 @@ export class HistoryWriteError extends Data.TaggedError("HistoryWriteError")<{
   readonly cause?: unknown;
 }> {}
 
+export class PlaylistWriteError extends Data.TaggedError("PlaylistWriteError")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
 export class MetadataFetchError extends Data.TaggedError("MetadataFetchError")<{
   readonly url: string;
   readonly message: string;

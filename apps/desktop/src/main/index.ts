@@ -26,8 +26,11 @@ import type {
   PlayerMediaState,
   PlayerSubtitleTrack,
   StartDownloadPayload,
+  MediaPayload,
+  PlayerMediaPlaylist,
 } from "@ytd/shared";
 import { HistoryService, HistoryServiceLive } from "./history";
+import { PlaylistService, PlaylistServiceLive } from "./playlist";
 import { SettingsService, SettingsServiceLive } from "./settings";
 import {
   loadQueueProgress,
@@ -47,6 +50,7 @@ import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 const AppLayer = Layer.mergeAll(
   SettingsServiceLive,
   HistoryServiceLive,
+  PlaylistServiceLive,
   YtDlpServiceLive.pipe(Layer.provide(SettingsServiceLive)),
 );
 
@@ -309,7 +313,9 @@ function createTrayWindow(): BrowserWindow {
     alwaysOnTop: true,
     backgroundColor: "#09090b",
     title: `${APP_TITLE} Tray`,
-    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -509,7 +515,9 @@ function createWindow(): void {
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: APP_TITLE,
-    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -584,7 +592,9 @@ function createAboutWindow(): void {
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: `About ${APP_TITLE}`,
-    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -705,14 +715,20 @@ function registerMediaProtocol(): void {
       if (streamIndex !== null && parsed.searchParams.get("format") === "pgs") {
         try {
           const ffmpegBin = await getConfiguredFfmpegBin();
-          const sup = await extractPgsSubtitleContent(resolvedPath, streamIndex, ffmpegBin);
+          const sup = await extractPgsSubtitleContent(
+            resolvedPath,
+            streamIndex,
+            ffmpegBin,
+          );
           const origin = request.headers.get("Origin");
           return new Response(new Uint8Array(sup), {
             status: 200,
             headers: {
               "Content-Type": "application/octet-stream",
               "Cache-Control": "no-store",
-              ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+              ...(origin &&
+              (origin === "null" ||
+                /^https?:\/\/localhost(?::\d+)?$/.test(origin))
                 ? { "Access-Control-Allow-Origin": origin }
                 : {}),
             },
@@ -736,7 +752,9 @@ function registerMediaProtocol(): void {
           headers: {
             "Content-Type": "text/vtt; charset=utf-8",
             "Cache-Control": "no-store",
-            ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+            ...(origin &&
+            (origin === "null" ||
+              /^https?:\/\/localhost(?::\d+)?$/.test(origin))
               ? { "Access-Control-Allow-Origin": origin }
               : {}),
           },
@@ -863,7 +881,11 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
 
   if (playerWindow && !playerWindow.isDestroyed()) {
     if (nextMedia) {
-      playerWindow.setTitle(nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
+      playerWindow.setTitle(
+        nextMedia.title
+          ? `${nextMedia.title} — ${APP_TITLE}`
+          : `${APP_TITLE} Player`,
+      );
       playerWindow.webContents.send("player:media-changed", nextMedia);
     }
     if (playerWindow.isMinimized()) {
@@ -891,8 +913,12 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: nextMedia?.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
-    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
+    title: nextMedia?.title
+      ? `${nextMedia.title} — ${APP_TITLE}`
+      : `${APP_TITLE} Player`,
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -1158,10 +1184,38 @@ function registerIpcHandlers(): void {
         {
           name: "Video and audio",
           extensions: [
-            "3g2", "3gp", "aac", "ac3", "aif", "aiff", "alac", "amr", "ape", "asf",
-            "avi", "dts", "flac", "flv", "m2ts", "m4a", "m4v", "mka", "mkv", "mov",
-            "mp3", "mp4", "mpeg", "mpg", "oga", "ogg", "ogv", "opus", "wav",
-            "webm", "wma", "wmv"
+            "3g2",
+            "3gp",
+            "aac",
+            "ac3",
+            "aif",
+            "aiff",
+            "alac",
+            "amr",
+            "ape",
+            "asf",
+            "avi",
+            "dts",
+            "flac",
+            "flv",
+            "m2ts",
+            "m4a",
+            "m4v",
+            "mka",
+            "mkv",
+            "mov",
+            "mp3",
+            "mp4",
+            "mpeg",
+            "mpg",
+            "oga",
+            "ogg",
+            "ogv",
+            "opus",
+            "wav",
+            "webm",
+            "wma",
+            "wmv",
           ],
         },
         { name: "All files", extensions: ["*"] },
@@ -1170,7 +1224,7 @@ function registerIpcHandlers(): void {
     const result = win
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options);
-    return result.canceled ? null : result.filePaths[0] ?? null;
+    return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
   ipcMain.handle("player:get-media", () => currentPlayerMedia);
@@ -1213,7 +1267,12 @@ function registerIpcHandlers(): void {
 
       try {
         const ffmpegBin = await getConfiguredFfmpegBin();
-        return await extractWebVttContent(filePath, streamIndex, ffmpegBin, subtitleCache);
+        return await extractWebVttContent(
+          filePath,
+          streamIndex,
+          ffmpegBin,
+          subtitleCache,
+        );
       } catch {
         return null;
       }
@@ -1243,6 +1302,177 @@ function registerIpcHandlers(): void {
       const pickedPath = resolve(result.filePaths[0]);
       allowedSubtitlePaths.add(pickedPath);
       return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
+    },
+  );
+
+  ipcMain.handle(
+    "player:switch-media",
+    (_event, media: string | PlayerMediaPayload) => {
+      const nextMedia = buildPlayerMediaState(media);
+      currentPlayerMedia = nextMedia;
+      if (playerWindow && !playerWindow.isDestroyed()) {
+        playerWindow.setTitle(
+          nextMedia.title
+            ? `${nextMedia.title} — ${APP_TITLE}`
+            : `${APP_TITLE} Player`,
+        );
+        playerWindow.webContents.send("player:media-changed", nextMedia);
+      }
+    },
+  );
+
+  ipcMain.handle(
+    "player:pick-playlist-media",
+    async (event): Promise<MediaPayload[]> => {
+      const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
+      const options: OpenDialogOptions = {
+        title: "Add Media to Playlist",
+        properties: ["openFile", "multiSelections"],
+        filters: [
+          {
+            name: "Video and audio",
+            extensions: [
+              "3g2",
+              "3gp",
+              "aac",
+              "ac3",
+              "aif",
+              "aiff",
+              "alac",
+              "amr",
+              "ape",
+              "asf",
+              "avi",
+              "dts",
+              "flac",
+              "flv",
+              "m2ts",
+              "m4a",
+              "m4v",
+              "mka",
+              "mkv",
+              "mov",
+              "mp3",
+              "mp4",
+              "mpeg",
+              "mpg",
+              "oga",
+              "ogg",
+              "ogv",
+              "opus",
+              "wav",
+              "webm",
+              "wma",
+              "wmv",
+            ],
+          },
+          { name: "All files", extensions: ["*"] },
+        ],
+      };
+      const result = win
+        ? await dialog.showOpenDialog(win, options)
+        : await dialog.showOpenDialog(options);
+      if (result.canceled || result.filePaths.length === 0) {
+        return [];
+      }
+      return result.filePaths.map((picked) => {
+        const resolvedPath = resolve(picked);
+        allowedMediaPaths.add(resolvedPath);
+        return {
+          filepath: resolvedPath,
+          title: basename(resolvedPath),
+          mode: resolveMediaMode(resolvedPath),
+        };
+      });
+    },
+  );
+
+  ipcMain.handle(
+    "player:get-media-playlist",
+    async (_event, filePath: string): Promise<PlayerMediaPlaylist | null> => {
+      const resolvedPath = resolve(filePath);
+      if (!allowedMediaPaths.has(resolvedPath) || !existsSync(resolvedPath)) {
+        return null;
+      }
+      const playlist = await runtime.runPromise(
+        Effect.gen(function* () {
+          const svc = yield* PlaylistService;
+          return yield* svc.getByMedia(resolvedPath);
+        }),
+      );
+      if (playlist) {
+        for (const item of playlist.medias) {
+          allowedMediaPaths.add(resolve(item.filepath));
+        }
+      }
+      return playlist;
+    },
+  );
+
+  ipcMain.handle(
+    "player:get-playlists",
+    async (): Promise<readonly PlayerMediaPlaylist[]> => {
+      const playlists = await runtime.runPromise(
+        Effect.gen(function* () {
+          const svc = yield* PlaylistService;
+          return yield* svc.getAll;
+        }),
+      );
+      for (const playlist of playlists) {
+        for (const item of playlist.medias) {
+          allowedMediaPaths.add(resolve(item.filepath));
+        }
+      }
+      return playlists;
+    },
+  );
+
+  ipcMain.handle(
+    "player:save-media-playlist",
+    async (
+      _event,
+      playlist: PlayerMediaPlaylist,
+    ): Promise<PlayerMediaPlaylist> => {
+      const saved = await runtime.runPromise(
+        Effect.gen(function* () {
+          const svc = yield* PlaylistService;
+          return yield* svc.save(playlist);
+        }),
+      );
+      for (const item of saved.medias) {
+        allowedMediaPaths.add(resolve(item.filepath));
+      }
+      if (playerWindow && !playerWindow.isDestroyed()) {
+        const all = await runtime.runPromise(
+          Effect.gen(function* () {
+            const svc = yield* PlaylistService;
+            return yield* svc.getAll;
+          }),
+        );
+        playerWindow.webContents.send("player:playlists-updated", all);
+      }
+      return saved;
+    },
+  );
+
+  ipcMain.handle(
+    "player:delete-media-playlist",
+    async (_event, id: string): Promise<void> => {
+      await runtime.runPromise(
+        Effect.gen(function* () {
+          const svc = yield* PlaylistService;
+          yield* svc.remove(id);
+        }),
+      );
+      if (playerWindow && !playerWindow.isDestroyed()) {
+        const all = await runtime.runPromise(
+          Effect.gen(function* () {
+            const svc = yield* PlaylistService;
+            return yield* svc.getAll;
+          }),
+        );
+        playerWindow.webContents.send("player:playlists-updated", all);
+      }
     },
   );
 
@@ -1484,9 +1714,10 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on("second-instance", (_event, commandLine) => {
-    const mediaPath = process.platform === "win32"
-      ? getMediaFileFromArgs(commandLine.slice(1))
-      : null;
+    const mediaPath =
+      process.platform === "win32"
+        ? getMediaFileFromArgs(commandLine.slice(1))
+        : null;
     if (mediaPath) {
       createPlayerWindow(mediaPath);
       return;
@@ -1508,9 +1739,10 @@ if (!gotTheLock) {
     createTrayWindow();
     if (!startMinimizedToTray) createWindow();
 
-    const startupMediaPath = process.platform === "win32"
-      ? getMediaFileFromArgs(process.argv.slice(1))
-      : null;
+    const startupMediaPath =
+      process.platform === "win32"
+        ? getMediaFileFromArgs(process.argv.slice(1))
+        : null;
     if (startupMediaPath) createPlayerWindow(startupMediaPath);
 
     app.on("activate", () => {
