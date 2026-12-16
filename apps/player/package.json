@@ -1,7 +1,7 @@
 {
   "name": "@ytd/player",
   "displayName": "YTD Player (Alpha)",
-  "productName": "YTD Player (Alpha)",
+  "productName": "YTD Player",
   "version": "0.0.1",
   "private": true,
   "description": "A simple and easy media player with Electron, Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Effect",

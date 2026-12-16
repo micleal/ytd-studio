@@ -1,14 +1,22 @@
 {
   "name": "@ytd/apps",
   "private": true,
-  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": "26.15.0",
+    "pnpm": "12.29.0"
+  },
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "turbo run dev",
-    "dev:studio": "turbo run dev --filter=@ytd/studio",
+    "dev:installer": "turbo run dev --filter=@ytd/installer",
     "dev:player": "turbo run dev --filter=@ytd/player",
+    "dev:studio": "turbo run dev --filter=@ytd/studio",
     "build": "turbo run build",
     "build:studio": "turbo run build --filter=@ytd/studio",
     "build:player": "turbo run build --filter=@ytd/player",
+    "build:installer": "node scripts/build-installer.ts player && node scripts/build-installer.ts studio",
+    "build:installer:player": "node scripts/build-installer.ts player",
+    "build:installer:studio": "node scripts/build-installer.ts studio",
     "package": "turbo run package",
     "package:dir": "turbo run package:dir",
     "package:win": "turbo run package:win",
@@ -35,6 +43,7 @@
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
     "turbo": "^2.11.15",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "yaml": "^2.9.1"
   }
 }

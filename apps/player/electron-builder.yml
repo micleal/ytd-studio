@@ -3,15 +3,15 @@ productName: YTD Player
 copyright: Copyright © 2026 YTD Player
 directories:
   buildResources: build
-  output: ../../dist/player
+  output: ../../dist/YTD Player
 asar: true
 npmRebuild: false
 nodeGypRebuild: false
 files:
   - out/**/*
   - resources/**/*
-  - '!node_modules/**/*'
-  - '!**/*.map'
+  - "!node_modules/**/*"
+  - "!**/*.map"
 win:
   executableName: YTD Player
   icon: build/icon.ico
@@ -75,6 +75,7 @@ nsis:
   artifactName: YTD-Player-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false
+  allowElevation: true
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
@@ -82,6 +83,7 @@ nsis:
   uninstallDisplayName: YTD Player
   installerSidebar: build/nsis-sidebar.bmp
   uninstallerSidebar: build/nsis-sidebar.bmp
+  include: ../../scripts/installer.nsh
 portable:
   artifactName: YTD-Player-Portable-${version}-${arch}.${ext}
 mac:

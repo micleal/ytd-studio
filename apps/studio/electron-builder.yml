@@ -3,15 +3,15 @@ productName: YTD Studio
 copyright: Copyright © 2026 YTD Studio
 directories:
   buildResources: build
-  output: ../../dist/desktop
+  output: ../../dist/YTD Studio
 asar: true
 npmRebuild: false
 nodeGypRebuild: false
 files:
   - out/**/*
   - resources/**/*
-  - '!node_modules/**/*'
-  - '!**/*.map'
+  - "!node_modules/**/*"
+  - "!**/*.map"
 win:
   executableName: YTD Studio
   icon: build/icon.ico
@@ -51,6 +51,7 @@ nsis:
   artifactName: YTD-Studio-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false
+  allowElevation: true
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
@@ -58,6 +59,7 @@ nsis:
   uninstallDisplayName: YTD Studio
   installerSidebar: build/nsis-sidebar.bmp
   uninstallerSidebar: build/nsis-sidebar.bmp
+  include: ../../scripts/installer.nsh
 portable:
   artifactName: YTD-Studio-Portable-${version}-${arch}.${ext}
 mac:
