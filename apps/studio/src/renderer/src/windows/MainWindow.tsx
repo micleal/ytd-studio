@@ -107,6 +107,8 @@ export default function MainWindow() {
     domainDownloadDirs: {},
     ytDlpPath: "yt-dlp",
     ffmpegPath: "ffmpeg",
+    ytDlpCheckInterval: "weekly",
+    lastYtDlpCheckAt: null,
     cookiesFromBrowser: "none",
     theme: "dark",
     saveDownloadHistory: true,
@@ -359,6 +361,10 @@ export default function MainWindow() {
       setSettingsOpen(true);
     });
 
+    const unsubscribeSettingsChanged = window.api.onSettingsChanged((updated) => {
+      setSettings(updated);
+    });
+
     const unsubscribeReset = window.api.onDownloadReset((id) => {
       setDownloads((prev) =>
         prev.map((d) =>
@@ -380,6 +386,7 @@ export default function MainWindow() {
     return () => {
       unsubscribe();
       unsubscribeOpenSettings();
+      unsubscribeSettingsChanged();
       unsubscribeReset();
     };
   }, []);
@@ -730,6 +737,9 @@ export default function MainWindow() {
   };
 
   const handleCancel = async (id: string) => {
+    terminalDownloadIdsRef.current.add(id);
+    downloadCompletionWaitersRef.current.get(id)?.();
+    downloadCompletionWaitersRef.current.delete(id);
     setDownloads((prev) =>
       prev.map((item) =>
         item.id === id &&
@@ -749,10 +759,15 @@ export default function MainWindow() {
     await window.api.cancelDownload(id);
   };
 
-  const handleRetry = async (item: DownloadItem) => {
+  const retryDownloads = async (items: DownloadItem[]) => {
+    if (items.length === 0) return;
+    const targetIds = new Set(items.map((item) => item.id));
+    for (const id of targetIds) {
+      terminalDownloadIdsRef.current.delete(id);
+    }
     setDownloads((prev) =>
       prev.map((d) =>
-        d.id === item.id
+        targetIds.has(d.id)
           ? {
               ...d,
               status: "queued",
@@ -765,34 +780,20 @@ export default function MainWindow() {
           : d,
       ),
     );
-    try {
-      await window.api.startDownload({
-        id: item.id,
-        url: item.url,
-        options: item.options,
-        title: item.title,
-        thumbnail: item.thumbnail,
-        uploader: item.uploader,
-        createdAt: item.createdAt,
-      });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to restart download";
-      setDownloads((prev) =>
-        prev.map((d) =>
-          d.id === item.id
-            ? {
-                ...d,
-                status: "error",
-                speed: "",
-                eta: "",
-                error: message,
-                logs: [...d.logs, message],
-              }
-            : d,
-        ),
-      );
+    for (const item of items) {
+      if (terminalDownloadIdsRef.current.has(item.id)) continue;
+      const completed = waitForDownloadCompletion(item.id);
+      await launchDownload(item, false);
+      await completed;
     }
+  };
+
+  const handleRetry = (item: DownloadItem) => {
+    void retryDownloads([item]);
+  };
+
+  const handleRetryFailed = (items: DownloadItem[]) => {
+    void retryDownloads(items.filter((item) => item.status === "error"));
   };
 
   const handleRemove = (id: string) => {
@@ -1111,6 +1112,7 @@ export default function MainWindow() {
               handleToggleHidden={handleToggleHidden}
               handleCancel={handleCancel}
               handleRetry={handleRetry}
+              handleRetryFailed={handleRetryFailed}
               handleRemove={handleRemove}
             />
           </main>

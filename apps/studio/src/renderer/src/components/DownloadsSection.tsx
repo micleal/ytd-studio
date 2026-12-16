@@ -6,6 +6,7 @@ import {
   EyeOff,
   FolderOpen,
   Play,
+  RotateCcw,
   Sparkles,
   Terminal
 } from 'lucide-react'
@@ -53,6 +54,7 @@ interface DownloadsSectionProps {
   handleToggleHidden: (id: string, hidden: boolean) => void
   handleCancel: (id: string) => void
   handleRetry: (item: DownloadItem) => void
+  handleRetryFailed: (items: DownloadItem[]) => void
   handleRemove: (id: string) => void
 }
 
@@ -77,10 +79,12 @@ export function DownloadsSection({
   handleToggleHidden,
   handleCancel,
   handleRetry,
+  handleRetryFailed,
   handleRemove
 }: DownloadsSectionProps) {
   const isActiveDownloadStatus = (status: DownloadItem['status']) =>
     status === 'queued' || status === 'downloading' || status === 'post-processing'
+  const failedDownloads = downloads.filter((item) => item.status === 'error')
 
   return (
     <section className="space-y-3">
@@ -103,6 +107,12 @@ export function DownloadsSection({
                   Show hidden ({hiddenCount})
                 </>
               )}
+            </Button>
+          )}
+          {failedDownloads.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => handleRetryFailed(failedDownloads)}>
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Retry Failed ({failedDownloads.length})
             </Button>
           )}
           {hasFinished && (
@@ -141,6 +151,7 @@ export function DownloadsSection({
           (item) =>
             item.status === 'completed' || item.status === 'error' || item.status === 'cancelled'
         ).length
+        const failedBatchItems = batch.items.filter((item) => item.status === 'error')
         const paused = batch.restored && currentIndex >= 0
 
         return (
@@ -162,6 +173,17 @@ export function DownloadsSection({
                       ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
                       : 'Queue finished'}
                 </Badge>
+                {failedBatchItems.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => handleRetryFailed(failedBatchItems)}
+                  >
+                    <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                    Retry failed ({failedBatchItems.length})
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -335,6 +357,18 @@ export function DownloadsSection({
                           onClick={() => void window.api.openPath(item.outputDir)}
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {(item.status === 'error' || item.status === 'cancelled') && (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7 shrink-0"
+                          title="Retry"
+                          aria-label={`Retry ${item.title}`}
+                          onClick={() => handleRetry(item)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
                         </Button>
                       )}
                       <div className="flex shrink-0 items-center gap-1">

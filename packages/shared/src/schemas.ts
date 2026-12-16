@@ -158,11 +158,16 @@ export const PlayerSettingsSchema = Schema.Struct({
 });
 export type PlayerSettings = typeof PlayerSettingsSchema.Type;
 
+export const YtDlpCheckIntervalSchema = Schema.Literals(["daily", "weekly", "monthly"]);
+export type YtDlpCheckInterval = typeof YtDlpCheckIntervalSchema.Type;
+
 export const AppSettingsSchema = Schema.Struct({
   outputDir: Schema.String,
   domainDownloadDirs: Schema.Record(Schema.String, Schema.String),
   ytDlpPath: Schema.String,
   ffmpegPath: Schema.String,
+  ytDlpCheckInterval: YtDlpCheckIntervalSchema,
+  lastYtDlpCheckAt: Schema.NullOr(Schema.Number),
   cookiesFromBrowser: CookiesBrowserSchema,
   theme: ThemeModeSchema,
   saveDownloadHistory: Schema.Boolean,

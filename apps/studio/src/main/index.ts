@@ -39,6 +39,8 @@ import {
   extractWebVttContent,
   getMediaFileFromArgs,
   makePlaylistServiceLive,
+  readEmbeddedMediaMetadata,
+  resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
 import { HistoryService, HistoryServiceLive } from "./history";
 import { SettingsService, SettingsServiceLive } from "./settings";
@@ -87,6 +89,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let aboutWindow: BrowserWindow | null = null;
+let settingsWindow: BrowserWindow | null = null;
 let playerWindow: BrowserWindow | null = null;
 let trayWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -181,7 +184,13 @@ function broadcastTrayDownloads(): void {
 }
 
 function broadcastSettingsChanged(settings: AppSettings): void {
-  for (const win of [mainWindow, aboutWindow, trayWindow, playerWindow]) {
+  for (const win of [
+    mainWindow,
+    aboutWindow,
+    settingsWindow,
+    trayWindow,
+    playerWindow,
+  ]) {
     if (win && !win.isDestroyed()) {
       win.webContents.send("settings:changed", settings);
     }
@@ -367,6 +376,10 @@ function quitApp(): void {
     aboutWindow.destroy();
     aboutWindow = null;
   }
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.destroy();
+    settingsWindow = null;
+  }
   if (playerWindow && !playerWindow.isDestroyed()) {
     playerWindow.destroy();
     playerWindow = null;
@@ -418,7 +431,7 @@ function buildTrayContextMenu(includePanelItem = false): Menu {
     },
     {
       label: "Settings",
-      click: () => showMainWindow(true),
+      click: () => openSettingsWindow(),
     },
     { type: "separator" },
     {
@@ -594,10 +607,95 @@ function createAboutWindow(): void {
   }
 }
 
+function createSettingsWindow(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    if (settingsWindow.isMinimized()) {
+      settingsWindow.restore();
+    }
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+
+  const iconPath = resolveAppIconPath();
+
+  settingsWindow = new BrowserWindow({
+    width: 520,
+    height: 680,
+    minWidth: 420,
+    minHeight: 500,
+    resizable: true,
+    minimizable: false,
+    maximizable: false,
+    show: false,
+    titleBarStyle: "hidden",
+    ...(process.platform === "darwin"
+      ? { trafficLightPosition: { x: 12, y: 10 } }
+      : {}),
+    autoHideMenuBar: true,
+    backgroundColor: "#09090b",
+    title: "Settings",
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
+      sandbox: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  settingsWindow.setMenuBarVisibility(false);
+
+  settingsWindow.on("ready-to-show", () => {
+    settingsWindow?.show();
+  });
+
+  settingsWindow.on("closed", () => {
+    settingsWindow = null;
+  });
+
+  settingsWindow.webContents.setWindowOpenHandler((details) => {
+    shell.openExternal(details.url);
+    return { action: "deny" };
+  });
+
+  if (process.env["ELECTRON_RENDERER_URL"]) {
+    const settingsUrl = new URL(process.env["ELECTRON_RENDERER_URL"]);
+    settingsUrl.searchParams.set("window", "settings");
+    settingsWindow.loadURL(settingsUrl.toString());
+  } else {
+    settingsWindow.loadFile(join(__dirname, "../renderer/index.html"), {
+      query: { window: "settings" },
+    });
+  }
+}
+
+function openSettingsWindow(): void {
+  hideTrayWindow();
+  createSettingsWindow();
+}
+
 function buildPlayerMediaState(
   input: string | PlayerMediaPayload,
 ): PlayerMediaState {
   return buildSharedPlayerMediaState(input, allowedMediaPaths, MEDIA_PROTOCOL);
+}
+
+let pendingMediaResolution: Promise<PlayerMediaState> | null = null;
+let mediaResolutionSeq = 0;
+
+async function resolvePlayerMediaState(
+  input: string | PlayerMediaPayload,
+): Promise<PlayerMediaState> {
+  const ffmpegBin = await getConfiguredFfmpegBin();
+  return resolveSharedPlayerMediaState(
+    input,
+    allowedMediaPaths,
+    ffmpegBin,
+    MEDIA_PROTOCOL,
+  );
 }
 
 async function getConfiguredFfmpegBin(): Promise<string> {
@@ -631,20 +729,48 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   if (nextMedia) currentPlayerMedia = nextMedia;
 
   if (playerWindow && !playerWindow.isDestroyed()) {
-    if (nextMedia) {
-      playerWindow.setTitle(
-        nextMedia.title
-          ? `${nextMedia.title} — ${APP_TITLE}`
-          : `${APP_TITLE} Player`,
-      );
-      playerWindow.webContents.send("player:media-changed", nextMedia);
-    }
     if (playerWindow.isMinimized()) {
       playerWindow.restore();
     }
     playerWindow.show();
     playerWindow.focus();
+    if (media !== undefined) {
+      const seq = ++mediaResolutionSeq;
+      const resolution = resolvePlayerMediaState(media);
+      pendingMediaResolution = resolution;
+      void resolution.then((resolved) => {
+        if (seq !== mediaResolutionSeq) return;
+        currentPlayerMedia = resolved;
+        if (playerWindow && !playerWindow.isDestroyed()) {
+          playerWindow.setTitle(
+            resolved.title
+              ? `${resolved.title} — ${APP_TITLE}`
+              : `${APP_TITLE} Player`,
+          );
+          playerWindow.webContents.send("player:media-changed", resolved);
+        }
+      });
+    }
     return;
+  }
+
+  if (media !== undefined) {
+    const seq = ++mediaResolutionSeq;
+    pendingMediaResolution = resolvePlayerMediaState(media).then((resolved) => {
+      if (seq === mediaResolutionSeq) {
+        currentPlayerMedia = resolved;
+        if (playerWindow && !playerWindow.isDestroyed()) {
+          playerWindow.setTitle(
+            resolved.title
+              ? `${resolved.title} — ${APP_TITLE}`
+              : `${APP_TITLE} Player`,
+          );
+        }
+      }
+      return resolved;
+    });
+  } else {
+    pendingMediaResolution = null;
   }
 
   const iconPath = resolveAppIconPath();
@@ -808,7 +934,7 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("tray:open-settings", () => {
-    showMainWindow(true);
+    openSettingsWindow();
   });
 
   ipcMain.handle("tray:quit-app", () => {
@@ -945,7 +1071,12 @@ function registerIpcHandlers(): void {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
-  ipcMain.handle("player:get-media", () => currentPlayerMedia);
+  ipcMain.handle("player:get-media", async () => {
+    if (pendingMediaResolution) {
+      await pendingMediaResolution;
+    }
+    return currentPlayerMedia;
+  });
 
   ipcMain.handle(
     "player:get-subtitles",
@@ -1025,8 +1156,12 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     "player:switch-media",
-    (_event, media: string | PlayerMediaPayload) => {
-      const nextMedia = buildPlayerMediaState(media);
+    async (_event, media: string | PlayerMediaPayload) => {
+      const seq = ++mediaResolutionSeq;
+      const resolution = resolvePlayerMediaState(media);
+      pendingMediaResolution = resolution;
+      const nextMedia = await resolution;
+      if (seq !== mediaResolutionSeq) return;
       currentPlayerMedia = nextMedia;
       if (playerWindow && !playerWindow.isDestroyed()) {
         playerWindow.setTitle(
@@ -1060,15 +1195,23 @@ function registerIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return [];
       }
-      return result.filePaths.map((picked) => {
-        const resolvedPath = resolve(picked);
-        allowedMediaPaths.add(resolvedPath);
-        return {
-          filepath: resolvedPath,
-          title: basename(resolvedPath),
-          mode: resolveMediaMode(resolvedPath),
-        };
-      });
+      const ffmpegBin = await getConfiguredFfmpegBin();
+      return Promise.all(
+        result.filePaths.map(async (picked) => {
+          const resolvedPath = resolve(picked);
+          allowedMediaPaths.add(resolvedPath);
+          const embedded = await readEmbeddedMediaMetadata(
+            resolvedPath,
+            ffmpegBin,
+          );
+          return {
+            filepath: resolvedPath,
+            title: embedded.title || basename(resolvedPath),
+            ...(embedded.uploader ? { uploader: embedded.uploader } : {}),
+            mode: resolveMediaMode(resolvedPath),
+          };
+        }),
+      );
     },
   );
 
@@ -1410,6 +1553,41 @@ if (!gotTheLock) {
     showMainWindow();
   });
 
+  const YT_DLP_CHECK_INTERVAL_MS = {
+    daily: 24 * 60 * 60 * 1000,
+    weekly: 7 * 24 * 60 * 60 * 1000,
+    monthly: 30 * 24 * 60 * 60 * 1000,
+  } as const;
+
+  const runPeriodicYtDlpCheck = async () => {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const settingsService = yield* SettingsService;
+        const ytdlp = yield* YtDlpService;
+        const settings = yield* settingsService.get;
+        const intervalMs = YT_DLP_CHECK_INTERVAL_MS[settings.ytDlpCheckInterval];
+        const lastCheck = settings.lastYtDlpCheckAt;
+
+        if (lastCheck !== null && Date.now() - lastCheck < intervalMs) {
+          return;
+        }
+
+        yield* ytdlp.checkBinaries;
+        yield* settingsService.update({ lastYtDlpCheckAt: Date.now() }).pipe(
+          Effect.catch(() => Effect.void),
+        );
+      }),
+    );
+  };
+
+  const schedulePeriodicYtDlpCheck = () => {
+    void runPeriodicYtDlpCheck();
+    const timer = setInterval(() => {
+      void runPeriodicYtDlpCheck();
+    }, 60 * 60 * 1000);
+    timer.unref();
+  };
+
   app.whenReady().then(async () => {
     app.setAboutPanelOptions({
       applicationName: APP_TITLE,
@@ -1420,6 +1598,7 @@ if (!gotTheLock) {
     registerMediaProtocol();
     registerIpcHandlers();
     await hydrateMainState();
+    schedulePeriodicYtDlpCheck();
     createTray();
     createTrayWindow();
     if (!startMinimizedToTray) createWindow();

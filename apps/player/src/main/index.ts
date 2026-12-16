@@ -34,6 +34,8 @@ import {
   getMediaFileFromArgs,
   makePlayerSettingsServiceLive,
   makePlaylistServiceLive,
+  readEmbeddedMediaMetadata,
+  resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
 
 const PlayerSettingsServiceLive = makePlayerSettingsServiceLive(() =>
@@ -84,6 +86,21 @@ function buildPlayerMediaState(
   return buildSharedPlayerMediaState(input, allowedMediaPaths, MEDIA_PROTOCOL);
 }
 
+let pendingMediaResolution: Promise<PlayerMediaState> | null = null;
+let mediaResolutionSeq = 0;
+
+async function resolvePlayerMediaState(
+  input: string | PlayerMediaPayload,
+): Promise<PlayerMediaState> {
+  const ffmpegBin = await getConfiguredFfmpegBin();
+  return resolveSharedPlayerMediaState(
+    input,
+    allowedMediaPaths,
+    ffmpegBin,
+    MEDIA_PROTOCOL,
+  );
+}
+
 async function getConfiguredFfmpegBin(): Promise<string> {
   try {
     const settings = await runtime.runPromise(
@@ -131,18 +148,44 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   if (nextMedia) currentPlayerMedia = nextMedia;
 
   if (playerWindow && !playerWindow.isDestroyed()) {
-    if (nextMedia) {
-      playerWindow.setTitle(
-        nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : APP_TITLE,
-      );
-      playerWindow.webContents.send("player:media-changed", nextMedia);
-    }
     if (playerWindow.isMinimized()) {
       playerWindow.restore();
     }
     playerWindow.show();
     playerWindow.focus();
+    if (media !== undefined) {
+      const seq = ++mediaResolutionSeq;
+      const resolution = resolvePlayerMediaState(media);
+      pendingMediaResolution = resolution;
+      void resolution.then((resolved) => {
+        if (seq !== mediaResolutionSeq) return;
+        currentPlayerMedia = resolved;
+        if (playerWindow && !playerWindow.isDestroyed()) {
+          playerWindow.setTitle(
+            resolved.title ? `${resolved.title} — ${APP_TITLE}` : APP_TITLE,
+          );
+          playerWindow.webContents.send("player:media-changed", resolved);
+        }
+      });
+    }
     return;
+  }
+
+  if (media !== undefined) {
+    const seq = ++mediaResolutionSeq;
+    pendingMediaResolution = resolvePlayerMediaState(media).then((resolved) => {
+      if (seq === mediaResolutionSeq) {
+        currentPlayerMedia = resolved;
+        if (playerWindow && !playerWindow.isDestroyed()) {
+          playerWindow.setTitle(
+            resolved.title ? `${resolved.title} — ${APP_TITLE}` : APP_TITLE,
+          );
+        }
+      }
+      return resolved;
+    });
+  } else {
+    pendingMediaResolution = null;
   }
 
   const iconPath = resolveAppIconPath();
@@ -195,8 +238,14 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   }
 }
 
-function switchPlayerMedia(media: string | PlayerMediaPayload): void {
-  const nextMedia = buildPlayerMediaState(media);
+async function switchPlayerMedia(
+  media: string | PlayerMediaPayload,
+): Promise<void> {
+  const seq = ++mediaResolutionSeq;
+  const resolution = resolvePlayerMediaState(media);
+  pendingMediaResolution = resolution;
+  const nextMedia = await resolution;
+  if (seq !== mediaResolutionSeq) return;
   currentPlayerMedia = nextMedia;
   if (playerWindow && !playerWindow.isDestroyed()) {
     playerWindow.setTitle(
@@ -266,7 +315,12 @@ function registerIpcHandlers(): void {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
-  ipcMain.handle("player:get-media", () => currentPlayerMedia);
+  ipcMain.handle("player:get-media", async () => {
+    if (pendingMediaResolution) {
+      await pendingMediaResolution;
+    }
+    return currentPlayerMedia;
+  });
 
   ipcMain.handle(
     "player:get-subtitles",
@@ -346,8 +400,8 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     "player:switch-media",
-    (_event, media: string | PlayerMediaPayload) => {
-      switchPlayerMedia(media);
+    async (_event, media: string | PlayerMediaPayload) => {
+      await switchPlayerMedia(media);
     },
   );
 
@@ -372,15 +426,23 @@ function registerIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return [];
       }
-      return result.filePaths.map((picked) => {
-        const resolvedPath = resolve(picked);
-        allowedMediaPaths.add(resolvedPath);
-        return {
-          filepath: resolvedPath,
-          title: basename(resolvedPath),
-          mode: resolveMediaMode(resolvedPath),
-        };
-      });
+      const ffmpegBin = await getConfiguredFfmpegBin();
+      return Promise.all(
+        result.filePaths.map(async (picked) => {
+          const resolvedPath = resolve(picked);
+          allowedMediaPaths.add(resolvedPath);
+          const embedded = await readEmbeddedMediaMetadata(
+            resolvedPath,
+            ffmpegBin,
+          );
+          return {
+            filepath: resolvedPath,
+            title: embedded.title || basename(resolvedPath),
+            ...(embedded.uploader ? { uploader: embedded.uploader } : {}),
+            mode: resolveMediaMode(resolvedPath),
+          };
+        }),
+      );
     },
   );
 

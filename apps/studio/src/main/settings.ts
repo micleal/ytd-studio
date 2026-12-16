@@ -12,6 +12,8 @@ export function getDefaultSettings(): AppSettings {
     domainDownloadDirs: {},
     ytDlpPath: 'yt-dlp',
     ffmpegPath: 'ffmpeg',
+    ytDlpCheckInterval: 'weekly',
+    lastYtDlpCheckAt: null,
     cookiesFromBrowser: 'none',
     theme: 'dark',
     saveDownloadHistory: true,
@@ -52,6 +54,16 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
           : defaults.domainDownloadDirs,
       ytDlpPath: parsed.ytDlpPath || defaults.ytDlpPath,
       ffmpegPath: parsed.ffmpegPath || defaults.ffmpegPath,
+      ytDlpCheckInterval:
+        parsed.ytDlpCheckInterval === 'daily' ||
+        parsed.ytDlpCheckInterval === 'weekly' ||
+        parsed.ytDlpCheckInterval === 'monthly'
+          ? parsed.ytDlpCheckInterval
+          : defaults.ytDlpCheckInterval,
+      lastYtDlpCheckAt:
+        typeof parsed.lastYtDlpCheckAt === 'number' && Number.isFinite(parsed.lastYtDlpCheckAt)
+          ? parsed.lastYtDlpCheckAt
+          : defaults.lastYtDlpCheckAt,
       cookiesFromBrowser: parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,
       theme: parsed.theme || defaults.theme,
       saveDownloadHistory:

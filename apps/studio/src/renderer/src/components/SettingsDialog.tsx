@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2 } from 'lucide-react'
-import type { AppSettings, BinaryStatus, CookiesBrowser, ThemeMode } from '@ytd/shared'
+import type { AppSettings, BinaryStatus, CookiesBrowser, ThemeMode, YtDlpCheckInterval } from '@ytd/shared'
 import {
   Dialog,
   DialogContent,
@@ -89,7 +89,7 @@ interface SettingsFormProps {
   onClose: () => void
 }
 
-function SettingsForm({
+export function SettingsForm({
   settings,
   binaryStatus,
   onSave,
@@ -102,6 +102,9 @@ function SettingsForm({
   )
   const [ytDlpPath, setYtDlpPath] = useState(settings.ytDlpPath)
   const [ffmpegPath, setFfmpegPath] = useState(settings.ffmpegPath)
+  const [ytDlpCheckInterval, setYtDlpCheckInterval] = useState<YtDlpCheckInterval>(
+    settings.ytDlpCheckInterval
+  )
   const [cookiesFromBrowser, setCookiesFromBrowser] = useState<CookiesBrowser>(
     settings.cookiesFromBrowser
   )
@@ -135,6 +138,7 @@ function SettingsForm({
       ),
       ytDlpPath,
       ffmpegPath,
+      ytDlpCheckInterval,
       cookiesFromBrowser,
       theme,
       saveDownloadHistory,
@@ -213,6 +217,23 @@ function SettingsForm({
             onChange={(e) => setYtDlpPath(e.target.value)}
             placeholder="yt-dlp"
           />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="ytdlp-check-interval">yt-dlp Check Interval</Label>
+          <Select
+            value={ytDlpCheckInterval}
+            onValueChange={(value) => setYtDlpCheckInterval(value as YtDlpCheckInterval)}
+          >
+            <SelectTrigger id="ytdlp-check-interval">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="daily">Every day</SelectItem>
+              <SelectItem value="weekly">Every 7 days</SelectItem>
+              <SelectItem value="monthly">Every month</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="space-y-2">
