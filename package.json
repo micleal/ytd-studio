@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@turbo/gen": "^2.11.15",
+    "dotenv-cli": "^11.1.0",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
     "turbo": "^2.11.15",

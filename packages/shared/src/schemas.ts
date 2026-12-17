@@ -225,6 +225,7 @@ export const MediaPayloadSchema = Schema.Struct({
   uploader: Schema.optional(Schema.String),
   thumbnail: Schema.optional(Schema.NullOr(Schema.String)),
   mode: Schema.optional(DownloadModeSchema),
+  originalUrl: Schema.optional(Schema.String),
 });
 export type MediaPayload = typeof MediaPayloadSchema.Type;
 

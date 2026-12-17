@@ -17,15 +17,16 @@
   },
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "pnpm with--env electron-vite dev",
-    "build": "pnpm with--env electron-vite build",
-    "preview": "pnpm with--env electron-vite preview",
-    "package": "pnpm with--env electron-vite build && electron-builder",
-    "package:dir": "pnpm with--env electron-vite build && electron-builder --dir",
-    "package:win": "pnpm with--env electron-vite build && electron-builder --win",
-    "package:mac": "pnpm with--env electron-vite build && electron-builder --mac",
-    "package:linux": "pnpm with--env electron-vite build && electron-builder --linux",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "dev": "pnpm with-env electron-vite dev",
+    "build": "pnpm with-env electron-vite build",
+    "preview": "pnpm with-env electron-vite preview",
+    "package": "pnpm with-env electron-vite build && electron-builder",
+    "package:dir": "pnpm with-env electron-vite build && electron-builder --dir",
+    "package:win": "pnpm with-env electron-vite build && electron-builder --win",
+    "package:mac": "pnpm with-env electron-vite build && electron-builder --mac",
+    "package:linux": "pnpm with-env electron-vite build && electron-builder --linux",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "with-env": "dotenv -e ../../../.env --"
   },
   "dependencies": {
     "@ytd/shared": "workspace:*",

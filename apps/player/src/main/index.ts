@@ -42,7 +42,7 @@ const PlayerSettingsServiceLive = makePlayerSettingsServiceLive(() =>
   app.getPath("userData"),
 );
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
-  app.getPath("userData"),
+  join(app.getPath("userData"), "playlists"),
 );
 
 const AppLayer = Layer.mergeAll(PlayerSettingsServiceLive, PlaylistServiceLive);

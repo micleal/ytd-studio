@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "fs";
 import { join, resolve } from "path";
 import { Context, Effect, Layer, Schema } from "effect";
 import { PlaylistWriteError } from "../errors";
@@ -11,40 +18,49 @@ export function normalizeMediaPath(filePath: string): string {
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
-function writePlaylistsToDisk(
-  userDataDir: string,
-  playlists: readonly PlayerMediaPlaylist[],
+function getPlaylistFilePath(playlistsDir: string, id: string): string {
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, "_");
+  return join(playlistsDir, `${safeId}.json`);
+}
+
+function writePlaylistToDisk(
+  playlistsDir: string,
+  playlist: PlayerMediaPlaylist,
 ): void {
-  if (!existsSync(userDataDir)) {
-    mkdirSync(userDataDir, { recursive: true });
+  if (!existsSync(playlistsDir)) {
+    mkdirSync(playlistsDir, { recursive: true });
   }
   writeFileSync(
-    join(userDataDir, "playlists.json"),
-    JSON.stringify(playlists, null, 2),
+    getPlaylistFilePath(playlistsDir, playlist.id),
+    JSON.stringify(playlist, null, 2),
     "utf-8",
   );
 }
 
 function makeLoadPlaylistsEffect(
-  getUserDataDir: () => string,
+  getPlaylistsDir: () => string,
 ): Effect.Effect<readonly PlayerMediaPlaylist[]> {
   return Effect.sync(() => {
-    const filePath = join(getUserDataDir(), "playlists.json");
+    const playlistsDir = getPlaylistsDir();
     try {
-      if (!existsSync(filePath)) {
+      if (!existsSync(playlistsDir)) {
         return [];
       }
-      const raw = readFileSync(filePath, "utf-8");
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) {
-        return [];
-      }
+      const entries = readdirSync(playlistsDir, { withFileTypes: true });
       const playlists: PlayerMediaPlaylist[] = [];
-      for (const entry of parsed) {
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith(".json")) {
+          continue;
+        }
         try {
-          playlists.push(decodePlaylist(entry));
+          const raw = readFileSync(join(playlistsDir, entry.name), "utf-8").replace(
+            /^\uFEFF/,
+            "",
+          );
+          const parsed = JSON.parse(raw);
+          playlists.push(decodePlaylist(parsed));
         } catch {
-          // Skip malformed playlist entries without discarding valid ones
+          // Skip malformed playlist files without discarding valid ones
         }
       }
       return playlists;
@@ -68,8 +84,8 @@ export class PlaylistService extends Context.Service<
   }
 >()("PlaylistService") {}
 
-export function makePlaylistServiceLive(getUserDataDir: () => string) {
-  const loadPlaylistsEffect = makeLoadPlaylistsEffect(getUserDataDir);
+export function makePlaylistServiceLive(getPlaylistsDir: () => string) {
+  const loadPlaylistsEffect = makeLoadPlaylistsEffect(getPlaylistsDir);
 
   return Layer.succeed(PlaylistService, {
     getAll: loadPlaylistsEffect,
@@ -85,45 +101,38 @@ export function makePlaylistServiceLive(getUserDataDir: () => string) {
         );
       }),
     save: (playlist) =>
-      Effect.flatMap(loadPlaylistsEffect, (existing) =>
-        Effect.try({
-          try: () => {
-            const decoded = decodePlaylist({
-              ...playlist,
-              label: playlist.label.trim() || "Untitled Playlist",
-              medias: playlist.medias.map((media) => ({
-                ...media,
-                filepath: resolve(media.filepath),
-              })),
-            });
-            const index = existing.findIndex((item) => item.id === decoded.id);
-            const next =
-              index >= 0
-                ? existing.map((item, i) => (i === index ? decoded : item))
-                : [...existing, decoded];
-            writePlaylistsToDisk(getUserDataDir(), next);
-            return decoded;
-          },
-          catch: (cause) =>
-            new PlaylistWriteError({
-              message: "Failed to persist playlists to disk",
-              cause,
-            }),
-        }),
-      ),
+      Effect.try({
+        try: () => {
+          const decoded = decodePlaylist({
+            ...playlist,
+            label: playlist.label.trim() || "Untitled Playlist",
+            medias: playlist.medias.map((media) => ({
+              ...media,
+              filepath: resolve(media.filepath),
+            })),
+          });
+          writePlaylistToDisk(getPlaylistsDir(), decoded);
+          return decoded;
+        },
+        catch: (cause) =>
+          new PlaylistWriteError({
+            message: "Failed to persist playlist to disk",
+            cause,
+          }),
+      }),
     remove: (id) =>
-      Effect.flatMap(loadPlaylistsEffect, (existing) =>
-        Effect.try({
-          try: () => {
-            const next = existing.filter((item) => item.id !== id);
-            writePlaylistsToDisk(getUserDataDir(), next);
-          },
-          catch: (cause) =>
-            new PlaylistWriteError({
-              message: "Failed to delete playlist from disk",
-              cause,
-            }),
-        }),
-      ),
+      Effect.try({
+        try: () => {
+          const filePath = getPlaylistFilePath(getPlaylistsDir(), id);
+          if (existsSync(filePath)) {
+            unlinkSync(filePath);
+          }
+        },
+        catch: (cause) =>
+          new PlaylistWriteError({
+            message: "Failed to delete playlist from disk",
+            cause,
+          }),
+      }),
   });
 }

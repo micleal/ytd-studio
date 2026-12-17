@@ -932,7 +932,11 @@ export function MediaPlayerView({
         } ${!isAudio && !showHud && !hasError ? 'cursor-none' : ''}`}
       >
         {!media ? (
-          <PlayerEmptyState onOpenMedia={() => void handleOpenMedia()} />
+          <PlayerEmptyState
+            onOpenMedia={() => void handleOpenMedia()}
+            playlists={playlists}
+            onSelectPlaylist={handleSelectPlaylist}
+          />
         ) : hasError ? (
           <PlayerErrorState
             media={media}

@@ -39,6 +39,7 @@ import {
   extractWebVttContent,
   getMediaFileFromArgs,
   makePlaylistServiceLive,
+  normalizeMediaPath,
   readEmbeddedMediaMetadata,
   resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
@@ -54,7 +55,11 @@ import { TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
-  app.getPath("userData"),
+  join(
+    app.getPath("appData"),
+    app.isPackaged ? "YTD Player" : "YTD Player Dev",
+    "playlists",
+  ),
 );
 
 const AppLayer = Layer.mergeAll(
@@ -1263,8 +1268,25 @@ function registerIpcHandlers(): void {
     ): Promise<PlayerMediaPlaylist> => {
       const saved = await runtime.runPromise(
         Effect.gen(function* () {
+          const history = yield* HistoryService;
+          const historyItems = yield* history.get;
+          const urlByPath = new Map<string, string>();
+          for (const item of historyItems) {
+            if (item.filePath && item.url) {
+              urlByPath.set(normalizeMediaPath(item.filePath), item.url);
+            }
+          }
+          const enrichedPlaylist: PlayerMediaPlaylist = {
+            ...playlist,
+            medias: playlist.medias.map((media) => ({
+              ...media,
+              originalUrl:
+                media.originalUrl ??
+                urlByPath.get(normalizeMediaPath(media.filepath)),
+            })),
+          };
           const svc = yield* PlaylistService;
-          return yield* svc.save(playlist);
+          return yield* svc.save(enrichedPlaylist);
         }),
       );
       for (const item of saved.medias) {
