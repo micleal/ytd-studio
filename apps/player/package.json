@@ -17,25 +17,28 @@
   },
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "preview": "electron-vite preview",
-    "package": "electron-vite build && electron-builder",
-    "package:dir": "electron-vite build && electron-builder --dir",
-    "package:win": "electron-vite build && electron-builder --win",
-    "package:mac": "electron-vite build && electron-builder --mac",
-    "package:linux": "electron-vite build && electron-builder --linux",
+    "dev": "pnpm with-env electron-vite dev --watch",
+    "build": "pnpm with-env electron-vite build",
+    "preview": "pnpm with-env electron-vite preview",
+    "package": "pnpm with-env electron-vite build && electron-builder",
+    "package:dir": "pnpm with-env electron-vite build && electron-builder --dir",
+    "package:win": "pnpm with-env electron-vite build && electron-builder --win",
+    "package:mac": "pnpm with-env electron-vite build && electron-builder --mac",
+    "package:linux": "pnpm with-env electron-vite build && electron-builder --linux",
     "postinstall": "install-electron",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "with-env": "dotenv -e ../../../.env --"
   },
   "dependencies": {
+    "@t3-oss/env-core": "^0.13.11",
     "@ytd/shared": "workspace:*",
     "@ytd/ui": "workspace:*",
     "effect": "catalog:",
     "libpgs": "^0.9.0",
     "lucide-react": "^1.91.0",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.7",

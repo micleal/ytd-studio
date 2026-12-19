@@ -12,5 +12,10 @@
     "types": ["node"],
     "baseUrl": "."
   },
-  "include": ["electron.vite.config.*", "src/main/**/*", "src/preload/**/*"]
+  "include": [
+    "electron.vite.config.*",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "env.ts"
+  ]
 }

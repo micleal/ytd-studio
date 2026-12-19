@@ -1,0 +1,25 @@
+{
+  "name": "@ytd/oxlint",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./base": "./base.ts",
+    "./nextjs": "./nextjs.ts",
+    "./react": "./react.ts",
+    "./vite": "./vite.ts"
+  },
+  "scripts": {
+    "lint": "oxlint .",
+    "format": "oxfmt .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:"
+  },
+  "devDependencies": {
+    "@ytd/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

@@ -287,7 +287,7 @@ export function parseFfmpegSubtitleStreams(
       current = {
         streamIndex: Number(streamMatch[1]),
         language: streamMatch[2]?.trim() || "und",
-        codec: streamMatch[3].trim().toLowerCase(),
+        codec: streamMatch[3]!.trim().toLowerCase(),
         format: "text",
       };
       inMetadata = false;
@@ -313,8 +313,8 @@ export function parseFfmpegSubtitleStreams(
     if (inMetadata) {
       const metaMatch = line.match(/^\s+([a-zA-Z0-9_-]+)\s*:\s*(.+)$/);
       if (metaMatch) {
-        const key = metaMatch[1].toLowerCase();
-        const value = metaMatch[2].trim();
+        const key = metaMatch[1]!.toLowerCase();
+        const value = metaMatch[2]!.trim();
         if (key === "title" && value) {
           current.title = value;
         } else if (key === "language" && value && current.language === "und") {
@@ -332,7 +332,8 @@ export function parseFfmpegSubtitleStreams(
 
   return streams
     .filter(
-      (s) => TEXT_SUBTITLE_CODECS.has(s.codec) || PGS_SUBTITLE_CODECS.has(s.codec),
+      (s) =>
+        TEXT_SUBTITLE_CODECS.has(s.codec) || PGS_SUBTITLE_CODECS.has(s.codec),
     )
     .map((s) => ({
       ...s,

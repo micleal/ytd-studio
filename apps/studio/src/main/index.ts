@@ -6,12 +6,12 @@ import {
   ipcMain,
   Menu,
   nativeImage,
-  type OpenDialogOptions,
   protocol,
   screen,
   shell,
   Tray,
 } from "electron";
+import type { OpenDialogOptions } from "electron";
 import { existsSync } from "fs";
 import { basename, join, resolve } from "path";
 import { Effect, Layer, ManagedRuntime } from "effect";
@@ -20,15 +20,17 @@ import {
   PLAYER_MEDIA_DIALOG_EXTENSIONS,
   SUBTITLE_DIALOG_EXTENSIONS,
   resolveMediaMode,
-  type AppSettings,
-  type DownloadItem,
-  type DownloadProgressEvent,
-  type MediaPayload,
-  type PlayerMediaPayload,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
-  type PlayerSubtitleTrack,
-  type StartDownloadPayload,
+} from "@ytd/shared";
+import type {
+  AppSettings,
+  DownloadItem,
+  DownloadProgressEvent,
+  MediaPayload,
+  PlayerMediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlayerSubtitleTrack,
+  StartDownloadPayload,
 } from "@ytd/shared";
 import {
   PlaylistService,
@@ -53,6 +55,8 @@ import {
 } from "./saved-queue";
 import { TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
+
+import { env } from "../../env";
 
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
   join(
@@ -326,8 +330,8 @@ function createTrayWindow(): BrowserWindow {
     return { action: "deny" };
   });
 
-  if (process.env["ELECTRON_RENDERER_URL"]) {
-    const trayUrl = new URL(process.env["ELECTRON_RENDERER_URL"]);
+  if (env.ELECTRON_RENDERER_URL) {
+    const trayUrl = new URL(env.ELECTRON_RENDERER_URL);
     trayUrl.searchParams.set("window", "tray");
     trayWindow.loadURL(trayUrl.toString());
   } else {
@@ -542,8 +546,8 @@ function createWindow(): void {
     return { action: "deny" };
   });
 
-  if (process.env["ELECTRON_RENDERER_URL"]) {
-    mainWindow.loadURL(process.env["ELECTRON_RENDERER_URL"]);
+  if (env.ELECTRON_RENDERER_URL) {
+    mainWindow.loadURL(env.ELECTRON_RENDERER_URL);
   } else {
     mainWindow.loadFile(join(__dirname, "../renderer/index.html"));
   }
@@ -601,8 +605,8 @@ function createAboutWindow(): void {
     return { action: "deny" };
   });
 
-  if (process.env["ELECTRON_RENDERER_URL"]) {
-    const aboutUrl = new URL(process.env["ELECTRON_RENDERER_URL"]);
+  if (env.ELECTRON_RENDERER_URL) {
+    const aboutUrl = new URL(env.ELECTRON_RENDERER_URL);
     aboutUrl.searchParams.set("window", "about");
     aboutWindow.loadURL(aboutUrl.toString());
   } else {
@@ -666,8 +670,8 @@ function createSettingsWindow(): void {
     return { action: "deny" };
   });
 
-  if (process.env["ELECTRON_RENDERER_URL"]) {
-    const settingsUrl = new URL(process.env["ELECTRON_RENDERER_URL"]);
+  if (env.ELECTRON_RENDERER_URL) {
+    const settingsUrl = new URL(env.ELECTRON_RENDERER_URL);
     settingsUrl.searchParams.set("window", "settings");
     settingsWindow.loadURL(settingsUrl.toString());
   } else {
@@ -825,8 +829,8 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     return { action: "deny" };
   });
 
-  if (process.env["ELECTRON_RENDERER_URL"]) {
-    const playerUrl = new URL(process.env["ELECTRON_RENDERER_URL"]);
+  if (env.ELECTRON_RENDERER_URL) {
+    const playerUrl = new URL(env.ELECTRON_RENDERER_URL);
     playerUrl.searchParams.set("window", "player");
     playerWindow.loadURL(playerUrl.toString());
   } else {
@@ -1441,7 +1445,7 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("system:read-clipboard", () => {
-    return clipboard.readText().trim();
+    return clipboard.readText();
   });
 
   ipcMain.handle("ytdlp:fetch-metadata", (_event, url: string) =>
@@ -1587,7 +1591,8 @@ if (!gotTheLock) {
         const settingsService = yield* SettingsService;
         const ytdlp = yield* YtDlpService;
         const settings = yield* settingsService.get;
-        const intervalMs = YT_DLP_CHECK_INTERVAL_MS[settings.ytDlpCheckInterval];
+        const intervalMs =
+          YT_DLP_CHECK_INTERVAL_MS[settings.ytDlpCheckInterval];
         const lastCheck = settings.lastYtDlpCheckAt;
 
         if (lastCheck !== null && Date.now() - lastCheck < intervalMs) {
@@ -1595,18 +1600,21 @@ if (!gotTheLock) {
         }
 
         yield* ytdlp.checkBinaries;
-        yield* settingsService.update({ lastYtDlpCheckAt: Date.now() }).pipe(
-          Effect.catch(() => Effect.void),
-        );
+        yield* settingsService
+          .update({ lastYtDlpCheckAt: Date.now() })
+          .pipe(Effect.catch(() => Effect.void));
       }),
     );
   };
 
   const schedulePeriodicYtDlpCheck = () => {
     void runPeriodicYtDlpCheck();
-    const timer = setInterval(() => {
-      void runPeriodicYtDlpCheck();
-    }, 60 * 60 * 1000);
+    const timer = setInterval(
+      () => {
+        void runPeriodicYtDlpCheck();
+      },
+      60 * 60 * 1000,
+    );
     timer.unref();
   };
 
