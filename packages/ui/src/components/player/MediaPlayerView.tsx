@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import {
   normalizeMediaPathForCompare,
   type MediaPayload,
@@ -27,7 +34,9 @@ function applyThemeMode(themeMode: PlayerPreferences["theme"]): void {
   } else if (themeMode === "light") {
     root.classList.remove("dark");
   } else {
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const prefersDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
     root.classList.toggle("dark", prefersDark);
   }
 }
@@ -78,9 +87,13 @@ export function MediaPlayerView({
     ready: boolean;
   } | null>(null);
   const seekThumbnail =
-    seekPreview && seekPreview.mediaUrl === media?.mediaUrl ? seekPreview.thumbnail : null;
+    seekPreview && seekPreview.mediaUrl === media?.mediaUrl
+      ? seekPreview.thumbnail
+      : null;
   const seekPreviewReady = Boolean(
-    seekPreview && seekPreview.mediaUrl === media?.mediaUrl && seekPreview.ready,
+    seekPreview &&
+    seekPreview.mediaUrl === media?.mediaUrl &&
+    seekPreview.ready,
   );
 
   // Subtitles state
@@ -88,13 +101,16 @@ export function MediaPlayerView({
   const [subtitlesLoading, setSubtitlesLoading] = useState(false);
   const [activeSubtitleId, setActiveSubtitleId] = useState<string | null>(null);
   const [subtitleFontSize, setSubtitleFontSize] = useState(16);
-  const [subtitleBackgroundEnabled, setSubtitleBackgroundEnabled] = useState(true);
+  const [subtitleBackgroundEnabled, setSubtitleBackgroundEnabled] =
+    useState(true);
   const [subtitleColor, setSubtitleColor] = useState<SubtitleColor>("white");
-  const [subtitlePreferencesLoaded, setSubtitlePreferencesLoaded] = useState(false);
+  const [subtitlePreferencesLoaded, setSubtitlePreferencesLoaded] =
+    useState(false);
 
   // Playlist state
   const [playlists, setPlaylists] = useState<PlayerMediaPlaylist[]>([]);
-  const [activePlaylist, setActivePlaylist] = useState<PlayerMediaPlaylist | null>(null);
+  const [activePlaylist, setActivePlaylist] =
+    useState<PlayerMediaPlaylist | null>(null);
   const [loopMode, setLoopMode] = useState<PlaylistLoopMode>("none");
   const [shuffleEnabled, setShuffleEnabled] = useState(false);
   const activePlaylistRef = useRef<PlayerMediaPlaylist | null>(null);
@@ -112,7 +128,8 @@ export function MediaPlayerView({
   const subtitleRequestIdRef = useRef(0);
 
   const formattedAppTitle = `${appTitle}${isDev ? " [DEV]" : ""}`;
-  const fallbackPlayerTitle = defaultPlayerTitle ?? `${formattedAppTitle} Player`;
+  const fallbackPlayerTitle =
+    defaultPlayerTitle ?? `${formattedAppTitle} Player`;
 
   useEffect(() => {
     activePlaylistRef.current = activePlaylist;
@@ -136,8 +153,8 @@ export function MediaPlayerView({
         if (subtitleRequestIdRef.current !== requestId) return;
         setSubtitles(tracks);
         if (tracks.length > 0) {
-          lastSubtitleIdRef.current = tracks[0].id;
-          setActiveSubtitleId(tracks[0].id);
+          lastSubtitleIdRef.current = tracks[0]!.id;
+          setActiveSubtitleId(tracks[0]!.id);
         }
       } catch {
         if (subtitleRequestIdRef.current !== requestId) return;
@@ -167,7 +184,9 @@ export function MediaPlayerView({
       const current = activePlaylistRef.current;
       const nextNorm = normalizeMediaPathForCompare(nextMedia.filePath);
       if (
-        current?.medias.some((item) => normalizeMediaPathForCompare(item.filepath) === nextNorm)
+        current?.medias.some(
+          (item) => normalizeMediaPathForCompare(item.filepath) === nextNorm,
+        )
       ) {
         return;
       }
@@ -178,12 +197,13 @@ export function MediaPlayerView({
     };
 
     const init = async () => {
-      const [initialMedia, settings, windowState, savedPlaylists] = await Promise.all([
-        api.getPlayerMedia(),
-        api.getSettings(),
-        api.getWindowState(),
-        api.getPlayerPlaylists(),
-      ]);
+      const [initialMedia, settings, windowState, savedPlaylists] =
+        await Promise.all([
+          api.getPlayerMedia(),
+          api.getSettings(),
+          api.getWindowState(),
+          api.getPlayerPlaylists(),
+        ]);
 
       setMedia(initialMedia);
       setPlaylists(savedPlaylists);
@@ -215,14 +235,16 @@ export function MediaPlayerView({
       void syncPlaylistForMedia(nextMedia);
     });
 
-    const unsubscribePlaylists = api.onPlayerPlaylistsUpdated((nextPlaylists) => {
-      setPlaylists(nextPlaylists);
-      setActivePlaylist((prev) => {
-        if (!prev) return prev;
-        const updated = nextPlaylists.find((item) => item.id === prev.id);
-        return updated ?? prev;
-      });
-    });
+    const unsubscribePlaylists = api.onPlayerPlaylistsUpdated(
+      (nextPlaylists) => {
+        setPlaylists(nextPlaylists);
+        setActivePlaylist((prev) => {
+          if (!prev) return prev;
+          const updated = nextPlaylists.find((item) => item.id === prev.id);
+          return updated ?? prev;
+        });
+      },
+    );
 
     const unsubscribeSettings = api.onSettingsChanged((nextSettings) => {
       setTheme(nextSettings.theme);
@@ -243,7 +265,13 @@ export function MediaPlayerView({
       unsubscribeSettings();
       unsubscribeWindowState();
     };
-  }, [api, fallbackPlayerTitle, formattedAppTitle, loadSubtitlesForMedia, resetPlaybackState]);
+  }, [
+    api,
+    fallbackPlayerTitle,
+    formattedAppTitle,
+    loadSubtitlesForMedia,
+    resetPlaybackState,
+  ]);
 
   useEffect(() => {
     if (!subtitlePreferencesLoaded) return;
@@ -257,7 +285,13 @@ export function MediaPlayerView({
         .catch(() => undefined);
     }, 250);
     return () => window.clearTimeout(timeout);
-  }, [api, subtitleBackgroundEnabled, subtitleColor, subtitleFontSize, subtitlePreferencesLoaded]);
+  }, [
+    api,
+    subtitleBackgroundEnabled,
+    subtitleColor,
+    subtitleFontSize,
+    subtitlePreferencesLoaded,
+  ]);
 
   useEffect(() => {
     if (theme !== "system") return;
@@ -277,7 +311,9 @@ export function MediaPlayerView({
 
   useEffect(() => {
     const onFullscreenChange = () => {
-      setIsPlayerFullscreen(document.fullscreenElement === playerContainerRef.current);
+      setIsPlayerFullscreen(
+        document.fullscreenElement === playerContainerRef.current,
+      );
     };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => {
@@ -291,7 +327,12 @@ export function MediaPlayerView({
       window.clearTimeout(hideTimerRef.current);
       hideTimerRef.current = null;
     }
-    if (isPlaying && activeMenu === null && !isHoveringControlsRef.current && !isDraggingSeek) {
+    if (
+      isPlaying &&
+      activeMenu === null &&
+      !isHoveringControlsRef.current &&
+      !isDraggingSeek
+    ) {
       hideTimerRef.current = window.setTimeout(() => {
         setControlsVisible(false);
       }, 2400);
@@ -299,7 +340,12 @@ export function MediaPlayerView({
   }, [activeMenu, isDraggingSeek, isPlaying]);
 
   useEffect(() => {
-    if (!isPlaying || activeMenu !== null || isHoveringControlsRef.current || isDraggingSeek) {
+    if (
+      !isPlaying ||
+      activeMenu !== null ||
+      isHoveringControlsRef.current ||
+      isDraggingSeek
+    ) {
       if (hideTimerRef.current !== null) {
         window.clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
@@ -319,7 +365,10 @@ export function MediaPlayerView({
   useEffect(() => {
     if (activeMenu === null) return;
     const handlePointerDown = (event: globalThis.PointerEvent) => {
-      if (controlsBarRef.current && !controlsBarRef.current.contains(event.target as Node)) {
+      if (
+        controlsBarRef.current &&
+        !controlsBarRef.current.contains(event.target as Node)
+      ) {
         setActiveMenu(null);
       }
     };
@@ -357,14 +406,19 @@ export function MediaPlayerView({
           ready: true,
         });
       } catch {
-        setSeekPreview({ mediaUrl: media.mediaUrl, thumbnail: null, ready: true });
+        setSeekPreview({
+          mediaUrl: media.mediaUrl,
+          thumbnail: null,
+          ready: true,
+        });
       }
     };
     video.addEventListener("seeked", captureFrame);
     const handleMetadata = () =>
       setSeekPreview((current) => ({
         mediaUrl: media.mediaUrl,
-        thumbnail: current?.mediaUrl === media.mediaUrl ? current.thumbnail : null,
+        thumbnail:
+          current?.mediaUrl === media.mediaUrl ? current.thumbnail : null,
         ready: true,
       }));
     video.addEventListener("loadedmetadata", handleMetadata, { once: true });
@@ -383,7 +437,10 @@ export function MediaPlayerView({
     if (!hoverSeek || duration <= 0 || !seekPreviewReady) return;
     const video = seekPreviewVideoRef.current;
     if (!video || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
-    const frameTime = Math.min(Math.max(hoverSeek.time, 0), Math.max(0, duration - 0.1));
+    const frameTime = Math.min(
+      Math.max(hoverSeek.time, 0),
+      Math.max(0, duration - 0.1),
+    );
     if (Math.abs(video.currentTime - frameTime) < 0.15) return;
     video.currentTime = frameTime;
   }, [duration, hoverSeek, seekPreviewReady]);
@@ -408,7 +465,10 @@ export function MediaPlayerView({
       const el = mediaRef.current;
       if (!el) return;
       const maxTime = Number.isFinite(el.duration) ? el.duration : duration;
-      const next = Math.min(Math.max(0, el.currentTime + deltaSeconds), maxTime);
+      const next = Math.min(
+        Math.max(0, el.currentTime + deltaSeconds),
+        maxTime,
+      );
       el.currentTime = next;
       setCurrentTime(next);
       bumpControlsVisibility();
@@ -462,7 +522,8 @@ export function MediaPlayerView({
       return;
     }
     const fallbackId =
-      lastSubtitleIdRef.current && subtitles.some((t) => t.id === lastSubtitleIdRef.current)
+      lastSubtitleIdRef.current &&
+      subtitles.some((t) => t.id === lastSubtitleIdRef.current)
         ? lastSubtitleIdRef.current
         : (subtitles[0]?.id ?? null);
     if (fallbackId) {
@@ -502,13 +563,15 @@ export function MediaPlayerView({
 
   const hasPreviousTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;
-    if (loopMode === "all" || shuffleEnabled) return activePlaylist.medias.length > 1;
+    if (loopMode === "all" || shuffleEnabled)
+      return activePlaylist.medias.length > 1;
     return currentPlaylistIndex > 0;
   }, [activePlaylist, currentPlaylistIndex, loopMode, shuffleEnabled]);
 
   const hasNextTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;
-    if (loopMode === "all" || shuffleEnabled) return activePlaylist.medias.length > 1;
+    if (loopMode === "all" || shuffleEnabled)
+      return activePlaylist.medias.length > 1;
     return currentPlaylistIndex >= 0
       ? currentPlaylistIndex < activePlaylist.medias.length - 1
       : activePlaylist.medias.length > 0;
@@ -533,7 +596,8 @@ export function MediaPlayerView({
       const items = activePlaylist.medias;
       if (direction === 1 && shuffleEnabled && items.length > 1) {
         const candidates = items.filter((_, i) => i !== currentPlaylistIndex);
-        const nextItem = candidates[Math.floor(Math.random() * candidates.length)];
+        const nextItem =
+          candidates[Math.floor(Math.random() * candidates.length)];
         if (nextItem) playPlaylistItem(nextItem);
         return;
       }
@@ -549,7 +613,13 @@ export function MediaPlayerView({
       const nextItem = items[nextIndex];
       if (nextItem) playPlaylistItem(nextItem);
     },
-    [activePlaylist, currentPlaylistIndex, loopMode, playPlaylistItem, shuffleEnabled],
+    [
+      activePlaylist,
+      currentPlaylistIndex,
+      loopMode,
+      playPlaylistItem,
+      shuffleEnabled,
+    ],
   );
 
   const handleMediaEnded = useCallback(() => {
@@ -626,11 +696,21 @@ export function MediaPlayerView({
     };
     const baseList = activePlaylist?.medias ?? [];
     const norm = normalizeMediaPathForCompare(media.filePath);
-    if (baseList.some((item) => normalizeMediaPathForCompare(item.filepath) === norm)) return;
+    if (
+      baseList.some(
+        (item) => normalizeMediaPathForCompare(item.filepath) === norm,
+      )
+    )
+      return;
 
     const nextPlaylist: PlayerMediaPlaylist = activePlaylist
       ? { ...activePlaylist, medias: [...baseList, currentItem] }
-      : { id: "session-queue", label: "Queue", src: "session", medias: [currentItem] };
+      : {
+          id: "session-queue",
+          label: "Queue",
+          src: "session",
+          medias: [currentItem],
+        };
     await persistIfSaved(nextPlaylist);
   }, [activePlaylist, media, persistIfSaved]);
 
@@ -650,7 +730,8 @@ export function MediaPlayerView({
     async (index: number, direction: -1 | 1) => {
       if (!activePlaylist) return;
       const targetIndex = index + direction;
-      if (targetIndex < 0 || targetIndex >= activePlaylist.medias.length) return;
+      if (targetIndex < 0 || targetIndex >= activePlaylist.medias.length)
+        return;
       const nextMedias = [...activePlaylist.medias];
       const [moved] = nextMedias.splice(index, 1);
       if (!moved) return;
@@ -698,7 +779,9 @@ export function MediaPlayerView({
   );
 
   const handleCycleLoopMode = useCallback(() => {
-    setLoopMode((mode) => (mode === "none" ? "all" : mode === "all" ? "one" : "none"));
+    setLoopMode((mode) =>
+      mode === "none" ? "all" : mode === "all" ? "one" : "none",
+    );
   }, []);
 
   const computeSeekPosition = useCallback(
@@ -707,7 +790,9 @@ export function MediaPlayerView({
       if (!bar || duration <= 0) return { time: 0, percent: 0 };
       const rect = bar.getBoundingClientRect();
       const ratio =
-        rect.width > 0 ? Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1) : 0;
+        rect.width > 0
+          ? Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1)
+          : 0;
       return {
         time: ratio * duration,
         percent: ratio * 100,
@@ -783,7 +868,10 @@ export function MediaPlayerView({
       }
 
       const target = event.target as HTMLElement | null;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
         return;
       }
 
@@ -854,9 +942,12 @@ export function MediaPlayerView({
   const isMac = platform === "darwin";
   const isAudio = media?.mode === "audio";
   const hasError = media ? !media.exists || playbackError !== null : false;
-  const displayedTime = isDraggingSeek && seekPreviewTime !== null ? seekPreviewTime : currentTime;
-  const progressPercent = duration > 0 ? Math.min(100, (displayedTime / duration) * 100) : 0;
-  const bufferedPercent = duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
+  const displayedTime =
+    isDraggingSeek && seekPreviewTime !== null ? seekPreviewTime : currentTime;
+  const progressPercent =
+    duration > 0 ? Math.min(100, (displayedTime / duration) * 100) : 0;
+  const bufferedPercent =
+    duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
   const effectiveVolume = isMuted ? 0 : volume;
   const showHud = controlsVisible || !isPlaying || activeMenu !== null;
 
@@ -907,7 +998,11 @@ export function MediaPlayerView({
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground select-none">
-      <canvas ref={seekPreviewCanvasRef} className="hidden" aria-hidden="true" />
+      <canvas
+        ref={seekPreviewCanvasRef}
+        className="hidden"
+        aria-hidden="true"
+      />
 
       <PlayerTitleBar
         media={media}
@@ -988,7 +1083,9 @@ export function MediaPlayerView({
             }}
             onEnded={handleMediaEnded}
             onError={() =>
-              setPlaybackError("The built-in player could not decode this audio format.")
+              setPlaybackError(
+                "The built-in player could not decode this audio format.",
+              )
             }
             onTogglePlayPause={togglePlayPause}
             onSeekBy={seekBy}
@@ -1001,8 +1098,12 @@ export function MediaPlayerView({
             onPlayTrack={playPlaylistItem}
             onAddFiles={() => void handleAddFilesToPlaylist()}
             onAddCurrentMedia={() => void handleAddCurrentMediaToPlaylist()}
-            onRemoveTrack={(filepath) => void handleRemoveTrackFromPlaylist(filepath)}
-            onMoveTrack={(index, dir) => void handleMoveTrackInPlaylist(index, dir)}
+            onRemoveTrack={(filepath) =>
+              void handleRemoveTrackFromPlaylist(filepath)
+            }
+            onMoveTrack={(index, dir) =>
+              void handleMoveTrackInPlaylist(index, dir)
+            }
             onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
             onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
             onCycleLoopMode={handleCycleLoopMode}
@@ -1043,7 +1144,9 @@ export function MediaPlayerView({
               }}
               onEnded={handleMediaEnded}
               onError={() =>
-                setPlaybackError("The built-in player could not decode this video format or codec.")
+                setPlaybackError(
+                  "The built-in player could not decode this video format or codec.",
+                )
               }
               onSubtitleError={handlePgsSubtitleError}
             />
@@ -1096,8 +1199,12 @@ export function MediaPlayerView({
               onPlayTrack={playPlaylistItem}
               onAddFiles={() => void handleAddFilesToPlaylist()}
               onAddCurrentMedia={() => void handleAddCurrentMediaToPlaylist()}
-              onRemoveTrack={(filepath) => void handleRemoveTrackFromPlaylist(filepath)}
-              onMoveTrack={(index, dir) => void handleMoveTrackInPlaylist(index, dir)}
+              onRemoveTrack={(filepath) =>
+                void handleRemoveTrackFromPlaylist(filepath)
+              }
+              onMoveTrack={(index, dir) =>
+                void handleMoveTrackInPlaylist(index, dir)
+              }
               onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
               onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
               onCycleLoopMode={handleCycleLoopMode}

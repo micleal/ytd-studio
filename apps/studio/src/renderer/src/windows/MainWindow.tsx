@@ -31,7 +31,7 @@ import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLangua
 import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
 import { MainHeader } from "@/components/MainHeader";
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
-import { DownloadsSection } from "@/components/DownloadsSection";
+import { DownloadsSection } from "@/components/download/DownloadsSection";
 
 type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
 type DownloadBatch = { id: string; itemIds: string[]; restored?: boolean };
