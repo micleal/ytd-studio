@@ -23,11 +23,7 @@ import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
 type TrayTab = "all" | "downloading" | "downloaded" | "error" | "queue";
 
 function isDownloadingStatus(status: DownloadItem["status"]): boolean {
-  return (
-    status === "queued" ||
-    status === "downloading" ||
-    status === "post-processing"
-  );
+  return status === "queued" || status === "downloading" || status === "post-processing";
 }
 
 function applyThemeMode(themeMode: AppSettings["theme"]): void {
@@ -37,9 +33,7 @@ function applyThemeMode(themeMode: AppSettings["theme"]): void {
   } else if (themeMode === "light") {
     root.classList.remove("dark");
   } else {
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)",
-    ).matches;
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     root.classList.toggle("dark", prefersDark);
   }
 }
@@ -122,11 +116,8 @@ export function TrayPopover() {
   const counts = useMemo(
     () => ({
       all: relevantItems.length,
-      downloading: relevantItems.filter((item) =>
-        isDownloadingStatus(item.status),
-      ).length,
-      downloaded: relevantItems.filter((item) => item.status === "completed")
-        .length,
+      downloading: relevantItems.filter((item) => isDownloadingStatus(item.status)).length,
+      downloaded: relevantItems.filter((item) => item.status === "completed").length,
       error: relevantItems.filter((item) => item.status === "error").length,
       queue: savedQueue.length,
     }),
@@ -191,7 +182,9 @@ export function TrayPopover() {
       {/* Header */}
       <header className="flex shrink-0 items-center justify-between border-b bg-card/60 px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <div className={`flex h-6 w-6 items-center justify-center rounded-md ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground`}>
+          <div
+            className={`flex h-6 w-6 items-center justify-center rounded-md ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground`}
+          >
             <Download className="h-3.5 w-3.5" />
           </div>
           <span className="text-xs font-semibold tracking-tight">
@@ -217,23 +210,15 @@ export function TrayPopover() {
           <TabsList className="grid h-8 w-full grid-cols-5">
             <TabsTrigger value="all" className="px-1.5 text-[11px] gap-1">
               <span>All</span>
-              <span className="text-[10px] text-muted-foreground tabular-nums">
-                {counts.all}
-              </span>
+              <span className="text-[10px] text-muted-foreground tabular-nums">{counts.all}</span>
             </TabsTrigger>
-            <TabsTrigger
-              value="downloading"
-              className="px-1.5 text-[11px] gap-1"
-            >
+            <TabsTrigger value="downloading" className="px-1.5 text-[11px] gap-1">
               <span>Active</span>
               <span className="text-[10px] text-muted-foreground tabular-nums">
                 {counts.downloading}
               </span>
             </TabsTrigger>
-            <TabsTrigger
-              value="downloaded"
-              className="px-1.5 text-[11px] gap-1"
-            >
+            <TabsTrigger value="downloaded" className="px-1.5 text-[11px] gap-1">
               <span>Done</span>
               <span className="text-[10px] text-muted-foreground tabular-nums">
                 {counts.downloaded}
@@ -241,15 +226,11 @@ export function TrayPopover() {
             </TabsTrigger>
             <TabsTrigger value="error" className="px-1.5 text-[11px] gap-1">
               <span>Errors</span>
-              <span className="text-[10px] text-muted-foreground tabular-nums">
-                {counts.error}
-              </span>
+              <span className="text-[10px] text-muted-foreground tabular-nums">{counts.error}</span>
             </TabsTrigger>
             <TabsTrigger value="queue" className="px-1.5 text-[11px] gap-1">
               <span>Queue</span>
-              <span className="text-[10px] text-muted-foreground tabular-nums">
-                {counts.queue}
-              </span>
+              <span className="text-[10px] text-muted-foreground tabular-nums">{counts.queue}</span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -260,9 +241,7 @@ export function TrayPopover() {
         {filteredItems.length === 0 ? (
           <div className="flex h-64 flex-col items-center justify-center px-4 text-center">
             <Download className="mb-2 h-7 w-7 text-muted-foreground/40" />
-            <p className="text-xs font-medium text-muted-foreground">
-              {emptyMessage}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">{emptyMessage}</p>
           </div>
         ) : tab === "queue" ? (
           <div className="space-y-2 p-2.5">
@@ -276,11 +255,7 @@ export function TrayPopover() {
                 </span>
                 <div className="flex h-8 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
                   {item.thumbnail ? (
-                    <img
-                      src={item.thumbnail}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={item.thumbnail} alt="" className="h-full w-full object-cover" />
                   ) : item.options.mode === "audio" ? (
                     <Music className="h-4 w-4 text-muted-foreground" />
                   ) : (
@@ -288,10 +263,7 @@ export function TrayPopover() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p
-                    className="truncate text-xs font-medium"
-                    title={item.title}
-                  >
+                  <p className="truncate text-xs font-medium" title={item.title}>
                     {item.title}
                   </p>
                   <p className="truncate text-[10px] text-muted-foreground">
@@ -310,9 +282,7 @@ export function TrayPopover() {
           <div className="space-y-2 p-2.5">
             {filteredItems.map((item) => {
               const isActive = isDownloadingStatus(item.status);
-              const isRunning =
-                item.status === "downloading" ||
-                item.status === "post-processing";
+              const isRunning = item.status === "downloading" || item.status === "post-processing";
 
               return (
                 <div
@@ -336,10 +306,7 @@ export function TrayPopover() {
 
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-start justify-between gap-1.5">
-                        <p
-                          className="truncate text-xs font-medium leading-snug"
-                          title={item.title}
-                        >
+                        <p className="truncate text-xs font-medium leading-snug" title={item.title}>
                           {item.title}
                         </p>
 
@@ -364,12 +331,8 @@ export function TrayPopover() {
                         <div className="space-y-1">
                           <Progress value={item.progress} className="h-1" />
                           <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-                            <span className="truncate">
-                              {item.speed || "Starting..."}
-                            </span>
-                            <span className="shrink-0">
-                              {item.eta ? `ETA ${item.eta}` : ""}
-                            </span>
+                            <span className="truncate">{item.speed || "Starting..."}</span>
+                            <span className="shrink-0">{item.eta ? `ETA ${item.eta}` : ""}</span>
                           </div>
                         </div>
                       )}
@@ -398,9 +361,7 @@ export function TrayPopover() {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                              onClick={() =>
-                                void window.api.cancelDownload(item.id)
-                              }
+                              onClick={() => void window.api.cancelDownload(item.id)}
                               title="Cancel download"
                             >
                               <Square className="h-3 w-3" />
@@ -424,9 +385,7 @@ export function TrayPopover() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                                onClick={() =>
-                                  void handleShowInFolder(item.filePath!)
-                                }
+                                onClick={() => void handleShowInFolder(item.filePath!)}
                                 title="Show in folder"
                               >
                                 <FolderOpen className="h-3 w-3" />
@@ -440,9 +399,7 @@ export function TrayPopover() {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              onClick={() =>
-                                void handleOpenPath(item.outputDir)
-                              }
+                              onClick={() => void handleOpenPath(item.outputDir)}
                               title="Open folder"
                             >
                               <FolderOpen className="h-3 w-3" />
@@ -455,9 +412,7 @@ export function TrayPopover() {
                               variant="ghost"
                               size="icon"
                               className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              onClick={() =>
-                                void window.api.retryDownload(item.id)
-                              }
+                              onClick={() => void window.api.retryDownload(item.id)}
                               title="Retry download"
                             >
                               <RotateCcw className="h-3 w-3" />

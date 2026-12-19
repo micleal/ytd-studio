@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode, RefObject } from "react";
 import {
   Check,
   Gauge,
@@ -14,8 +14,8 @@ import {
   SkipForward,
   Volume1,
   Volume2,
-  VolumeX
-} from 'lucide-react'
+  VolumeX,
+} from "lucide-react";
 import {
   PLAYBACK_RATES,
   formatPlayerTime,
@@ -24,66 +24,66 @@ import {
   type PlayerMediaState,
   type PlayerSubtitleTrack,
   type PlaylistLoopMode,
-  type SubtitleColor
-} from '@ytd/shared'
-import { PlaylistMenu } from './PlaylistMenu'
-import { SubtitlesMenu } from './SubtitlesMenu'
+  type SubtitleColor,
+} from "@ytd/shared";
+import { PlaylistMenu } from "./PlaylistMenu";
+import { SubtitlesMenu } from "./SubtitlesMenu";
 
 interface PlayerVideoControlsProps {
-  media: PlayerMediaState
-  controlsBarRef: RefObject<HTMLDivElement | null>
-  isPlayerFullscreen: boolean
-  showHud: boolean
-  isBuffering: boolean
-  isPlaying: boolean
-  displayedTime: number
-  duration: number
-  isMuted: boolean
-  effectiveVolume: number
-  playbackRate: number
-  activeMenu: 'subtitles' | 'speed' | 'playlist' | null
-  playlists: readonly PlayerMediaPlaylist[]
-  activePlaylist: PlayerMediaPlaylist | null
-  loopMode: PlaylistLoopMode
-  shuffleEnabled: boolean
-  hasPreviousTrack: boolean
-  hasNextTrack: boolean
-  subtitles: PlayerSubtitleTrack[]
-  activeSubtitleTrack: PlayerSubtitleTrack | null
-  activeSubtitleId: string | null
-  subtitlesLoading: boolean
-  subtitleBackgroundEnabled: boolean
-  subtitleColor: SubtitleColor
-  seekBar: ReactNode
-  onSurfaceClick: () => void
-  onSurfaceDoubleClick: () => void
-  onToggleFullscreen: () => void
-  onTogglePlayPause: () => void
-  onSeekBy: (delta: number) => void
-  onToggleMute: () => void
-  onVolumeChange: (volume: number) => void
-  onPlayAdjacentTrack: (direction: -1 | 1) => void
-  onControlsMouseEnter: () => void
-  onControlsMouseLeave: () => void
-  onSetActiveMenu: (menu: 'subtitles' | 'speed' | 'playlist' | null) => void
-  onToggleMenu: (menu: 'subtitles' | 'speed' | 'playlist') => void
-  onSelectPlaylist: (playlist: PlayerMediaPlaylist | null) => void
-  onPlayTrack: (track: MediaPayload) => void
-  onAddFiles: () => void
-  onAddCurrentMedia: () => void
-  onRemoveTrack: (filepath: string) => void
-  onMoveTrack: (index: number, direction: -1 | 1) => void
-  onCreatePlaylist: (label: string) => void
-  onDeletePlaylist: (id: string) => void
-  onCycleLoopMode: () => void
-  onToggleShuffle: () => void
-  onToggleSubtitles: () => void
-  onSelectSubtitleTrack: (trackId: string | null) => void
-  onLoadExternalSubtitle: () => void
-  onSubtitleBackgroundEnabledChange: (enabled: boolean) => void
-  onSubtitleColorChange: (color: SubtitleColor) => void
-  onSelectPlaybackRate: (rate: number) => void
-  onTogglePictureInPicture: () => void
+  media: PlayerMediaState;
+  controlsBarRef: RefObject<HTMLDivElement | null>;
+  isPlayerFullscreen: boolean;
+  showHud: boolean;
+  isBuffering: boolean;
+  isPlaying: boolean;
+  displayedTime: number;
+  duration: number;
+  isMuted: boolean;
+  effectiveVolume: number;
+  playbackRate: number;
+  activeMenu: "subtitles" | "speed" | "playlist" | null;
+  playlists: readonly PlayerMediaPlaylist[];
+  activePlaylist: PlayerMediaPlaylist | null;
+  loopMode: PlaylistLoopMode;
+  shuffleEnabled: boolean;
+  hasPreviousTrack: boolean;
+  hasNextTrack: boolean;
+  subtitles: PlayerSubtitleTrack[];
+  activeSubtitleTrack: PlayerSubtitleTrack | null;
+  activeSubtitleId: string | null;
+  subtitlesLoading: boolean;
+  subtitleBackgroundEnabled: boolean;
+  subtitleColor: SubtitleColor;
+  seekBar: ReactNode;
+  onSurfaceClick: () => void;
+  onSurfaceDoubleClick: () => void;
+  onToggleFullscreen: () => void;
+  onTogglePlayPause: () => void;
+  onSeekBy: (delta: number) => void;
+  onToggleMute: () => void;
+  onVolumeChange: (volume: number) => void;
+  onPlayAdjacentTrack: (direction: -1 | 1) => void;
+  onControlsMouseEnter: () => void;
+  onControlsMouseLeave: () => void;
+  onSetActiveMenu: (menu: "subtitles" | "speed" | "playlist" | null) => void;
+  onToggleMenu: (menu: "subtitles" | "speed" | "playlist") => void;
+  onSelectPlaylist: (playlist: PlayerMediaPlaylist | null) => void;
+  onPlayTrack: (track: MediaPayload) => void;
+  onAddFiles: () => void;
+  onAddCurrentMedia: () => void;
+  onRemoveTrack: (filepath: string) => void;
+  onMoveTrack: (index: number, direction: -1 | 1) => void;
+  onCreatePlaylist: (label: string) => void;
+  onDeletePlaylist: (id: string) => void;
+  onCycleLoopMode: () => void;
+  onToggleShuffle: () => void;
+  onToggleSubtitles: () => void;
+  onSelectSubtitleTrack: (trackId: string | null) => void;
+  onLoadExternalSubtitle: () => void;
+  onSubtitleBackgroundEnabledChange: (enabled: boolean) => void;
+  onSubtitleColorChange: (color: SubtitleColor) => void;
+  onSelectPlaybackRate: (rate: number) => void;
+  onTogglePictureInPicture: () => void;
 }
 
 export function PlayerVideoControls({
@@ -140,9 +140,9 @@ export function PlayerVideoControls({
   onSubtitleBackgroundEnabledChange,
   onSubtitleColorChange,
   onSelectPlaybackRate,
-  onTogglePictureInPicture
+  onTogglePictureInPicture,
 }: PlayerVideoControlsProps) {
-  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2
+  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
   return (
     <>
@@ -157,7 +157,7 @@ export function PlayerVideoControls({
       {isPlayerFullscreen && (
         <div
           className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-linear-to-b from-black/80 via-black/40 to-transparent px-5 py-4 transition-opacity duration-200 ${
-            showHud ? 'opacity-100' : 'opacity-0'
+            showHud ? "opacity-100" : "opacity-0"
           }`}
         >
           <div className="min-w-0 pr-4">
@@ -186,8 +186,8 @@ export function PlayerVideoControls({
             <button
               type="button"
               onClick={(e) => {
-                e.stopPropagation()
-                onTogglePlayPause()
+                e.stopPropagation();
+                onTogglePlayPause();
               }}
               aria-label="Play video"
               className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white shadow-2xl ring-1 ring-white/20 backdrop-blur-md transition-transform hover:scale-105 hover:bg-black/75"
@@ -204,7 +204,7 @@ export function PlayerVideoControls({
         onMouseEnter={onControlsMouseEnter}
         onMouseLeave={onControlsMouseLeave}
         className={`absolute inset-x-0 bottom-0 z-30 bg-linear-to-t from-black/90 via-black/55 to-transparent px-4 pt-10 pb-3 transition-opacity duration-200 ${
-          showHud ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+          showHud ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
         {/* Seek Progress Track */}
@@ -229,8 +229,8 @@ export function PlayerVideoControls({
             <button
               type="button"
               onClick={onTogglePlayPause}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-              title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+              aria-label={isPlaying ? "Pause" : "Play"}
+              title={isPlaying ? "Pause (Space)" : "Play (Space)"}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/15"
             >
               {isPlaying ? (
@@ -277,8 +277,8 @@ export function PlayerVideoControls({
               <button
                 type="button"
                 onClick={onToggleMute}
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
-                title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
+                aria-label={isMuted ? "Unmute" : "Mute"}
+                title={isMuted ? "Unmute (M)" : "Mute (M)"}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
               >
                 <VolumeIcon className="h-4 w-4" />
@@ -308,10 +308,10 @@ export function PlayerVideoControls({
               playlists={playlists}
               activePlaylist={activePlaylist}
               currentMedia={media}
-              open={activeMenu === 'playlist'}
+              open={activeMenu === "playlist"}
               loopMode={loopMode}
               shuffleEnabled={shuffleEnabled}
-              onToggleMenu={() => onToggleMenu('playlist')}
+              onToggleMenu={() => onToggleMenu("playlist")}
               onCloseMenu={() => onSetActiveMenu(null)}
               onSelectPlaylist={onSelectPlaylist}
               onPlayTrack={onPlayTrack}
@@ -330,9 +330,9 @@ export function PlayerVideoControls({
               activeTrackId={activeSubtitleId}
               backgroundEnabled={subtitleBackgroundEnabled}
               subtitleColor={subtitleColor}
-              open={activeMenu === 'subtitles'}
+              open={activeMenu === "subtitles"}
               loading={subtitlesLoading}
-              onToggleMenu={() => onToggleMenu('subtitles')}
+              onToggleMenu={() => onToggleMenu("subtitles")}
               onToggleSubtitles={onToggleSubtitles}
               onSelectTrack={onSelectSubtitleTrack}
               onLoadExternalSubtitle={onLoadExternalSubtitle}
@@ -345,9 +345,9 @@ export function PlayerVideoControls({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => onToggleMenu('speed')}
+                onClick={() => onToggleMenu("speed")}
                 aria-label="Playback speed"
-                aria-expanded={activeMenu === 'speed'}
+                aria-expanded={activeMenu === "speed"}
                 title="Playback speed"
                 className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-white/85 transition-colors hover:bg-white/15 hover:text-white"
               >
@@ -355,7 +355,7 @@ export function PlayerVideoControls({
                 <span className="font-mono text-[11px]">{playbackRate}x</span>
               </button>
 
-              {activeMenu === 'speed' && (
+              {activeMenu === "speed" && (
                 <div className="absolute right-0 bottom-full z-40 mb-2.5 w-32 rounded-xl border border-white/15 bg-zinc-950/95 p-1 text-white shadow-2xl backdrop-blur-md">
                   <div className="px-2.5 py-1 text-[11px] font-semibold text-white/60">Speed</div>
                   {PLAYBACK_RATES.map((rate) => (
@@ -390,8 +390,8 @@ export function PlayerVideoControls({
             <button
               type="button"
               onClick={onToggleFullscreen}
-              aria-label={isPlayerFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-              title={isPlayerFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
+              aria-label={isPlayerFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              title={isPlayerFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
             >
               {isPlayerFullscreen ? (
@@ -404,5 +404,5 @@ export function PlayerVideoControls({
         </div>
       </div>
     </>
-  )
+  );
 }

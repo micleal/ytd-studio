@@ -1,23 +1,23 @@
-import type { Dispatch, SetStateAction } from 'react'
-import type { DownloadItem } from '@ytd/shared'
-import { Badge } from '@ytd/ui/components/badge'
-import { Button } from '@ytd/ui/components/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@ytd/ui/components/card'
-import { Checkbox } from '@ytd/ui/components/checkbox'
-import { Label } from '@ytd/ui/components/label'
-import { Switch } from '@ytd/ui/components/switch'
-import { ChevronDown, ChevronRight, Download } from 'lucide-react'
+import type { Dispatch, SetStateAction } from "react";
+import type { DownloadItem } from "@ytd/shared";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@ytd/ui/components/card";
+import { Checkbox } from "@ytd/ui/components/checkbox";
+import { Label } from "@ytd/ui/components/label";
+import { Switch } from "@ytd/ui/components/switch";
+import { ChevronDown, ChevronRight, Download } from "lucide-react";
 
 interface SavedQueueProps {
-  savedQueue: DownloadItem[]
-  savedQueueAllHidden: boolean
-  showHidden: boolean
-  onShowHiddenChange: Dispatch<SetStateAction<boolean>>
-  onSavedQueueChange: Dispatch<SetStateAction<DownloadItem[]>>
-  collapsed: boolean
-  onCollapsedChange: Dispatch<SetStateAction<boolean>>
-  onDownloadQueue: () => void
-  canDownload: boolean
+  savedQueue: DownloadItem[];
+  savedQueueAllHidden: boolean;
+  showHidden: boolean;
+  onShowHiddenChange: Dispatch<SetStateAction<boolean>>;
+  onSavedQueueChange: Dispatch<SetStateAction<DownloadItem[]>>;
+  collapsed: boolean;
+  onCollapsedChange: Dispatch<SetStateAction<boolean>>;
+  onDownloadQueue: () => void;
+  canDownload: boolean;
 }
 
 export function DownloaderSavedQueue({
@@ -31,10 +31,10 @@ export function DownloaderSavedQueue({
   onDownloadQueue,
   canDownload,
 }: SavedQueueProps) {
-  const setSavedQueue = onSavedQueueChange
-  const setShowHidden = onShowHiddenChange
-  const savedQueueCollapsed = collapsed
-  const setSavedQueueCollapsed = onCollapsedChange
+  const setSavedQueue = onSavedQueueChange;
+  const setShowHidden = onShowHiddenChange;
+  const savedQueueCollapsed = collapsed;
+  const setSavedQueueCollapsed = onCollapsedChange;
   return (
     <>
       {savedQueue.some((item) => item.hidden) && (
@@ -68,8 +68,8 @@ export function DownloaderSavedQueue({
                   id="hide-all-saved-queue"
                   checked={savedQueue.every((item) => item.hidden)}
                   onCheckedChange={(checked) => {
-                    const hidden = checked === true
-                    setSavedQueue((current) => current.map((item) => ({ ...item, hidden })))
+                    const hidden = checked === true;
+                    setSavedQueue((current) => current.map((item) => ({ ...item, hidden })));
                   }}
                 />
                 <Label
@@ -84,9 +84,9 @@ export function DownloaderSavedQueue({
                 size="icon"
                 className="h-8 w-8"
                 aria-label={
-                  savedQueueCollapsed ? 'Show saved queue items' : 'Collapse saved queue items'
+                  savedQueueCollapsed ? "Show saved queue items" : "Collapse saved queue items"
                 }
-                title={savedQueueCollapsed ? 'Show items' : 'Collapse items'}
+                title={savedQueueCollapsed ? "Show items" : "Collapse items"}
                 onClick={() => setSavedQueueCollapsed((collapsed) => !collapsed)}
               >
                 {savedQueueCollapsed ? (
@@ -124,11 +124,16 @@ export function DownloaderSavedQueue({
                     <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                       Queued
                     </Badge>
-                    {item.options.embedSubtitles && (item.options.subtitleTracks?.length ?? 0) > 0 && (
-                      <Badge variant="secondary" className="max-w-40 truncate px-1.5 py-0 text-[10px]">
-                        Subs: {item.options.subtitleTracks?.map((track) => track.language).join(', ')}
-                      </Badge>
-                    )}
+                    {item.options.embedSubtitles &&
+                      (item.options.subtitleTracks?.length ?? 0) > 0 && (
+                        <Badge
+                          variant="secondary"
+                          className="max-w-40 truncate px-1.5 py-0 text-[10px]"
+                        >
+                          Subs:{" "}
+                          {item.options.subtitleTracks?.map((track) => track.language).join(", ")}
+                        </Badge>
+                      )}
                     <div className="flex shrink-0 items-center gap-1">
                       <Checkbox
                         id={`hide-saved-queue-${item.id}`}
@@ -136,8 +141,8 @@ export function DownloaderSavedQueue({
                         onCheckedChange={(checked) =>
                           setSavedQueue((current) =>
                             current.map((saved) =>
-                              saved.id === item.id ? { ...saved, hidden: checked === true } : saved
-                            )
+                              saved.id === item.id ? { ...saved, hidden: checked === true } : saved,
+                            ),
                           )
                         }
                       />
@@ -160,12 +165,12 @@ export function DownloaderSavedQueue({
                       Remove
                     </Button>
                   </div>
-                )
+                ),
               )}
             </CardContent>
           )}
         </Card>
       )}
     </>
-  )
+  );
 }

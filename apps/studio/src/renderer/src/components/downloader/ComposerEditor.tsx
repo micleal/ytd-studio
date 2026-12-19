@@ -1,13 +1,10 @@
 import { Button, cn } from "@ytd/ui";
 import { Textarea } from "@ytd/ui/components/textarea";
-import React, { Dispatch, SetStateAction, useCallback, useRef } from "react";
-import { DownloaderComposerProps } from "./DownloaderComposer";
+import type { Dispatch, SetStateAction } from "react";
+import React, { useCallback, useRef } from "react";
+import type { DownloaderComposerProps } from "./DownloaderComposer";
 import { ClipboardPaste, History } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@ytd/ui/components/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ytd/ui/components/tooltip";
 
 export function ComposerEditor({
   ref,
@@ -15,11 +12,6 @@ export function ComposerEditor({
   onUrlChange,
   onAnalyze,
   onPaste,
-  analyzing,
-  canAnalyze,
-  metadataHistory,
-  onSelectHistoryItem,
-  onDeleteHistoryItem,
   historyOpen,
   setHistoryOpen,
 }: DownloaderComposerProps & {
@@ -42,46 +34,50 @@ export function ComposerEditor({
 
   return (
     <div className="relative flex gap-2">
-      <Tooltip>
-        <TooltipTrigger>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            onClick={() => setHistoryOpen(!historyOpen)}
-          >
-            <History />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Fetched Metadata history</TooltipContent>
-      </Tooltip>
-      <Textarea
-        ref={setRefs}
-        rows={1}
-        value={url}
-        placeholder="Paste a YouTube, Twitch, Vimeo, or any yt-dlp supported URL..."
-        onChange={(e) => onUrlChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onAnalyze();
-        }}
-        className={cn(
-          "block w-full resize-none bg-transparent! px-0 ring-0! border-none text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed disabled:opacity-50 min-h-7 text-[13px]/relaxed sm:text-sm/relaxed",
-        )}
-      />
-      <Tooltip>
-        <TooltipTrigger>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            onClick={onPaste}
-            aria-label="Paste URL from clipboard"
-          >
-            <ClipboardPaste />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">Paste from clipboard</TooltipContent>
-      </Tooltip>
+      <div className="">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button variant="outline" size="icon-sm" onClick={() => setHistoryOpen(!historyOpen)}>
+                <History />
+              </Button>
+            }
+          />
+          <TooltipContent>Fetched Metadata history</TooltipContent>
+        </Tooltip>
+      </div>
+      <div className="flex-1 flex">
+        <Textarea
+          ref={setRefs}
+          rows={1}
+          value={url}
+          placeholder="Paste a YouTube, Twitch, Vimeo, or any yt-dlp supported URL..."
+          onChange={(e) => onUrlChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onAnalyze();
+          }}
+          className={cn(
+            "block w-full resize-none bg-transparent! px-0 ring-0! border-none text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed disabled:opacity-50 min-h-7 text-[13px]/relaxed sm:text-sm/relaxed max-h-80",
+          )}
+        />
+      </div>
+      <div>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={onPaste}
+                aria-label="Paste URL from clipboard"
+              >
+                <ClipboardPaste />
+              </Button>
+            }
+          />
+          <TooltipContent side="top">Paste from clipboard</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   );
 }

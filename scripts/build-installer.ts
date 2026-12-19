@@ -64,9 +64,7 @@ function resolveNsisExePath(
 
   let arch = "x64";
   if (Array.isArray(yml.win?.target)) {
-    const nsisTarget = yml.win.target.find(
-      (t) => typeof t === "object" && t.target === "nsis",
-    );
+    const nsisTarget = yml.win.target.find((t) => typeof t === "object" && t.target === "nsis");
     if (nsisTarget && typeof nsisTarget === "object" && nsisTarget.arch?.[0]) {
       arch = nsisTarget.arch[0];
     }
@@ -117,12 +115,10 @@ function discoverApps(): Record<string, DiscoveredApp> {
     if (!fs.existsSync(pkgPath) || !fs.existsSync(ymlPath)) continue;
 
     const pkg: AppPackageJson = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-    const yml: ElectronBuilderYml =
-      YAML.parse(fs.readFileSync(ymlPath, "utf8")) ?? {};
+    const yml: ElectronBuilderYml = YAML.parse(fs.readFileSync(ymlPath, "utf8")) ?? {};
 
     const key = entry.name.toLowerCase();
-    const productName =
-      yml.productName || pkg.productName || pkg.build?.productName || pkg.name;
+    const productName = yml.productName || pkg.productName || pkg.build?.productName || pkg.name;
 
     const baseAppId = yml.appId || pkg.build?.appId || `com.suaempresa.${key}`;
 
@@ -158,19 +154,14 @@ const skipAppBuild = process.argv.includes("--skip-build");
 const targetApp = targetKey ? APPS[targetKey] : undefined;
 
 if (!targetApp) {
-  const available =
-    Object.keys(APPS).join(" | ") || "nenhum app encontrado em apps/";
+  const available = Object.keys(APPS).join(" | ") || "nenhum app encontrado em apps/";
   console.error(`❌ Informe um app válido: ${available}`);
   process.exit(1);
 }
 
 const installerAppDir = path.join(appsRootDir, INSTALLER_DIR_NAME);
 const installerResourcesDir = path.join(installerAppDir, "resources");
-const installerOutputDir = path.join(
-  rootDir,
-  "dist",
-  `${targetApp.productName}-Installer`,
-);
+const installerOutputDir = path.join(rootDir, "dist", `${targetApp.productName}-Installer`);
 
 function run(command: string, cwd: string): void {
   console.log(`\n▶ Executando: ${command}`);
@@ -178,9 +169,7 @@ function run(command: string, cwd: string): void {
 }
 
 try {
-  console.log(
-    `📦 App detectado: ${targetApp.productName} v${targetApp.version}`,
-  );
+  console.log(`📦 App detectado: ${targetApp.productName} v${targetApp.version}`);
   console.log(`📁 Pasta do projeto: ${targetApp.projectDir}`);
   console.log(`🎯 NSIS esperado: ${targetApp.nsisExePath}`);
 
@@ -190,16 +179,11 @@ try {
   }
 
   if (!fs.existsSync(targetApp.nsisExePath)) {
-    throw new Error(
-      `Executável NSIS não encontrado em: ${targetApp.nsisExePath}`,
-    );
+    throw new Error(`Executável NSIS não encontrado em: ${targetApp.nsisExePath}`);
   }
 
   fs.mkdirSync(installerResourcesDir, { recursive: true });
-  fs.copyFileSync(
-    targetApp.nsisExePath,
-    path.join(installerResourcesDir, "Setup.exe"),
-  );
+  fs.copyFileSync(targetApp.nsisExePath, path.join(installerResourcesDir, "Setup.exe"));
 
   const appConfigPayload = {
     key: targetApp.key,
@@ -225,10 +209,7 @@ try {
     `--config.directories.output="${installerOutputDir}"`,
   ].join(" ");
 
-  run(
-    `pnpm exec electron-builder --win portable ${builderFlags}`,
-    installerAppDir,
-  );
+  run(`pnpm exec electron-builder --win portable ${builderFlags}`, installerAppDir);
 
   console.log(`\n✅ Instalador pronto em: ${installerOutputDir}`);
 } catch (error) {

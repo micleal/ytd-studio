@@ -27,21 +27,10 @@ export const SubtitleTrackSchema = Schema.Struct({
 });
 export type SubtitleTrack = typeof SubtitleTrackSchema.Type;
 
-export const AudioFormatSchema = Schema.Literals([
-  "mp3",
-  "m4a",
-  "opus",
-  "flac",
-  "wav",
-]);
+export const AudioFormatSchema = Schema.Literals(["mp3", "m4a", "opus", "flac", "wav"]);
 export type AudioFormat = typeof AudioFormatSchema.Type;
 
-export const AudioQualitySchema = Schema.Literals([
-  "0",
-  "320K",
-  "192K",
-  "128K",
-]);
+export const AudioQualitySchema = Schema.Literals(["0", "320K", "192K", "128K"]);
 export type AudioQuality = typeof AudioQualitySchema.Type;
 
 export const ThemeModeSchema = Schema.Literals(["system", "dark", "light"]);

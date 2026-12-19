@@ -1,23 +1,23 @@
-import { FilePlus, Film, ListMusic } from 'lucide-react'
-import type { PlayerMediaPlaylist } from '@ytd/shared'
-import { Button } from '../button'
+import { FilePlus, Film, ListMusic } from "lucide-react";
+import type { PlayerMediaPlaylist } from "@ytd/shared";
+import { Button } from "../button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger
-} from '../dropdown-menu'
+  DropdownMenuTrigger,
+} from "../dropdown-menu";
 
 interface PlayerEmptyStateProps {
-  onOpenMedia: () => void
-  playlists: readonly PlayerMediaPlaylist[]
-  onSelectPlaylist: (playlist: PlayerMediaPlaylist) => void
+  onOpenMedia: () => void;
+  playlists: readonly PlayerMediaPlaylist[];
+  onSelectPlaylist: (playlist: PlayerMediaPlaylist) => void;
 }
 
 export function PlayerEmptyState({
   onOpenMedia,
   playlists,
-  onSelectPlaylist
+  onSelectPlaylist,
 }: PlayerEmptyStateProps) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -35,9 +35,7 @@ export function PlayerEmptyState({
         </Button>
         {playlists.length > 0 && (
           <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button type="button" size="sm" variant="outline" />}
-            >
+            <DropdownMenuTrigger render={<Button type="button" size="sm" variant="outline" />}>
               <ListMusic className="mr-1.5 h-3.5 w-3.5" />
               Open playlist
             </DropdownMenuTrigger>
@@ -59,5 +57,5 @@ export function PlayerEmptyState({
         )}
       </div>
     </div>
-  )
+  );
 }

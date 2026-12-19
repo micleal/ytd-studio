@@ -39,16 +39,13 @@ export interface InstallerServiceShape {
     options: InstallOptions,
     onProgress: (progress: InstallProgress) => void,
   ) => Effect.Effect<void, InstallerError>;
-  readonly launchInstalledApp: (
-    installDir: string,
-  ) => Effect.Effect<void, InstallerError>;
+  readonly launchInstalledApp: (installDir: string) => Effect.Effect<void, InstallerError>;
 }
 
 // Effect v4: Context.Service<Self, Shape>()("UniqueId")
-export class InstallerService extends Context.Service<
-  InstallerService,
-  InstallerServiceShape
->()("@ytd/installer/InstallerService") {}
+export class InstallerService extends Context.Service<InstallerService, InstallerServiceShape>()(
+  "@ytd/installer/InstallerService",
+) {}
 
 export const makeInstallerServiceLive = (getResourcesDir: () => string) =>
   Layer.sync(InstallerService, () => {
@@ -68,8 +65,7 @@ export const makeInstallerServiceLive = (getResourcesDir: () => string) =>
 
       getDefaultPaths: Effect.gen(function* () {
         const config = yield* readConfig;
-        const localAppData =
-          process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
+        const localAppData = process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
         const programFiles = process.env.ProgramFiles || "C:\\Program Files";
 
         return {

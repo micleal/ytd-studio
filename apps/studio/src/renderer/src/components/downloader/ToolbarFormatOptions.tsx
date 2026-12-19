@@ -1,10 +1,4 @@
-import {
-  Ad,
-  Code2,
-  Image,
-  ListMusic,
-  Subtitles,
-} from "lucide-react";
+import { Ad, Code2, Image, ListMusic, Subtitles } from "lucide-react";
 import type {
   AudioFormat,
   AudioQuality,
@@ -13,11 +7,7 @@ import type {
   VideoQuality,
 } from "@ytd/shared";
 import { ToggleGroup, ToggleGroupItem } from "@ytd/ui/components/toggle-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@ytd/ui/components/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ytd/ui/components/tooltip";
 
 export interface ToolbarFormatOptionsProps {
   mode: DownloadMode;
@@ -44,15 +34,6 @@ export interface ToolbarFormatOptionsProps {
 
 export function ToolbarFormatOptions({
   mode,
-  onModeChange,
-  videoQuality,
-  onVideoQualityChange,
-  videoFormat,
-  onVideoFormatChange,
-  audioFormat,
-  onAudioFormatChange,
-  audioQuality,
-  onAudioQualityChange,
   embedThumbnail,
   onEmbedThumbnailChange,
   embedMetadata,
@@ -88,73 +69,83 @@ export function ToolbarFormatOptions({
       className="flex-wrap"
     >
       <Tooltip>
-        <TooltipTrigger>
-          <ToggleGroupItem
-            value="thumbnail"
-            aria-label="Embed thumbnail"
-            className="h-8 px-2.5 text-xs"
-          >
-            <Image />
-          </ToggleGroupItem>
-        </TooltipTrigger>
+        <TooltipTrigger
+          render={
+            <ToggleGroupItem
+              value="thumbnail"
+              aria-label="Embed thumbnail"
+              className="h-8 px-2.5 text-xs"
+            >
+              <Image />
+            </ToggleGroupItem>
+          }
+        />
         <TooltipContent side="bottom" className="font-semibold">
           Toggle to download video thumbnail
         </TooltipContent>
       </Tooltip>
       <Tooltip>
-        <TooltipTrigger>
-          <ToggleGroupItem
-            value="metadata"
-            aria-label="Embed metadata"
-            className="h-8 px-2.5 text-xs"
-          >
-            <Code2 />
-          </ToggleGroupItem>
-        </TooltipTrigger>
+        <TooltipTrigger
+          render={
+            <ToggleGroupItem
+              value="metadata"
+              aria-label="Embed metadata"
+              className="h-8 px-2.5 text-xs"
+            >
+              <Code2 />
+            </ToggleGroupItem>
+          }
+        />
         <TooltipContent side="bottom" className="font-semibold">
           Toggle to download video metadata
         </TooltipContent>
       </Tooltip>
       {mode === "video" && (
         <Tooltip>
-          <TooltipTrigger>
-            <ToggleGroupItem
-              value="subtitles"
-              aria-label="Embed subtitles"
-              className="h-8 px-2.5 text-xs"
-            >
-              <Subtitles />
-            </ToggleGroupItem>
-          </TooltipTrigger>
+          <TooltipTrigger
+            render={
+              <ToggleGroupItem
+                value="subtitles"
+                aria-label="Embed subtitles"
+                className="h-8 px-2.5 text-xs"
+              >
+                <Subtitles />
+              </ToggleGroupItem>
+            }
+          />
           <TooltipContent side="bottom" className="font-semibold">
             Toggle to download video subtitles
           </TooltipContent>
         </Tooltip>
       )}
       <Tooltip>
-        <TooltipTrigger>
-          <ToggleGroupItem
-            value="sponsorblock"
-            aria-label="SponsorBlock"
-            className="h-8 px-2.5 text-xs"
-          >
-            <Ad />
-          </ToggleGroupItem>
-        </TooltipTrigger>
+        <TooltipTrigger
+          render={
+            <ToggleGroupItem
+              value="sponsorblock"
+              aria-label="SponsorBlock"
+              className="h-8 px-2.5 text-xs"
+            >
+              <Ad />
+            </ToggleGroupItem>
+          }
+        />
         <TooltipContent side="bottom" className="font-semibold">
           Toggle to remove sponsors, intros, outros and self-promos
         </TooltipContent>
       </Tooltip>
       <Tooltip>
-        <TooltipTrigger>
-          <ToggleGroupItem
-            value="playlist"
-            aria-label="Download playlist"
-            className="h-8 px-2.5 text-xs"
-          >
-            <ListMusic />
-          </ToggleGroupItem>
-        </TooltipTrigger>
+        <TooltipTrigger
+          render={
+            <ToggleGroupItem
+              value="playlist"
+              aria-label="Download playlist"
+              className="h-8 px-2.5 text-xs"
+            >
+              <ListMusic />
+            </ToggleGroupItem>
+          }
+        />
         <TooltipContent side="bottom" className="font-semibold">
           Toggle to download the whole playlist
         </TooltipContent>

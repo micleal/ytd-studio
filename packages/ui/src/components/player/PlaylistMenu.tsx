@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -11,48 +11,48 @@ import {
   Repeat1,
   Shuffle,
   Trash2,
-  X
-} from 'lucide-react'
+  X,
+} from "lucide-react";
 import {
   normalizeMediaPathForCompare,
   type MediaPayload,
   type PlayerMediaPlaylist,
   type PlayerMediaState,
-  type PlaylistLoopMode
-} from '@ytd/shared'
+  type PlaylistLoopMode,
+} from "@ytd/shared";
 
-export type { PlaylistLoopMode }
+export type { PlaylistLoopMode };
 
 interface PlaylistMenuProps {
-  playlists: readonly PlayerMediaPlaylist[]
-  activePlaylist: PlayerMediaPlaylist | null
-  currentMedia: PlayerMediaState | null
-  open: boolean
-  loopMode: PlaylistLoopMode
-  shuffleEnabled: boolean
-  onToggleMenu: () => void
-  onCloseMenu: () => void
-  onSelectPlaylist: (playlist: PlayerMediaPlaylist | null) => void
-  onPlayTrack: (track: MediaPayload) => void
-  onAddFiles: () => void
-  onAddCurrentMedia: () => void
-  onRemoveTrack: (filepath: string) => void
-  onMoveTrack: (index: number, direction: -1 | 1) => void
-  onCreatePlaylist: (label: string) => void
-  onDeletePlaylist: (id: string) => void
-  onCycleLoopMode: () => void
-  onToggleShuffle: () => void
+  playlists: readonly PlayerMediaPlaylist[];
+  activePlaylist: PlayerMediaPlaylist | null;
+  currentMedia: PlayerMediaState | null;
+  open: boolean;
+  loopMode: PlaylistLoopMode;
+  shuffleEnabled: boolean;
+  onToggleMenu: () => void;
+  onCloseMenu: () => void;
+  onSelectPlaylist: (playlist: PlayerMediaPlaylist | null) => void;
+  onPlayTrack: (track: MediaPayload) => void;
+  onAddFiles: () => void;
+  onAddCurrentMedia: () => void;
+  onRemoveTrack: (filepath: string) => void;
+  onMoveTrack: (index: number, direction: -1 | 1) => void;
+  onCreatePlaylist: (label: string) => void;
+  onDeletePlaylist: (id: string) => void;
+  onCycleLoopMode: () => void;
+  onToggleShuffle: () => void;
 }
 
 interface PlaylistTrackRowProps {
-  track: MediaPayload
-  index: number
-  total: number
-  isActive: boolean
-  onPlay: () => void
-  onMoveUp: () => void
-  onMoveDown: () => void
-  onRemove: () => void
+  track: MediaPayload;
+  index: number;
+  total: number;
+  isActive: boolean;
+  onPlay: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onRemove: () => void;
 }
 
 function PlaylistTrackRow({
@@ -63,13 +63,13 @@ function PlaylistTrackRow({
   onPlay,
   onMoveUp,
   onMoveDown,
-  onRemove
+  onRemove,
 }: PlaylistTrackRowProps) {
-  const subtitle = track.uploader || track.author
+  const subtitle = track.uploader || track.author;
   return (
     <div
       className={`group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${
-        isActive ? 'bg-primary/20 text-white' : 'text-white/85 hover:bg-white/10'
+        isActive ? "bg-primary/20 text-white" : "text-white/85 hover:bg-white/10"
       }`}
     >
       <button
@@ -78,7 +78,7 @@ function PlaylistTrackRow({
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
       >
         <span className="w-4 shrink-0 text-center font-mono text-[10px] text-white/45">
-          {isActive ? '▶' : index + 1}
+          {isActive ? "▶" : index + 1}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{track.title}</p>
@@ -118,7 +118,7 @@ function PlaylistTrackRow({
         </button>
       </div>
     </div>
-  )
+  );
 }
 
 export function PlaylistMenu({
@@ -139,34 +139,34 @@ export function PlaylistMenu({
   onCreatePlaylist,
   onDeletePlaylist,
   onCycleLoopMode,
-  onToggleShuffle
+  onToggleShuffle,
 }: PlaylistMenuProps) {
-  const [showListPicker, setShowListPicker] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const [newLabel, setNewLabel] = useState('')
+  const [showListPicker, setShowListPicker] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newLabel, setNewLabel] = useState("");
 
-  const currentNorm = currentMedia ? normalizeMediaPathForCompare(currentMedia.filePath) : null
-  const trackCount = activePlaylist?.medias.length ?? 0
+  const currentNorm = currentMedia ? normalizeMediaPathForCompare(currentMedia.filePath) : null;
+  const trackCount = activePlaylist?.medias.length ?? 0;
   const isCurrentInPlaylist = Boolean(
     currentNorm &&
-      activePlaylist?.medias.some((m) => normalizeMediaPathForCompare(m.filepath) === currentNorm)
-  )
+    activePlaylist?.medias.some((m) => normalizeMediaPathForCompare(m.filepath) === currentNorm),
+  );
   const isSavedPlaylist = Boolean(
-    activePlaylist && playlists.some((p) => p.id === activePlaylist.id)
-  )
+    activePlaylist && playlists.some((p) => p.id === activePlaylist.id),
+  );
 
   const handleCreateSubmit = () => {
-    const trimmed = newLabel.trim()
-    if (!trimmed) return
-    onCreatePlaylist(trimmed)
-    setNewLabel('')
-    setCreating(false)
-    setShowListPicker(false)
-  }
+    const trimmed = newLabel.trim();
+    if (!trimmed) return;
+    onCreatePlaylist(trimmed);
+    setNewLabel("");
+    setCreating(false);
+    setShowListPicker(false);
+  };
 
-  const LoopIcon = loopMode === 'one' ? Repeat1 : Repeat
+  const LoopIcon = loopMode === "one" ? Repeat1 : Repeat;
   const loopTitle =
-    loopMode === 'one' ? 'Repeat one' : loopMode === 'all' ? 'Repeat all' : 'Repeat off'
+    loopMode === "one" ? "Repeat one" : loopMode === "all" ? "Repeat all" : "Repeat off";
 
   return (
     <div className="relative">
@@ -178,8 +178,8 @@ export function PlaylistMenu({
         title="Playlist"
         className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
           activePlaylist && trackCount > 0
-            ? 'bg-primary/25 text-white ring-1 ring-primary/60 hover:bg-primary/35'
-            : 'text-white/85 hover:bg-white/15 hover:text-white'
+            ? "bg-primary/25 text-white ring-1 ring-primary/60 hover:bg-primary/35"
+            : "text-white/85 hover:bg-white/15 hover:text-white"
         }`}
       >
         <ListMusic className="h-4 w-4" />
@@ -197,10 +197,10 @@ export function PlaylistMenu({
               onClick={() => setShowListPicker((prev) => !prev)}
               className="flex min-w-0 items-center gap-1.5 text-left text-xs font-semibold text-white/90 hover:text-white"
             >
-              <span className="truncate">{activePlaylist?.label ?? 'Playlist'}</span>
+              <span className="truncate">{activePlaylist?.label ?? "Playlist"}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 shrink-0 text-white/60 transition-transform ${
-                  showListPicker ? 'rotate-180' : ''
+                  showListPicker ? "rotate-180" : ""
                 }`}
               />
             </button>
@@ -211,11 +211,11 @@ export function PlaylistMenu({
                 onClick={onToggleShuffle}
                 aria-label="Toggle shuffle"
                 aria-pressed={shuffleEnabled}
-                title={shuffleEnabled ? 'Shuffle on' : 'Shuffle off'}
+                title={shuffleEnabled ? "Shuffle on" : "Shuffle off"}
                 className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
                   shuffleEnabled
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-white/65 hover:bg-white/10 hover:text-white'
+                    ? "bg-primary text-primary-foreground"
+                    : "text-white/65 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Shuffle className="h-3.5 w-3.5" />
@@ -226,9 +226,9 @@ export function PlaylistMenu({
                 aria-label={loopTitle}
                 title={loopTitle}
                 className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
-                  loopMode !== 'none'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-white/65 hover:bg-white/10 hover:text-white'
+                  loopMode !== "none"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-white/65 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <LoopIcon className="h-3.5 w-3.5" />
@@ -244,7 +244,7 @@ export function PlaylistMenu({
                   <p className="px-2 py-1.5 text-[11px] text-white/50">No saved playlists yet.</p>
                 ) : (
                   playlists.map((playlist) => {
-                    const selected = activePlaylist?.id === playlist.id
+                    const selected = activePlaylist?.id === playlist.id;
                     return (
                       <div
                         key={playlist.id}
@@ -253,8 +253,8 @@ export function PlaylistMenu({
                         <button
                           type="button"
                           onClick={() => {
-                            onSelectPlaylist(playlist)
-                            setShowListPicker(false)
+                            onSelectPlaylist(playlist);
+                            setShowListPicker(false);
                           }}
                           className="flex min-w-0 flex-1 items-center gap-2 text-left"
                         >
@@ -274,7 +274,7 @@ export function PlaylistMenu({
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
-                    )
+                    );
                   })
                 )}
               </div>
@@ -286,10 +286,10 @@ export function PlaylistMenu({
                     value={newLabel}
                     onChange={(e) => setNewLabel(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleCreateSubmit()
-                      if (e.key === 'Escape') {
-                        setCreating(false)
-                        setNewLabel('')
+                      if (e.key === "Enter") handleCreateSubmit();
+                      if (e.key === "Escape") {
+                        setCreating(false);
+                        setNewLabel("");
                       }
                     }}
                     placeholder="Playlist name..."
@@ -327,7 +327,7 @@ export function PlaylistMenu({
               activePlaylist.medias.map((track, index) => {
                 const isActive =
                   currentNorm !== null &&
-                  normalizeMediaPathForCompare(track.filepath) === currentNorm
+                  normalizeMediaPathForCompare(track.filepath) === currentNorm;
                 return (
                   <PlaylistTrackRow
                     key={`${track.filepath}-${index}`}
@@ -336,14 +336,14 @@ export function PlaylistMenu({
                     total={activePlaylist.medias.length}
                     isActive={isActive}
                     onPlay={() => {
-                      onPlayTrack(track)
-                      onCloseMenu()
+                      onPlayTrack(track);
+                      onCloseMenu();
                     }}
                     onMoveUp={() => onMoveTrack(index, -1)}
                     onMoveDown={() => onMoveTrack(index, 1)}
                     onRemove={() => onRemoveTrack(track.filepath)}
                   />
-                )
+                );
               })
             )}
           </div>
@@ -372,8 +372,8 @@ export function PlaylistMenu({
               <button
                 type="button"
                 onClick={() => {
-                  setShowListPicker(true)
-                  setCreating(true)
+                  setShowListPicker(true);
+                  setCreating(true);
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-primary transition-colors hover:bg-white/10"
               >
@@ -385,5 +385,5 @@ export function PlaylistMenu({
         </div>
       )}
     </div>
-  )
+  );
 }

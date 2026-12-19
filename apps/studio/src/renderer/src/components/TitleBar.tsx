@@ -12,9 +12,7 @@ import {
 import { Badge } from "@ytd/ui";
 
 type MenuAction = Parameters<Window["api"]["runMenuAction"]>[0];
-type Platform = Awaited<
-  ReturnType<Window["api"]["getWindowState"]>
->["platform"];
+type Platform = Awaited<ReturnType<Window["api"]["getWindowState"]>>["platform"];
 
 const EDIT_ACTIONS = new Set<MenuAction>([
   "undo",
@@ -53,10 +51,7 @@ export function TitleBar() {
   useEffect(() => {
     const handleFocusIn = (event: FocusEvent) => {
       const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        !titleBarRef.current?.contains(target)
-      ) {
+      if (target instanceof HTMLElement && !titleBarRef.current?.contains(target)) {
         lastFocusedRef.current = target;
       }
     };
@@ -105,13 +100,9 @@ export function TitleBar() {
         <Menubar className="app-no-drag h-auto border-0 bg-transparent p-0 shadow-none">
           {isMac && (
             <MenubarMenu>
-              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">
-                YTD Studio
-              </MenubarTrigger>
+              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">YTD Studio</MenubarTrigger>
               <MenubarContent align="start" sideOffset={4}>
-                <MenubarItem onClick={() => runAction("about")}>
-                  About YTD Studio
-                </MenubarItem>
+                <MenubarItem onClick={() => runAction("about")}>About YTD Studio</MenubarItem>
                 <MenubarSeparator />
                 <MenubarItem onClick={() => runAction("hide")}>
                   Hide YTD Studio
@@ -121,9 +112,7 @@ export function TitleBar() {
                   Hide Others
                   <MenubarShortcut>⌥⌘H</MenubarShortcut>
                 </MenubarItem>
-                <MenubarItem onClick={() => runAction("unhide")}>
-                  Show All
-                </MenubarItem>
+                <MenubarItem onClick={() => runAction("unhide")}>Show All</MenubarItem>
                 <MenubarSeparator />
                 <MenubarItem onClick={() => runAction("quit")}>
                   Quit YTD Studio
@@ -147,9 +136,7 @@ export function TitleBar() {
               ) : (
                 <MenubarItem onClick={() => runAction("quit")}>
                   {isWindows ? "Exit" : "Quit"}
-                  <MenubarShortcut>
-                    {isWindows ? "Alt+F4" : "Ctrl+Q"}
-                  </MenubarShortcut>
+                  <MenubarShortcut>{isWindows ? "Alt+F4" : "Ctrl+Q"}</MenubarShortcut>
                 </MenubarItem>
               )}
             </MenubarContent>
@@ -188,9 +175,7 @@ export function TitleBar() {
                   <MenubarShortcut>⌥⇧⌘V</MenubarShortcut>
                 </MenubarItem>
               )}
-              <MenubarItem onClick={() => runAction("delete")}>
-                Delete
-              </MenubarItem>
+              <MenubarItem onClick={() => runAction("delete")}>Delete</MenubarItem>
               {!isMac && <MenubarSeparator />}
               <MenubarItem onClick={() => runAction("selectAll")}>
                 Select All
@@ -211,15 +196,11 @@ export function TitleBar() {
               </MenubarItem>
               <MenubarItem onClick={() => runAction("forceReload")}>
                 Force Reload
-                <MenubarShortcut>
-                  {isMac ? "⇧⌘R" : "Ctrl+Shift+R"}
-                </MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⇧⌘R" : "Ctrl+Shift+R"}</MenubarShortcut>
               </MenubarItem>
               <MenubarItem onClick={() => runAction("toggleDevTools")}>
                 Toggle Developer Tools
-                <MenubarShortcut>
-                  {isMac ? "⌥⌘I" : "Ctrl+Shift+I"}
-                </MenubarShortcut>
+                <MenubarShortcut>{isMac ? "⌥⌘I" : "Ctrl+Shift+I"}</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={() => runAction("resetZoom")}>
@@ -258,9 +239,7 @@ export function TitleBar() {
               {isMac ? (
                 <>
                   <MenubarSeparator />
-                  <MenubarItem onClick={() => runAction("front")}>
-                    Bring All to Front
-                  </MenubarItem>
+                  <MenubarItem onClick={() => runAction("front")}>Bring All to Front</MenubarItem>
                 </>
               ) : (
                 <MenubarItem onClick={() => runAction("close")}>
@@ -277,22 +256,14 @@ export function TitleBar() {
               Help
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
-              <MenubarItem onClick={() => runAction("learnMore")}>
-                Learn More
-              </MenubarItem>
-              <MenubarItem onClick={() => runAction("documentation")}>
-                Documentation
-              </MenubarItem>
+              <MenubarItem onClick={() => runAction("learnMore")}>Learn More</MenubarItem>
+              <MenubarItem onClick={() => runAction("documentation")}>Documentation</MenubarItem>
               <MenubarItem onClick={() => runAction("communityDiscussions")}>
                 Community Discussions
               </MenubarItem>
-              <MenubarItem onClick={() => runAction("searchIssues")}>
-                Search Issues
-              </MenubarItem>
+              <MenubarItem onClick={() => runAction("searchIssues")}>Search Issues</MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => runAction("about")}>
-                About
-              </MenubarItem>
+              <MenubarItem onClick={() => runAction("about")}>About</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -302,7 +273,11 @@ export function TitleBar() {
       <div className="pointer-events-none absolute inset-x-0 flex justify-center">
         <span className="truncate text-xs font-medium text-muted-foreground">
           YTD Studio
-          {import.meta.env.DEV ? <Badge variant="outline" className="ml-2">DEV</Badge> : null}
+          {import.meta.env.DEV ? (
+            <Badge variant="outline" className="ml-2">
+              DEV
+            </Badge>
+          ) : null}
         </span>
       </div>
 

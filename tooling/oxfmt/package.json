@@ -1,8 +1,8 @@
 {
   "name": "@ytd/oxfmt",
   "version": "0.0.1",
-  "type": "module",
   "private": true,
+  "type": "module",
   "exports": {
     ".": "./index.ts"
   },

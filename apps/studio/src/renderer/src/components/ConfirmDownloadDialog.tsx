@@ -1,23 +1,23 @@
-import type { FormEventHandler } from 'react'
-import { AlertTriangle, Download } from 'lucide-react'
-import { Button } from '@ytd/ui/components/button'
-import { Input } from '@ytd/ui/components/input'
-import { Label } from '@ytd/ui/components/label'
+import type { FormEventHandler } from "react";
+import { AlertTriangle, Download } from "lucide-react";
+import { Button } from "@ytd/ui/components/button";
+import { Input } from "@ytd/ui/components/input";
+import { Label } from "@ytd/ui/components/label";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogTitle
-} from '@ytd/ui/components/dialog'
+  DialogTitle,
+} from "@ytd/ui/components/dialog";
 
 interface ConfirmDownloadDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  analyzing: boolean
-  customFileName: string
-  onCustomFileNameChange: (value: string) => void
-  onSubmit: FormEventHandler<HTMLFormElement>
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  analyzing: boolean;
+  customFileName: string;
+  onCustomFileNameChange: (value: string) => void;
+  onSubmit: FormEventHandler<HTMLFormElement>;
 }
 
 export function ConfirmDownloadDialog({
@@ -26,7 +26,7 @@ export function ConfirmDownloadDialog({
   analyzing,
   customFileName,
   onCustomFileNameChange,
-  onSubmit
+  onSubmit,
 }: ConfirmDownloadDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -34,12 +34,12 @@ export function ConfirmDownloadDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-            {analyzing ? 'Metadata is still loading' : 'Start download without metadata?'}
+            {analyzing ? "Metadata is still loading" : "Start download without metadata?"}
           </DialogTitle>
           <DialogDescription>
             {analyzing
-              ? 'Metadata is still being fetched for this URL. You can wait for it to finish, or start the download now.'
-              : 'Metadata has not been fetched for this URL yet. You can cancel to analyze it first, or start the download now.'}
+              ? "Metadata is still being fetched for this URL. You can wait for it to finish, or start the download now."
+              : "Metadata has not been fetched for this URL yet. You can cancel to analyze it first, or start the download now."}
           </DialogDescription>
         </DialogHeader>
 
@@ -70,5 +70,5 @@ export function ConfirmDownloadDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

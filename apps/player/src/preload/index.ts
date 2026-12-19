@@ -12,11 +12,9 @@ import type {
 } from "@ytd/shared";
 
 const api = {
-  getWindowState: (): Promise<WindowState> =>
-    ipcRenderer.invoke("window:get-state"),
+  getWindowState: (): Promise<WindowState> => ipcRenderer.invoke("window:get-state"),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
-  toggleMaximizeWindow: (): Promise<void> =>
-    ipcRenderer.invoke("window:toggle-maximize"),
+  toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke("window:toggle-maximize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
@@ -36,23 +34,16 @@ const api = {
   runPlayer: (media: string | PlayerMediaPayload): Promise<void> =>
     ipcRenderer.invoke("player:start", media),
   openPlayer: (): Promise<void> => ipcRenderer.invoke("player:open"),
-  pickPlayerMedia: (): Promise<string | null> =>
-    ipcRenderer.invoke("player:pick-media"),
-  getPlayerMedia: (): Promise<PlayerMediaState | null> =>
-    ipcRenderer.invoke("player:get-media"),
+  pickPlayerMedia: (): Promise<string | null> => ipcRenderer.invoke("player:pick-media"),
+  getPlayerMedia: (): Promise<PlayerMediaState | null> => ipcRenderer.invoke("player:get-media"),
   getPlayerSubtitles: (filePath: string): Promise<PlayerSubtitleTrack[]> =>
     ipcRenderer.invoke("player:get-subtitles", filePath),
   getPlayerSubtitleContent: (trackId: string): Promise<string | null> =>
     ipcRenderer.invoke("player:get-subtitle-content", trackId),
   pickPlayerSubtitle: (): Promise<PlayerSubtitleTrack | null> =>
     ipcRenderer.invoke("player:pick-subtitle"),
-  onPlayerMediaChanged: (
-    callback: (media: PlayerMediaState) => void,
-  ): (() => void) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      media: PlayerMediaState,
-    ) => {
+  onPlayerMediaChanged: (callback: (media: PlayerMediaState) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, media: PlayerMediaState) => {
       callback(media);
     };
     ipcRenderer.on("player:media-changed", listener);
@@ -64,25 +55,18 @@ const api = {
     ipcRenderer.invoke("player:switch-media", media),
   pickPlayerPlaylistMedia: (): Promise<MediaPayload[]> =>
     ipcRenderer.invoke("player:pick-playlist-media"),
-  getPlayerMediaPlaylist: (
-    filePath: string,
-  ): Promise<PlayerMediaPlaylist | null> =>
+  getPlayerMediaPlaylist: (filePath: string): Promise<PlayerMediaPlaylist | null> =>
     ipcRenderer.invoke("player:get-media-playlist", filePath),
   getPlayerPlaylists: (): Promise<PlayerMediaPlaylist[]> =>
     ipcRenderer.invoke("player:get-playlists"),
-  savePlayerMediaPlaylist: (
-    playlist: PlayerMediaPlaylist,
-  ): Promise<PlayerMediaPlaylist> =>
+  savePlayerMediaPlaylist: (playlist: PlayerMediaPlaylist): Promise<PlayerMediaPlaylist> =>
     ipcRenderer.invoke("player:save-media-playlist", playlist),
   deletePlayerMediaPlaylist: (id: string): Promise<void> =>
     ipcRenderer.invoke("player:delete-media-playlist", id),
   onPlayerPlaylistsUpdated: (
     callback: (playlists: PlayerMediaPlaylist[]) => void,
   ): (() => void) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      playlists: PlayerMediaPlaylist[],
-    ) => {
+    const listener = (_event: Electron.IpcRendererEvent, playlists: PlayerMediaPlaylist[]) => {
       callback(playlists);
     };
     ipcRenderer.on("player:playlists-updated", listener);
@@ -92,16 +76,10 @@ const api = {
   },
 
   getSettings: (): Promise<PlayerSettings> => ipcRenderer.invoke("settings:get"),
-  updateSettings: (
-    partial: Partial<PlayerPreferences>,
-  ): Promise<PlayerSettings> => ipcRenderer.invoke("settings:update", partial),
-  onSettingsChanged: (
-    callback: (settings: PlayerSettings) => void,
-  ): (() => void) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      settings: PlayerSettings,
-    ) => {
+  updateSettings: (partial: Partial<PlayerPreferences>): Promise<PlayerSettings> =>
+    ipcRenderer.invoke("settings:update", partial),
+  onSettingsChanged: (callback: (settings: PlayerSettings) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, settings: PlayerSettings) => {
       callback(settings);
     };
     ipcRenderer.on("settings:changed", listener);

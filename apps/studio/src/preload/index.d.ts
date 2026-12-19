@@ -1,9 +1,9 @@
-import type { ElectronApi } from './index'
+import type { ElectronApi } from "./index";
 
 declare global {
   interface Window {
-    api: ElectronApi
+    api: ElectronApi;
   }
 }
 
-export {}
+export {};

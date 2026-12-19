@@ -24,13 +24,11 @@ export const AnalyzeUrl = (
       setDownloadPlaylist(info.isPlaylist);
     } catch (err) {
       if (analyzeRequestIdRef.current !== requestId) return;
-      setAnalyzeError(
-        err instanceof Error ? err.message : "Failed to fetch video info",
-      );
+      setAnalyzeError(err instanceof Error ? err.message : "Failed to fetch video info");
     } finally {
       if (analyzeRequestIdRef.current === requestId) {
         setAnalyzing(false);
       }
     }
   }, []);
-}
+};

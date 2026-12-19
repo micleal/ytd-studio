@@ -5,10 +5,8 @@ import { join } from "path";
 import { Schema } from "effect";
 import { DownloadItemSchema } from "@ytd/shared";
 
-const getQueueFilePath = () =>
-  join(app.getPath("userData"), "saved-download-queue.json");
-const getProgressFilePath = () =>
-  join(app.getPath("userData"), "download-queue-progress.json");
+const getQueueFilePath = () => join(app.getPath("userData"), "saved-download-queue.json");
+const getProgressFilePath = () => join(app.getPath("userData"), "download-queue-progress.json");
 const decodeDownloadItem = Schema.decodeUnknownSync(DownloadItemSchema);
 
 export type QueueProgressSnapshot = {
@@ -47,9 +45,7 @@ export function loadQueueProgress(): QueueProgressSnapshot {
   try {
     const filePath = getProgressFilePath();
     if (!existsSync(filePath)) return { batches: [], items: [] };
-    const parsed = JSON.parse(
-      readFileSync(filePath, "utf-8"),
-    ) as Partial<QueueProgressSnapshot>;
+    const parsed = JSON.parse(readFileSync(filePath, "utf-8")) as Partial<QueueProgressSnapshot>;
     if (!Array.isArray(parsed.items) || !Array.isArray(parsed.batches)) {
       return { batches: [], items: [] };
     }
@@ -63,11 +59,7 @@ export function loadQueueProgress(): QueueProgressSnapshot {
     const itemIds = new Set(items.map((item) => item.id));
     const batches = parsed.batches
       .flatMap((batch) => {
-        if (
-          !batch ||
-          typeof batch.id !== "string" ||
-          !Array.isArray(batch.itemIds)
-        ) {
+        if (!batch || typeof batch.id !== "string" || !Array.isArray(batch.itemIds)) {
           return [];
         }
         return [
@@ -97,9 +89,5 @@ export function saveQueueProgress(snapshot: QueueProgressSnapshot): void {
     .filter((batch) => batch.itemIds.length > 0);
   const dir = app.getPath("userData");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    getProgressFilePath(),
-    JSON.stringify({ batches, items }, null, 2),
-    "utf-8",
-  );
+  writeFileSync(getProgressFilePath(), JSON.stringify({ batches, items }, null, 2), "utf-8");
 }

@@ -27,10 +27,13 @@ export class DownloadError extends Data.TaggedError("DownloadError")<{
   readonly cause?: unknown;
 }> {}
 
-export class TooManyRequestError extends Data.TaggedError(
-  "TooManyRequestError",
-)<{
+export class TooManyRequestError extends Data.TaggedError("TooManyRequestError")<{
   readonly id: string;
   readonly message: string;
   cause?: unknown;
+}> {}
+
+export class InvalidUrlError extends Data.TaggedError("InvalidUrlError")<{
+  input: unknown;
+  issues: string;
 }> {}

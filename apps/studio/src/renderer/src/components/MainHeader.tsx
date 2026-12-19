@@ -9,11 +9,7 @@ interface MainHeaderProps {
   onOpenSettings: () => void;
 }
 
-export function MainHeader({
-  binaryStatus,
-  onOpenMedia,
-  onOpenSettings,
-}: MainHeaderProps) {
+export function MainHeader({ binaryStatus, onOpenMedia, onOpenSettings }: MainHeaderProps) {
   return (
     <header className="shrink-0 z-20 border-b bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
@@ -24,9 +20,7 @@ export function MainHeader({
             <Download className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-sm font-semibold tracking-tight leading-none">
-              YTD Studio
-            </h1>
+            <h1 className="text-sm font-semibold tracking-tight leading-none">YTD Studio</h1>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Simple downloads with terminal-style logs
             </p>

@@ -1,5 +1,5 @@
-import { PlayerWindow } from './windows/PlayerWindow'
+import { PlayerWindow } from "./windows/PlayerWindow";
 
 export default function App() {
-  return <PlayerWindow />
+  return <PlayerWindow />;
 }

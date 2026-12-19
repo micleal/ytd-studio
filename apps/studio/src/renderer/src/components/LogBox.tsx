@@ -19,7 +19,9 @@ interface LogsProps {
 
 export function LogBox({ items }: LogsProps) {
   const copiedText = items
-    .map((item, index) => [`[${String(index + 1).padStart(2, "0")}] ${item.title}`, ...item.logs].join("\n"))
+    .map((item, index) =>
+      [`[${String(index + 1).padStart(2, "0")}] ${item.title}`, ...item.logs].join("\n"),
+    )
     .join("\n\n");
 
   return (
@@ -57,7 +59,8 @@ export function LogBox({ items }: LogsProps) {
                 >
                   {item.logs.map((line, lineIndex) => (
                     <span key={lineIndex} className="block break-all">
-                      <span className="mr-2 select-none text-emerald-400/80">›</span>{line}
+                      <span className="mr-2 select-none text-emerald-400/80">›</span>
+                      {line}
                     </span>
                   ))}
                 </CodeBlockContent>

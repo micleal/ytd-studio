@@ -3,8 +3,8 @@ import type { VideoMetadata } from "@ytd/shared";
 import { Badge, Button, ButtonGroupSeparator } from "@ytd/ui";
 import { Download, ListVideoIcon } from "lucide-react";
 import { ButtonGroup } from "@ytd/ui";
-import type { SubtitleTrack } from '@ytd/shared'
-import { MetadataSubtitleLanguageCombobox } from './MetadadaSubtitleLanguage'
+import type { SubtitleTrack } from "@ytd/shared";
+import { MetadataSubtitleLanguageCombobox } from "./MetadadaSubtitleLanguage";
 
 export function ComposerMetadataPreview({
   metadata,
@@ -42,20 +42,13 @@ export function ComposerMetadataPreview({
         <p className="text-xs text-muted-foreground">{metadata.uploader}</p>
         <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
           {metadata.duration !== null && (
-            <Badge variant="secondary">
-              {formatDuration(metadata.duration)}
-            </Badge>
+            <Badge variant="secondary">{formatDuration(metadata.duration)}</Badge>
           )}
-          {metadata.viewCount !== null && (
-            <span>{formatViews(metadata.viewCount)}</span>
-          )}
+          {metadata.viewCount !== null && <span>{formatViews(metadata.viewCount)}</span>}
           {metadata.isPlaylist && (
             <Badge variant="warning">
               <ListVideoIcon className="h-3 w-3 mr-1" />
-              Playlist{" "}
-              {metadata.playlistCount
-                ? `(${metadata.playlistCount} items)`
-                : ""}
+              Playlist {metadata.playlistCount ? `(${metadata.playlistCount} items)` : ""}
             </Badge>
           )}
         </div>

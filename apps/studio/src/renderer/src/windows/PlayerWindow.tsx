@@ -1,11 +1,5 @@
-import { MediaPlayerView } from '@ytd/ui'
+import { MediaPlayerView } from "@ytd/ui";
 
 export function PlayerWindow() {
-  return (
-    <MediaPlayerView
-      api={window.api}
-      appTitle="YTD Studio"
-      isDev={import.meta.env.DEV}
-    />
-  )
+  return <MediaPlayerView api={window.api} appTitle="YTD Studio" isDev={import.meta.env.DEV} />;
 }

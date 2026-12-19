@@ -1,99 +1,99 @@
-import { useEffect, useState } from 'react'
-import { X } from 'lucide-react'
-import type { AppSettings, BinaryStatus } from '@ytd/shared'
-import { Button } from '@ytd/ui/components/button'
-import { SettingsForm } from '../components/SettingsDialog'
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import type { AppSettings, BinaryStatus } from "@ytd/shared";
+import { Button } from "@ytd/ui/components/button";
+import { SettingsForm } from "../components/SettingsDialog";
 
-type Platform = Awaited<ReturnType<Window['api']['getWindowState']>>['platform']
+type Platform = Awaited<ReturnType<Window["api"]["getWindowState"]>>["platform"];
 
-function applyTheme(themeMode: AppSettings['theme']) {
-  const root = document.documentElement
-  if (themeMode === 'dark') {
-    root.classList.add('dark')
-  } else if (themeMode === 'light') {
-    root.classList.remove('dark')
+function applyTheme(themeMode: AppSettings["theme"]) {
+  const root = document.documentElement;
+  if (themeMode === "dark") {
+    root.classList.add("dark");
+  } else if (themeMode === "light") {
+    root.classList.remove("dark");
   } else {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    root.classList.toggle('dark', prefersDark)
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    root.classList.toggle("dark", prefersDark);
   }
 }
 
 export function SettingsWindow() {
-  const [settings, setSettings] = useState<AppSettings | null>(null)
-  const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null)
-  const [platform, setPlatform] = useState<Platform>('win32')
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
+  const [platform, setPlatform] = useState<Platform>("win32");
 
   useEffect(() => {
-    document.title = 'Settings'
+    document.title = "Settings";
 
-    let active = true
+    let active = true;
     const init = async () => {
       const [loadedSettings, status, windowState] = await Promise.all([
         window.api.getSettings(),
         window.api.checkBinaries(),
-        window.api.getWindowState()
-      ])
+        window.api.getWindowState(),
+      ]);
 
-      if (!active) return
-      setSettings(loadedSettings)
-      setBinaryStatus(status)
-      setPlatform(windowState.platform)
-      applyTheme(loadedSettings.theme)
-    }
+      if (!active) return;
+      setSettings(loadedSettings);
+      setBinaryStatus(status);
+      setPlatform(windowState.platform);
+      applyTheme(loadedSettings.theme);
+    };
 
-    void init()
+    void init();
 
     const unsubscribeSettings = window.api.onSettingsChanged((updated) => {
-      setSettings(updated)
-      applyTheme(updated.theme)
-    })
+      setSettings(updated);
+      applyTheme(updated.theme);
+    });
 
     return () => {
-      active = false
-      unsubscribeSettings()
-    }
-  }, [])
+      active = false;
+      unsubscribeSettings();
+    };
+  }, []);
 
-  const theme = settings?.theme
+  const theme = settings?.theme;
 
   useEffect(() => {
-    if (theme !== 'system') return
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const handleChange = () => applyTheme('system')
-    media.addEventListener('change', handleChange)
-    return () => media.removeEventListener('change', handleChange)
-  }, [theme])
+    if (theme !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = () => applyTheme("system");
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, [theme]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        void window.api.closeWindow()
+      if (event.key === "Escape") {
+        void window.api.closeWindow();
       }
-    }
+    };
 
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [])
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   const handleSave = async (partial: Partial<AppSettings>) => {
-    const prevSaveHistory = settings?.saveDownloadHistory ?? false
-    const updated = await window.api.updateSettings(partial)
-    setSettings(updated)
-    applyTheme(updated.theme)
+    const prevSaveHistory = settings?.saveDownloadHistory ?? false;
+    const updated = await window.api.updateSettings(partial);
+    setSettings(updated);
+    applyTheme(updated.theme);
 
     if (prevSaveHistory && !updated.saveDownloadHistory) {
-      await window.api.clearHistory()
+      await window.api.clearHistory();
     }
-  }
+  };
 
   const handleRecheckBinaries = async () => {
-    const status = await window.api.checkBinaries()
-    setBinaryStatus(status)
-  }
+    const status = await window.api.checkBinaries();
+    setBinaryStatus(status);
+  };
 
-  const isMac = platform === 'darwin'
+  const isMac = platform === "darwin";
 
   return (
     <div className="flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
@@ -136,5 +136,5 @@ export function SettingsWindow() {
         )}
       </div>
     </div>
-  )
+  );
 }

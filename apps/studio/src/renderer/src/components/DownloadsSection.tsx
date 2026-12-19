@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react'
+import type { Dispatch, SetStateAction } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -8,54 +8,54 @@ import {
   Play,
   RotateCcw,
   Sparkles,
-  Terminal
-} from 'lucide-react'
-import type { DownloadItem } from '@ytd/shared'
-import { Badge } from '@ytd/ui/components/badge'
-import { Button } from '@ytd/ui/components/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@ytd/ui/components/card'
-import { Checkbox } from '@ytd/ui/components/checkbox'
-import { Label } from '@ytd/ui/components/label'
-import { Progress } from '@ytd/ui/components/progress'
-import { Tabs, TabsList, TabsTrigger } from '@ytd/ui/components/tabs'
-import { LogBox } from '@/components/LogBox'
-import { DownloadCard } from '@/components/DownloadCard'
+  Terminal,
+} from "lucide-react";
+import type { DownloadItem } from "@ytd/shared";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@ytd/ui/components/card";
+import { Checkbox } from "@ytd/ui/components/checkbox";
+import { Label } from "@ytd/ui/components/label";
+import { Progress } from "@ytd/ui/components/progress";
+import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
+import { LogBox } from "@/components/LogBox";
+import { DownloadCard } from "@/components/DownloadCard";
 
-type DownloadTab = 'all' | 'downloading' | 'completed' | 'cancelled' | 'error'
-type DownloadQueueBatch = { id: string; items: DownloadItem[]; restored?: boolean }
-type DownloadTabMeta = { emptyLabel: string }
+type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
+type DownloadQueueBatch = { id: string; items: DownloadItem[]; restored?: boolean };
+type DownloadTabMeta = { emptyLabel: string };
 
 const DOWNLOAD_TABS: ReadonlyArray<{ value: DownloadTab; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'downloading', label: 'Downloading' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'error', label: 'Failed' }
-]
+  { value: "all", label: "All" },
+  { value: "downloading", label: "Downloading" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "error", label: "Failed" },
+];
 
 interface DownloadsSectionProps {
-  downloads: DownloadItem[]
-  visibleDownloads: DownloadItem[]
-  visibleDownloadBatches: DownloadQueueBatch[]
-  individualFilteredDownloads: DownloadItem[]
-  tabCounts: Record<DownloadTab, number>
-  downloadTab: DownloadTab
-  setDownloadTab: (tab: DownloadTab) => void
-  activeTabMeta: DownloadTabMeta
-  hiddenCount: number
-  showHidden: boolean
-  setShowHidden: Dispatch<SetStateAction<boolean>>
-  hasFinished: boolean
-  handleClearCompleted: () => void
-  expandedBatchLogs: Set<string>
-  setExpandedBatchLogs: Dispatch<SetStateAction<Set<string>>>
-  collapsedBatchItems: Set<string>
-  setCollapsedBatchItems: Dispatch<SetStateAction<Set<string>>>
-  handleToggleHidden: (id: string, hidden: boolean) => void
-  handleCancel: (id: string) => void
-  handleRetry: (item: DownloadItem) => void
-  handleRetryFailed: (items: DownloadItem[]) => void
-  handleRemove: (id: string) => void
+  downloads: DownloadItem[];
+  visibleDownloads: DownloadItem[];
+  visibleDownloadBatches: DownloadQueueBatch[];
+  individualFilteredDownloads: DownloadItem[];
+  tabCounts: Record<DownloadTab, number>;
+  downloadTab: DownloadTab;
+  setDownloadTab: (tab: DownloadTab) => void;
+  activeTabMeta: DownloadTabMeta;
+  hiddenCount: number;
+  showHidden: boolean;
+  setShowHidden: Dispatch<SetStateAction<boolean>>;
+  hasFinished: boolean;
+  handleClearCompleted: () => void;
+  expandedBatchLogs: Set<string>;
+  setExpandedBatchLogs: Dispatch<SetStateAction<Set<string>>>;
+  collapsedBatchItems: Set<string>;
+  setCollapsedBatchItems: Dispatch<SetStateAction<Set<string>>>;
+  handleToggleHidden: (id: string, hidden: boolean) => void;
+  handleCancel: (id: string) => void;
+  handleRetry: (item: DownloadItem) => void;
+  handleRetryFailed: (items: DownloadItem[]) => void;
+  handleRemove: (id: string) => void;
 }
 
 export function DownloadsSection({
@@ -80,11 +80,11 @@ export function DownloadsSection({
   handleCancel,
   handleRetry,
   handleRetryFailed,
-  handleRemove
+  handleRemove,
 }: DownloadsSectionProps) {
-  const isActiveDownloadStatus = (status: DownloadItem['status']) =>
-    status === 'queued' || status === 'downloading' || status === 'post-processing'
-  const failedDownloads = downloads.filter((item) => item.status === 'error')
+  const isActiveDownloadStatus = (status: DownloadItem["status"]) =>
+    status === "queued" || status === "downloading" || status === "post-processing";
+  const failedDownloads = downloads.filter((item) => item.status === "error");
 
   return (
     <section className="space-y-3">
@@ -137,22 +137,22 @@ export function DownloadsSection({
       </Tabs>
 
       {visibleDownloadBatches.map((batch, batchIndex) => {
-        const allItemsHidden = batch.items.every((item) => item.hidden)
-        if (allItemsHidden && !showHidden) return null
+        const allItemsHidden = batch.items.every((item) => item.hidden);
+        if (allItemsHidden && !showHidden) return null;
 
-        const currentIndex = batch.items.findIndex((item) => isActiveDownloadStatus(item.status))
+        const currentIndex = batch.items.findIndex((item) => isActiveDownloadStatus(item.status));
         const progressValue = Math.round(
           batch.items.reduce(
-            (total, item) => total + (item.status === 'completed' ? 100 : item.progress),
-            0
-          ) / batch.items.length
-        )
+            (total, item) => total + (item.status === "completed" ? 100 : item.progress),
+            0,
+          ) / batch.items.length,
+        );
         const resolvedCount = batch.items.filter(
           (item) =>
-            item.status === 'completed' || item.status === 'error' || item.status === 'cancelled'
-        ).length
-        const failedBatchItems = batch.items.filter((item) => item.status === 'error')
-        const paused = batch.restored && currentIndex >= 0
+            item.status === "completed" || item.status === "error" || item.status === "cancelled",
+        ).length;
+        const failedBatchItems = batch.items.filter((item) => item.status === "error");
+        const paused = batch.restored && currentIndex >= 0;
 
         return (
           <Card key={batch.id}>
@@ -160,18 +160,18 @@ export function DownloadsSection({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <CardTitle className="text-sm">
-                    Queue run {visibleDownloadBatches.length > 1 ? batchIndex + 1 : ''}
+                    Queue run {visibleDownloadBatches.length > 1 ? batchIndex + 1 : ""}
                   </CardTitle>
                   <Badge variant="secondary">
                     {resolvedCount}/{batch.items.length} finished
                   </Badge>
                 </div>
-                <Badge variant={paused ? 'warning' : currentIndex >= 0 ? 'default' : 'success'}>
+                <Badge variant={paused ? "warning" : currentIndex >= 0 ? "default" : "success"}>
                   {paused
                     ? `Paused at item ${currentIndex + 1} of ${batch.items.length}`
                     : currentIndex >= 0
                       ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
-                      : 'Queue finished'}
+                      : "Queue finished"}
                 </Badge>
                 {failedBatchItems.length > 0 && (
                   <Button
@@ -190,25 +190,25 @@ export function DownloadsSection({
                   className="h-7 px-2 text-xs"
                   onClick={() =>
                     setExpandedBatchLogs((current) => {
-                      const next = new Set(current)
-                      if (next.has(batch.id)) next.delete(batch.id)
-                      else next.add(batch.id)
-                      return next
+                      const next = new Set(current);
+                      if (next.has(batch.id)) next.delete(batch.id);
+                      else next.add(batch.id);
+                      return next;
                     })
                   }
                 >
                   <Terminal className="mr-1 h-3.5 w-3.5" />
-                  {expandedBatchLogs.has(batch.id) ? 'Hide logs' : 'Logs'}
+                  {expandedBatchLogs.has(batch.id) ? "Hide logs" : "Logs"}
                 </Button>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Checkbox
                     id={`hide-all-queue-${batch.id}`}
                     checked={allItemsHidden}
                     onCheckedChange={(checked) => {
-                      const hidden = checked === true
+                      const hidden = checked === true;
                       for (const item of batch.items) {
                         if (Boolean(item.hidden) !== hidden) {
-                          handleToggleHidden(item.id, hidden)
+                          handleToggleHidden(item.id, hidden);
                         }
                       }
                     }}
@@ -225,15 +225,15 @@ export function DownloadsSection({
                   size="icon"
                   className="h-7 w-7"
                   aria-label={
-                    collapsedBatchItems.has(batch.id) ? 'Show queue items' : 'Collapse queue items'
+                    collapsedBatchItems.has(batch.id) ? "Show queue items" : "Collapse queue items"
                   }
-                  title={collapsedBatchItems.has(batch.id) ? 'Show items' : 'Collapse items'}
+                  title={collapsedBatchItems.has(batch.id) ? "Show items" : "Collapse items"}
                   onClick={() =>
                     setCollapsedBatchItems((current) => {
-                      const next = new Set(current)
-                      if (next.has(batch.id)) next.delete(batch.id)
-                      else next.add(batch.id)
-                      return next
+                      const next = new Set(current);
+                      if (next.has(batch.id)) next.delete(batch.id);
+                      else next.add(batch.id);
+                      return next;
                     })
                   }
                 >
@@ -249,33 +249,33 @@ export function DownloadsSection({
             {!collapsedBatchItems.has(batch.id) && (
               <CardContent className="space-y-2">
                 {batch.items.map((item, index) => {
-                  if (item.hidden && !showHidden) return null
+                  if (item.hidden && !showHidden) return null;
                   const statusLabel =
-                    paused && (item.status === 'downloading' || item.status === 'post-processing')
+                    paused && (item.status === "downloading" || item.status === "post-processing")
                       ? `Paused at ${item.progress.toFixed(1)}%`
-                      : item.status === 'downloading'
+                      : item.status === "downloading"
                         ? `Downloading ${item.progress.toFixed(1)}%`
-                        : item.status === 'post-processing'
-                          ? 'Processing'
-                          : item.status === 'completed'
-                            ? 'Completed'
-                            : item.status === 'error'
-                              ? 'Failed'
-                              : item.status === 'cancelled'
-                                ? 'Cancelled'
-                                : 'Queued'
+                        : item.status === "post-processing"
+                          ? "Processing"
+                          : item.status === "completed"
+                            ? "Completed"
+                            : item.status === "error"
+                              ? "Failed"
+                              : item.status === "cancelled"
+                                ? "Cancelled"
+                                : "Queued";
                   const statusVariant =
-                    paused && (item.status === 'downloading' || item.status === 'post-processing')
-                      ? 'warning'
-                      : item.status === 'completed'
-                        ? 'success'
-                        : item.status === 'error'
-                          ? 'destructive'
-                          : item.status === 'post-processing'
-                            ? 'warning'
-                            : item.status === 'downloading'
-                              ? 'default'
-                              : 'secondary'
+                    paused && (item.status === "downloading" || item.status === "post-processing")
+                      ? "warning"
+                      : item.status === "completed"
+                        ? "success"
+                        : item.status === "error"
+                          ? "destructive"
+                          : item.status === "post-processing"
+                            ? "warning"
+                            : item.status === "downloading"
+                              ? "default"
+                              : "secondary";
 
                   return (
                     <div
@@ -300,22 +300,22 @@ export function DownloadsSection({
                         {isActiveDownloadStatus(item.status) && (
                           <div className="mt-1 flex items-center gap-2">
                             <Progress value={item.progress} className="h-1 flex-1" />
-                            {(item.status === 'downloading' ||
-                              item.status === 'post-processing') && (
+                            {(item.status === "downloading" ||
+                              item.status === "post-processing") && (
                               <span className="shrink-0 text-[10px] text-muted-foreground">
-                                {item.speed || 'Starting...'}
-                                {item.eta ? ` · ${item.eta}` : ''}
+                                {item.speed || "Starting..."}
+                                {item.eta ? ` · ${item.eta}` : ""}
                               </span>
                             )}
                           </div>
                         )}
                       </div>
                       <Badge variant={statusVariant} className="shrink-0 text-[10px]">
-                        {item.status === 'downloading' && !paused
+                        {item.status === "downloading" && !paused
                           ? `Downloading ${item.progress.toFixed(1)}%`
                           : statusLabel}
                       </Badge>
-                      {item.status === 'completed' && item.filePath && (
+                      {item.status === "completed" && item.filePath && (
                         <>
                           <Button
                             variant="outline"
@@ -329,7 +329,7 @@ export function DownloadsSection({
                                 title: item.title,
                                 uploader: item.uploader,
                                 thumbnail: item.thumbnail,
-                                mode: item.options.mode
+                                mode: item.options.mode,
                               })
                             }
                           >
@@ -347,7 +347,7 @@ export function DownloadsSection({
                           </Button>
                         </>
                       )}
-                      {item.status === 'completed' && !item.filePath && (
+                      {item.status === "completed" && !item.filePath && (
                         <Button
                           variant="outline"
                           size="icon"
@@ -359,7 +359,7 @@ export function DownloadsSection({
                           <FolderOpen className="h-3.5 w-3.5" />
                         </Button>
                       )}
-                      {(item.status === 'error' || item.status === 'cancelled') && (
+                      {(item.status === "error" || item.status === "cancelled") && (
                         <Button
                           variant="outline"
                           size="icon"
@@ -387,7 +387,7 @@ export function DownloadsSection({
                         </Label>
                       </div>
                     </div>
-                  )
+                  );
                 })}
               </CardContent>
             )}
@@ -397,18 +397,18 @@ export function DownloadsSection({
               </CardContent>
             )}
           </Card>
-        )
+        );
       })}
 
       {individualFilteredDownloads.length === 0 && visibleDownloadBatches.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-12 text-center">
           <Sparkles className="h-8 w-8 text-muted-foreground/50 mb-3" />
           <p className="text-sm font-medium">
-            {downloadTab === 'all' && downloads.length > 0 && !showHidden
-              ? 'All downloads are hidden'
+            {downloadTab === "all" && downloads.length > 0 && !showHidden
+              ? "All downloads are hidden"
               : activeTabMeta.emptyLabel}
           </p>
-          {downloadTab === 'all' && downloads.length === 0 && (
+          {downloadTab === "all" && downloads.length === 0 && (
             <p className="text-xs text-muted-foreground mt-1 max-w-sm">
               Paste any video or audio URL above, pick your preferred quality, and hit Download Now.
             </p>
@@ -429,5 +429,5 @@ export function DownloadsSection({
         </div>
       ) : null}
     </section>
-  )
+  );
 }

@@ -1,13 +1,13 @@
-import { AlertTriangle, ExternalLink, FolderOpen } from 'lucide-react'
-import type { PlayerMediaState } from '@ytd/shared'
-import { Button } from '../button'
+import { AlertTriangle, ExternalLink, FolderOpen } from "lucide-react";
+import type { PlayerMediaState } from "@ytd/shared";
+import { Button } from "../button";
 
 interface PlayerErrorStateProps {
-  media: PlayerMediaState
-  playbackError: string | null
-  onOpenExternal: (filePath: string) => void
-  onShowInFolder: (filePath: string) => void
-  onClose: () => void
+  media: PlayerMediaState;
+  playbackError: string | null;
+  onOpenExternal: (filePath: string) => void;
+  onShowInFolder: (filePath: string) => void;
+  onClose: () => void;
 }
 
 export function PlayerErrorState({
@@ -15,7 +15,7 @@ export function PlayerErrorState({
   playbackError,
   onOpenExternal,
   onShowInFolder,
-  onClose
+  onClose,
 }: PlayerErrorStateProps) {
   return (
     <div className="mx-6 flex max-w-md flex-col items-center rounded-xl border bg-card p-6 text-center shadow-lg">
@@ -23,15 +23,13 @@ export function PlayerErrorState({
         <AlertTriangle className="h-5 w-5" />
       </div>
       <h2 className="text-sm font-semibold text-foreground">
-        {!media.exists
-          ? 'Media file not found'
-          : 'Unable to play this file in the built-in player'}
+        {!media.exists ? "Media file not found" : "Unable to play this file in the built-in player"}
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
         {!media.exists
-          ? 'The file may have been moved, renamed, or deleted.'
+          ? "The file may have been moved, renamed, or deleted."
           : (playbackError ??
-            'This codec or container format may not be supported by the built-in player.')}
+            "This codec or container format may not be supported by the built-in player.")}
       </p>
       <p className="mt-3 w-full rounded-md bg-muted px-2.5 py-1.5 font-mono text-[11px] break-all text-muted-foreground select-text">
         {media.filePath}
@@ -57,5 +55,5 @@ export function PlayerErrorState({
         </Button>
       </div>
     </div>
-  )
+  );
 }

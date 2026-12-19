@@ -1,11 +1,4 @@
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  ipcMain,
-  nativeImage,
-  shell,
-} from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Layer, ManagedRuntime } from "effect";
@@ -40,9 +33,7 @@ async function createInstallerWindow(): Promise<void> {
     return;
   }
 
-  const config = await runtime.runPromise(
-    InstallerService.use((svc) => svc.getConfig),
-  );
+  const config = await runtime.runPromise(InstallerService.use((svc) => svc.getConfig));
 
   const iconPath = resolveAppIconPath();
 
@@ -113,8 +104,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle(
     "installer:pick-directory",
     async (event, currentPath: string): Promise<string | null> => {
-      const win =
-        BrowserWindow.fromWebContents(event.sender) ?? installerWindow;
+      const win = BrowserWindow.fromWebContents(event.sender) ?? installerWindow;
       const options: Electron.OpenDialogOptions = {
         title: "Selecionar Pasta de Instalação",
         defaultPath: currentPath,
@@ -128,30 +118,22 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle(
-    "installer:start",
-    async (event, options: InstallOptions): Promise<void> => {
-      await runtime.runPromise(
-        InstallerService.use((svc) =>
-          svc.runInstall(options, (progress) => {
-            if (!event.sender.isDestroyed()) {
-              event.sender.send("installer:progress", progress);
-            }
-          }),
-        ),
-      );
-    },
-  );
+  ipcMain.handle("installer:start", async (event, options: InstallOptions): Promise<void> => {
+    await runtime.runPromise(
+      InstallerService.use((svc) =>
+        svc.runInstall(options, (progress) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send("installer:progress", progress);
+          }
+        }),
+      ),
+    );
+  });
 
-  ipcMain.handle(
-    "installer:launch-app",
-    async (_event, installDir: string): Promise<void> => {
-      await runtime.runPromise(
-        InstallerService.use((svc) => svc.launchInstalledApp(installDir)),
-      );
-      app.quit();
-    },
-  );
+  ipcMain.handle("installer:launch-app", async (_event, installDir: string): Promise<void> => {
+    await runtime.runPromise(InstallerService.use((svc) => svc.launchInstalledApp(installDir)));
+    app.quit();
+  });
 }
 
 const gotTheLock = app.requestSingleInstanceLock();

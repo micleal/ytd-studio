@@ -1,19 +1,29 @@
-import { Copy, ExternalLink, FilePlus, Film, FolderOpen, Minus, Music, Square, X } from 'lucide-react'
-import type { PlayerMediaState } from '@ytd/shared'
-import { Button } from '../button'
+import {
+  Copy,
+  ExternalLink,
+  FilePlus,
+  Film,
+  FolderOpen,
+  Minus,
+  Music,
+  Square,
+  X,
+} from "lucide-react";
+import type { PlayerMediaState } from "@ytd/shared";
+import { Button } from "../button";
 
 interface PlayerTitleBarProps {
-  media: PlayerMediaState | null
-  defaultTitle: string
-  isMac: boolean
-  isWindowFullScreen: boolean
-  isMaximized: boolean
-  onOpenMedia: () => void
-  onShowInFolder: (filePath: string) => void
-  onOpenExternal: (filePath: string) => void
-  onMinimize: () => void
-  onToggleMaximize: () => void
-  onClose: () => void
+  media: PlayerMediaState | null;
+  defaultTitle: string;
+  isMac: boolean;
+  isWindowFullScreen: boolean;
+  isMaximized: boolean;
+  onOpenMedia: () => void;
+  onShowInFolder: (filePath: string) => void;
+  onOpenExternal: (filePath: string) => void;
+  onMinimize: () => void;
+  onToggleMaximize: () => void;
+  onClose: () => void;
 }
 
 export function PlayerTitleBar({
@@ -27,16 +37,16 @@ export function PlayerTitleBar({
   onOpenExternal,
   onMinimize,
   onToggleMaximize,
-  onClose
+  onClose,
 }: PlayerTitleBarProps) {
-  const isAudio = media?.mode === 'audio'
-  const title = media?.title ?? defaultTitle
+  const isAudio = media?.mode === "audio";
+  const title = media?.title ?? defaultTitle;
 
   return (
     <div className="app-drag relative z-30 flex h-9 shrink-0 items-center justify-between border-b bg-background/95">
       <div
         className={`flex min-w-0 items-center gap-2 ${
-          isMac && !isWindowFullScreen ? 'pl-19' : 'pl-3'
+          isMac && !isWindowFullScreen ? "pl-19" : "pl-3"
         }`}
       >
         <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/15 text-primary">
@@ -105,8 +115,8 @@ export function PlayerTitleBar({
             <button
               type="button"
               onClick={onToggleMaximize}
-              aria-label={isMaximized ? 'Restore' : 'Maximize'}
-              title={isMaximized ? 'Restore' : 'Maximize'}
+              aria-label={isMaximized ? "Restore" : "Maximize"}
+              title={isMaximized ? "Restore" : "Maximize"}
               className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               {isMaximized ? (
@@ -128,5 +138,5 @@ export function PlayerTitleBar({
         )}
       </div>
     </div>
-  )
+  );
 }

@@ -1,37 +1,37 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import { PgsRenderer } from 'libpgs'
-import pgsWorkerUrl from 'libpgs/dist/libpgs.worker.js?url'
-import type { PlayerSubtitleTrack, SubtitleColor } from '@ytd/shared'
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { PgsRenderer } from "libpgs";
+import pgsWorkerUrl from "libpgs/dist/libpgs.worker.js?url";
+import type { PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
 
 interface SubtitleTrackProps {
-  track: PlayerSubtitleTrack | null
-  getSubtitleContent: (trackId: string) => Promise<string | null>
+  track: PlayerSubtitleTrack | null;
+  getSubtitleContent: (trackId: string) => Promise<string | null>;
 }
 
 export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps) {
-  const [loadedTrack, setLoadedTrack] = useState<{ id: string; src: string } | null>(null)
+  const [loadedTrack, setLoadedTrack] = useState<{ id: string; src: string } | null>(null);
 
   useEffect(() => {
-    if (!track || track.format === 'pgs') {
-      return
+    if (!track || track.format === "pgs") {
+      return;
     }
 
-    let objectUrl: string | null = null
-    let cancelled = false
+    let objectUrl: string | null = null;
+    let cancelled = false;
     void getSubtitleContent(track.id).then((content) => {
-      if (cancelled || !content) return
-      objectUrl = URL.createObjectURL(new Blob([content], { type: 'text/vtt' }))
-      setLoadedTrack({ id: track.id, src: objectUrl })
-    })
+      if (cancelled || !content) return;
+      objectUrl = URL.createObjectURL(new Blob([content], { type: "text/vtt" }));
+      setLoadedTrack({ id: track.id, src: objectUrl });
+    });
     return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [getSubtitleContent, track])
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [getSubtitleContent, track]);
 
-  if (!track || track.format === 'pgs') return null
+  if (!track || track.format === "pgs") return null;
 
-  const src = loadedTrack?.id === track.id ? loadedTrack.src : undefined
+  const src = loadedTrack?.id === track.id ? loadedTrack.src : undefined;
 
   return (
     <track
@@ -42,17 +42,17 @@ export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps)
       label={track.label}
       default
     />
-  )
+  );
 }
 
 interface SubtitleRendererProps {
-  track: PlayerSubtitleTrack | null
-  videoRef: RefObject<HTMLVideoElement | null>
-  fontSize: number
-  backgroundEnabled: boolean
-  subtitleColor: SubtitleColor
-  controlsVisible: boolean
-  onPgsError: () => void
+  track: PlayerSubtitleTrack | null;
+  videoRef: RefObject<HTMLVideoElement | null>;
+  fontSize: number;
+  backgroundEnabled: boolean;
+  subtitleColor: SubtitleColor;
+  controlsVisible: boolean;
+  onPgsError: () => void;
 }
 
 export function SubtitleRenderer({
@@ -62,90 +62,93 @@ export function SubtitleRenderer({
   backgroundEnabled,
   subtitleColor,
   controlsVisible,
-  onPgsError
+  onPgsError,
 }: SubtitleRendererProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [cueText, setCueText] = useState('')
-  const [bottomOffset, setBottomOffset] = useState(0)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [cueText, setCueText] = useState("");
+  const [bottomOffset, setBottomOffset] = useState(0);
 
   useEffect(() => {
-    if (!track || track.format === 'pgs') return
-    const video = videoRef.current
-    if (!video) return
+    if (!track || track.format === "pgs") return;
+    const video = videoRef.current;
+    if (!video) return;
 
-    let removeCueListener: (() => void) | null = null
+    let removeCueListener: (() => void) | null = null;
     const syncSubtitleModes = () => {
-      const tracks = Array.from(video.textTracks)
-      if (tracks.length === 0) return
-      removeCueListener?.()
-      removeCueListener = null
+      const tracks = Array.from(video.textTracks);
+      if (tracks.length === 0) return;
+      removeCueListener?.();
+      removeCueListener = null;
 
       const activeTrack =
         tracks.find(
-          (candidate) => candidate.label === track.label && candidate.language === track.language
-        ) ?? tracks[tracks.length - 1]
+          (candidate) => candidate.label === track.label && candidate.language === track.language,
+        ) ?? tracks[tracks.length - 1];
 
       for (const textTrack of tracks) {
         // Hidden tracks still load and expose cues without drawing the browser's default style.
-        textTrack.mode = textTrack === activeTrack ? 'hidden' : 'disabled'
+        textTrack.mode = textTrack === activeTrack ? "hidden" : "disabled";
       }
 
       const updateCue = () => {
         const cue = Array.from(activeTrack.activeCues ?? []).find(
-          (activeCue): activeCue is VTTCue => activeCue instanceof VTTCue
-        )
-        setCueText(cue?.text ?? '')
-      }
+          (activeCue): activeCue is VTTCue => activeCue instanceof VTTCue,
+        );
+        setCueText(cue?.text ?? "");
+      };
 
-      activeTrack.addEventListener('cuechange', updateCue)
-      removeCueListener = () => activeTrack.removeEventListener('cuechange', updateCue)
-      updateCue()
-    }
+      activeTrack.addEventListener("cuechange", updateCue);
+      removeCueListener = () => activeTrack.removeEventListener("cuechange", updateCue);
+      updateCue();
+    };
 
-    syncSubtitleModes()
-    video.textTracks.addEventListener('addtrack', syncSubtitleModes)
+    syncSubtitleModes();
+    video.textTracks.addEventListener("addtrack", syncSubtitleModes);
     const updatePosition = () => {
-      if (!video.videoWidth || !video.videoHeight) return
-      const bounds = video.getBoundingClientRect()
-      const renderedHeight = Math.min(bounds.height, (bounds.width * video.videoHeight) / video.videoWidth)
-      const letterbox = (bounds.height - renderedHeight) / 2
-      setBottomOffset(letterbox + renderedHeight * 0.045)
-    }
-    updatePosition()
-    video.addEventListener('loadedmetadata', updatePosition)
-    window.addEventListener('resize', updatePosition)
+      if (!video.videoWidth || !video.videoHeight) return;
+      const bounds = video.getBoundingClientRect();
+      const renderedHeight = Math.min(
+        bounds.height,
+        (bounds.width * video.videoHeight) / video.videoWidth,
+      );
+      const letterbox = (bounds.height - renderedHeight) / 2;
+      setBottomOffset(letterbox + renderedHeight * 0.045);
+    };
+    updatePosition();
+    video.addEventListener("loadedmetadata", updatePosition);
+    window.addEventListener("resize", updatePosition);
     return () => {
-      video.textTracks.removeEventListener('addtrack', syncSubtitleModes)
-      removeCueListener?.()
-      video.removeEventListener('loadedmetadata', updatePosition)
-      window.removeEventListener('resize', updatePosition)
-    }
-  }, [track, videoRef])
+      video.textTracks.removeEventListener("addtrack", syncSubtitleModes);
+      removeCueListener?.();
+      video.removeEventListener("loadedmetadata", updatePosition);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [track, videoRef]);
 
   useEffect(() => {
-    if (!track || track.format !== 'pgs') return
-    const video = videoRef.current
-    const canvas = canvasRef.current
-    if (!video || !canvas) return
+    if (!track || track.format !== "pgs") return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
 
     const renderer = new PgsRenderer({
       video,
       canvas,
       subUrl: track.src,
       workerUrl: pgsWorkerUrl,
-      aspectRatio: 'contain'
-    })
-    let isCurrentTrack = true
+      aspectRatio: "contain",
+    });
+    let isCurrentTrack = true;
     void renderer.ready.catch(() => {
-      if (isCurrentTrack) onPgsError()
-    })
+      if (isCurrentTrack) onPgsError();
+    });
     return () => {
-      isCurrentTrack = false
-      renderer.dispose()
-    }
-  }, [track, videoRef, onPgsError])
+      isCurrentTrack = false;
+      renderer.dispose();
+    };
+  }, [track, videoRef, onPgsError]);
 
-  if (track?.format === 'pgs') {
+  if (track?.format === "pgs") {
     return (
       <canvas
         key={track.id}
@@ -153,22 +156,22 @@ export function SubtitleRenderer({
         className="pointer-events-none absolute inset-0 z-20 h-full w-full"
         aria-hidden="true"
       />
-    )
+    );
   }
 
   return track && cueText ? (
     <div
-      className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center leading-tight font-bold ${backgroundEnabled ? 'bg-black/75 px-3 py-1.5 shadow-sm' : 'bg-transparent px-0 py-0'}`}
+      className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center leading-tight font-bold ${backgroundEnabled ? "bg-black/75 px-3 py-1.5 shadow-sm" : "bg-transparent px-0 py-0"}`}
       style={{
-        left: '50%',
+        left: "50%",
         bottom: bottomOffset + (controlsVisible ? 80 : 0),
         fontSize,
-        color: subtitleColor === 'yellow' ? '#fde047' : '#fff',
-        textShadow: backgroundEnabled ? undefined : '0 1px 2px #000, 0 0 4px #000, 0 0 8px #000'
+        color: subtitleColor === "yellow" ? "#fde047" : "#fff",
+        textShadow: backgroundEnabled ? undefined : "0 1px 2px #000, 0 0 4px #000, 0 0 8px #000",
       }}
       aria-live="off"
     >
       {cueText}
     </div>
-  ) : null
+  ) : null;
 }

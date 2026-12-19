@@ -1,33 +1,33 @@
-import { useRef, type SyntheticEvent } from 'react'
-import type { PlayerMediaState, PlayerSubtitleTrack, SubtitleColor } from '@ytd/shared'
-import { SubtitleRenderer, SubtitleTrack } from './Subtitles'
+import { useRef, type SyntheticEvent } from "react";
+import type { PlayerMediaState, PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
+import { SubtitleRenderer, SubtitleTrack } from "./Subtitles";
 
 interface PlayerProps {
-  media: PlayerMediaState
-  activeSubtitleTrack: PlayerSubtitleTrack | null
-  volume: number
-  muted: boolean
-  playbackRate: number
-  subtitleFontSize: number
-  subtitleBackgroundEnabled: boolean
-  subtitleColor: SubtitleColor
-  subtitleControlsVisible: boolean
-  isDraggingSeek: boolean
-  getSubtitleContent: (trackId: string) => Promise<string | null>
-  onElementChange: (element: HTMLVideoElement | null) => void
-  onPlay: () => void
-  onPause: () => void
-  onWaiting: () => void
-  onSeeking: () => void
-  onSeeked: () => void
-  onPlaying: () => void
-  onCanPlay: () => void
-  onLoadedMetadata: (element: HTMLVideoElement) => void
-  onTimeUpdate: (time: number) => void
-  onProgress: (bufferedEnd: number | null) => void
-  onEnded: () => void
-  onError: () => void
-  onSubtitleError: () => void
+  media: PlayerMediaState;
+  activeSubtitleTrack: PlayerSubtitleTrack | null;
+  volume: number;
+  muted: boolean;
+  playbackRate: number;
+  subtitleFontSize: number;
+  subtitleBackgroundEnabled: boolean;
+  subtitleColor: SubtitleColor;
+  subtitleControlsVisible: boolean;
+  isDraggingSeek: boolean;
+  getSubtitleContent: (trackId: string) => Promise<string | null>;
+  onElementChange: (element: HTMLVideoElement | null) => void;
+  onPlay: () => void;
+  onPause: () => void;
+  onWaiting: () => void;
+  onSeeking: () => void;
+  onSeeked: () => void;
+  onPlaying: () => void;
+  onCanPlay: () => void;
+  onLoadedMetadata: (element: HTMLVideoElement) => void;
+  onTimeUpdate: (time: number) => void;
+  onProgress: (bufferedEnd: number | null) => void;
+  onEnded: () => void;
+  onError: () => void;
+  onSubtitleError: () => void;
 }
 
 export function Player({
@@ -55,25 +55,25 @@ export function Player({
   onProgress,
   onEnded,
   onError,
-  onSubtitleError
+  onSubtitleError,
 }: PlayerProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const handleLoadedMetadata = (event: SyntheticEvent<HTMLVideoElement>) => {
-    const video = event.currentTarget
-    video.volume = volume
-    video.muted = muted
-    video.playbackRate = playbackRate
-    onLoadedMetadata(video)
-  }
+    const video = event.currentTarget;
+    video.volume = volume;
+    video.muted = muted;
+    video.playbackRate = playbackRate;
+    onLoadedMetadata(video);
+  };
 
   return (
     <>
       <video
         key={media.mediaUrl}
         ref={(video) => {
-          videoRef.current = video
-          onElementChange(video)
+          videoRef.current = video;
+          onElementChange(video);
         }}
         src={media.mediaUrl}
         autoPlay
@@ -89,11 +89,11 @@ export function Player({
         onCanPlay={onCanPlay}
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={(event) => {
-          if (!isDraggingSeek) onTimeUpdate(event.currentTarget.currentTime)
+          if (!isDraggingSeek) onTimeUpdate(event.currentTarget.currentTime);
         }}
         onProgress={(event) => {
-          const { buffered } = event.currentTarget
-          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null)
+          const { buffered } = event.currentTarget;
+          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
         }}
         onEnded={onEnded}
         onError={onError}
@@ -110,5 +110,5 @@ export function Player({
         onPgsError={onSubtitleError}
       />
     </>
-  )
+  );
 }

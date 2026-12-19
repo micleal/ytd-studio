@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode, RefObject } from "react";
 import {
   Check,
   Loader2,
@@ -11,68 +11,68 @@ import {
   SkipForward,
   Volume1,
   Volume2,
-  VolumeX
-} from 'lucide-react'
+  VolumeX,
+} from "lucide-react";
 import {
   PLAYBACK_RATES,
   formatPlayerTime,
   type MediaPayload,
   type PlayerMediaPlaylist,
   type PlayerMediaState,
-  type PlaylistLoopMode
-} from '@ytd/shared'
-import { Button } from '../button'
-import { PlaylistMenu } from './PlaylistMenu'
+  type PlaylistLoopMode,
+} from "@ytd/shared";
+import { Button } from "../button";
+import { PlaylistMenu } from "./PlaylistMenu";
 
 interface PlayerAudioViewProps {
-  media: PlayerMediaState
-  controlsBarRef: RefObject<HTMLDivElement | null>
-  isPlaying: boolean
-  isBuffering: boolean
-  displayedTime: number
-  duration: number
-  volume: number
-  isMuted: boolean
-  effectiveVolume: number
-  playbackRate: number
-  isDraggingSeek: boolean
-  activeMenu: 'subtitles' | 'speed' | 'playlist' | null
-  playlists: readonly PlayerMediaPlaylist[]
-  activePlaylist: PlayerMediaPlaylist | null
-  loopMode: PlaylistLoopMode
-  shuffleEnabled: boolean
-  hasPreviousTrack: boolean
-  hasNextTrack: boolean
-  seekBar: ReactNode
-  onAudioElementChange: (element: HTMLAudioElement | null) => void
-  onPlay: () => void
-  onPause: () => void
-  onWaiting: () => void
-  onPlaying: () => void
-  onCanPlay: () => void
-  onLoadedMetadata: (duration: number) => void
-  onTimeUpdate: (time: number) => void
-  onProgress: (bufferedEnd: number | null) => void
-  onEnded: () => void
-  onError: () => void
-  onTogglePlayPause: () => void
-  onSeekBy: (delta: number) => void
-  onToggleMute: () => void
-  onVolumeChange: (volume: number) => void
-  onPlayAdjacentTrack: (direction: -1 | 1) => void
-  onSetActiveMenu: (menu: 'subtitles' | 'speed' | 'playlist' | null) => void
-  onToggleMenu: (menu: 'speed' | 'playlist') => void
-  onSelectPlaylist: (playlist: PlayerMediaPlaylist | null) => void
-  onPlayTrack: (track: MediaPayload) => void
-  onAddFiles: () => void
-  onAddCurrentMedia: () => void
-  onRemoveTrack: (filepath: string) => void
-  onMoveTrack: (index: number, direction: -1 | 1) => void
-  onCreatePlaylist: (label: string) => void
-  onDeletePlaylist: (id: string) => void
-  onCycleLoopMode: () => void
-  onToggleShuffle: () => void
-  onSelectPlaybackRate: (rate: number) => void
+  media: PlayerMediaState;
+  controlsBarRef: RefObject<HTMLDivElement | null>;
+  isPlaying: boolean;
+  isBuffering: boolean;
+  displayedTime: number;
+  duration: number;
+  volume: number;
+  isMuted: boolean;
+  effectiveVolume: number;
+  playbackRate: number;
+  isDraggingSeek: boolean;
+  activeMenu: "subtitles" | "speed" | "playlist" | null;
+  playlists: readonly PlayerMediaPlaylist[];
+  activePlaylist: PlayerMediaPlaylist | null;
+  loopMode: PlaylistLoopMode;
+  shuffleEnabled: boolean;
+  hasPreviousTrack: boolean;
+  hasNextTrack: boolean;
+  seekBar: ReactNode;
+  onAudioElementChange: (element: HTMLAudioElement | null) => void;
+  onPlay: () => void;
+  onPause: () => void;
+  onWaiting: () => void;
+  onPlaying: () => void;
+  onCanPlay: () => void;
+  onLoadedMetadata: (duration: number) => void;
+  onTimeUpdate: (time: number) => void;
+  onProgress: (bufferedEnd: number | null) => void;
+  onEnded: () => void;
+  onError: () => void;
+  onTogglePlayPause: () => void;
+  onSeekBy: (delta: number) => void;
+  onToggleMute: () => void;
+  onVolumeChange: (volume: number) => void;
+  onPlayAdjacentTrack: (direction: -1 | 1) => void;
+  onSetActiveMenu: (menu: "subtitles" | "speed" | "playlist" | null) => void;
+  onToggleMenu: (menu: "speed" | "playlist") => void;
+  onSelectPlaylist: (playlist: PlayerMediaPlaylist | null) => void;
+  onPlayTrack: (track: MediaPayload) => void;
+  onAddFiles: () => void;
+  onAddCurrentMedia: () => void;
+  onRemoveTrack: (filepath: string) => void;
+  onMoveTrack: (index: number, direction: -1 | 1) => void;
+  onCreatePlaylist: (label: string) => void;
+  onDeletePlaylist: (id: string) => void;
+  onCycleLoopMode: () => void;
+  onToggleShuffle: () => void;
+  onSelectPlaybackRate: (rate: number) => void;
 }
 
 export function PlayerAudioView({
@@ -123,9 +123,9 @@ export function PlayerAudioView({
   onDeletePlaylist,
   onCycleLoopMode,
   onToggleShuffle,
-  onSelectPlaybackRate
+  onSelectPlaybackRate,
 }: PlayerAudioViewProps) {
-  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2
+  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className="flex w-full max-w-lg flex-col items-center gap-6 px-6">
@@ -140,19 +140,19 @@ export function PlayerAudioView({
         onPlaying={onPlaying}
         onCanPlay={onCanPlay}
         onLoadedMetadata={(e) => {
-          e.currentTarget.volume = volume
-          e.currentTarget.muted = isMuted
-          e.currentTarget.playbackRate = playbackRate
-          onLoadedMetadata(e.currentTarget.duration || 0)
+          e.currentTarget.volume = volume;
+          e.currentTarget.muted = isMuted;
+          e.currentTarget.playbackRate = playbackRate;
+          onLoadedMetadata(e.currentTarget.duration || 0);
         }}
         onTimeUpdate={(e) => {
           if (!isDraggingSeek) {
-            onTimeUpdate(e.currentTarget.currentTime)
+            onTimeUpdate(e.currentTarget.currentTime);
           }
         }}
         onProgress={(e) => {
-          const { buffered } = e.currentTarget
-          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null)
+          const { buffered } = e.currentTarget;
+          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
         }}
         onEnded={onEnded}
         onError={onError}
@@ -162,11 +162,7 @@ export function PlayerAudioView({
         <div className="flex flex-col items-center gap-4 text-center">
           <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-lg">
             {media.thumbnail ? (
-              <img
-                src={media.thumbnail}
-                alt={media.title}
-                className="h-full w-full object-cover"
-              />
+              <img src={media.thumbnail} alt={media.title} className="h-full w-full object-cover" />
             ) : (
               <Music className="h-14 w-14 text-muted-foreground" />
             )}
@@ -192,7 +188,7 @@ export function PlayerAudioView({
               <button
                 type="button"
                 onClick={onToggleMute}
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
+                aria-label={isMuted ? "Unmute" : "Mute"}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <VolumeIcon className="h-4 w-4" />
@@ -238,7 +234,7 @@ export function PlayerAudioView({
                 size="icon"
                 className="h-11 w-11 rounded-full shadow-md"
                 onClick={onTogglePlayPause}
-                title={isPlaying ? 'Pause' : 'Play'}
+                title={isPlaying ? "Pause" : "Play"}
               >
                 {isBuffering ? (
                   <Loader2 className="h-5 w-5 animate-spin" />
@@ -278,10 +274,10 @@ export function PlayerAudioView({
                 playlists={playlists}
                 activePlaylist={activePlaylist}
                 currentMedia={media}
-                open={activeMenu === 'playlist'}
+                open={activeMenu === "playlist"}
                 loopMode={loopMode}
                 shuffleEnabled={shuffleEnabled}
-                onToggleMenu={() => onToggleMenu('playlist')}
+                onToggleMenu={() => onToggleMenu("playlist")}
                 onCloseMenu={() => onSetActiveMenu(null)}
                 onSelectPlaylist={onSelectPlaylist}
                 onPlayTrack={onPlayTrack}
@@ -300,12 +296,12 @@ export function PlayerAudioView({
                   variant="ghost"
                   size="sm"
                   className="h-8 px-2 font-mono text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => onToggleMenu('speed')}
+                  onClick={() => onToggleMenu("speed")}
                   title="Playback speed"
                 >
                   {playbackRate}x
                 </Button>
-                {activeMenu === 'speed' && (
+                {activeMenu === "speed" && (
                   <div className="absolute right-0 bottom-full z-40 mb-2 w-28 rounded-xl border bg-popover p-1 shadow-xl">
                     {PLAYBACK_RATES.map((rate) => (
                       <button
@@ -326,5 +322,5 @@ export function PlayerAudioView({
         </div>
       </div>
     </div>
-  )
+  );
 }

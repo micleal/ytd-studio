@@ -2,14 +2,9 @@ import { app } from "electron";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { Context, Effect, Layer, Schema } from "effect";
-import {
-  AppSettingsSchema,
-  SettingsWriteError,
-  type AppSettings,
-} from "@ytd/shared";
+import { AppSettingsSchema, SettingsWriteError, type AppSettings } from "@ytd/shared";
 
-const getSettingsFilePath = () =>
-  join(app.getPath("userData"), "settings.json");
+const getSettingsFilePath = () => join(app.getPath("userData"), "settings.json");
 
 export function getDefaultSettings(): AppSettings {
   return {
@@ -54,8 +49,7 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
     const merged = {
       outputDir: parsed.outputDir || defaults.outputDir,
       domainDownloadDirs:
-        parsed.domainDownloadDirs &&
-        typeof parsed.domainDownloadDirs === "object"
+        parsed.domainDownloadDirs && typeof parsed.domainDownloadDirs === "object"
           ? {
               ...defaults.domainDownloadDirs,
               ...(parsed.domainDownloadDirs as Record<string, string>),
@@ -70,12 +64,10 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
           ? parsed.ytDlpCheckInterval
           : defaults.ytDlpCheckInterval,
       lastYtDlpCheckAt:
-        typeof parsed.lastYtDlpCheckAt === "number" &&
-        Number.isFinite(parsed.lastYtDlpCheckAt)
+        typeof parsed.lastYtDlpCheckAt === "number" && Number.isFinite(parsed.lastYtDlpCheckAt)
           ? parsed.lastYtDlpCheckAt
           : defaults.lastYtDlpCheckAt,
-      cookiesFromBrowser:
-        parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,
+      cookiesFromBrowser: parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,
       theme: parsed.theme || defaults.theme,
       saveDownloadHistory:
         typeof parsed.saveDownloadHistory === "boolean"
@@ -98,8 +90,7 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
           ? parsed.launchAtStartup
           : defaults.launchAtStartup,
       subtitleFontSize:
-        typeof parsed.subtitleFontSize === "number" &&
-        Number.isFinite(parsed.subtitleFontSize)
+        typeof parsed.subtitleFontSize === "number" && Number.isFinite(parsed.subtitleFontSize)
           ? Math.min(22, Math.max(12, parsed.subtitleFontSize))
           : defaults.subtitleFontSize,
       subtitleBackgroundEnabled:
@@ -138,11 +129,7 @@ export const SettingsServiceLive = Layer.succeed(SettingsService, {
           if (!existsSync(dir)) {
             mkdirSync(dir, { recursive: true });
           }
-          writeFileSync(
-            getSettingsFilePath(),
-            JSON.stringify(next, null, 2),
-            "utf-8",
-          );
+          writeFileSync(getSettingsFilePath(), JSON.stringify(next, null, 2), "utf-8");
         },
         catch: (cause) =>
           new SettingsWriteError({

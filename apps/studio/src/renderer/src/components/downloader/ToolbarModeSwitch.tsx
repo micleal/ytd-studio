@@ -1,36 +1,12 @@
+import type { DownloadMode } from "@ytd/shared";
+import type { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
 import { Tabs, TabsList, TabsTrigger } from "@ytd/ui";
-import { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
 import { Film, Music } from "lucide-react";
-import { DownloadMode } from "@ytd/shared";
 
-export function ToolbarModeSwitch({
-  mode,
-  onModeChange,
-  videoQuality,
-  onVideoQualityChange,
-  videoFormat,
-  onVideoFormatChange,
-  audioFormat,
-  onAudioFormatChange,
-  audioQuality,
-  onAudioQualityChange,
-  embedThumbnail,
-  onEmbedThumbnailChange,
-  embedMetadata,
-  onEmbedMetadataChange,
-  embedSubtitles,
-  onEmbedSubtitlesChange,
-  sponsorBlock,
-  onSponsorBlockChange,
-  downloadPlaylist,
-  onDownloadPlaylistChange,
-}: ToolbarFormatOptionsProps) {
+export function ToolbarModeSwitch({ mode, onModeChange }: ToolbarFormatOptionsProps) {
   return (
     <div className="shrink-0">
-      <Tabs
-        value={mode}
-        onValueChange={(value) => onModeChange(value as DownloadMode)}
-      >
+      <Tabs value={mode} onValueChange={(value) => onModeChange(value as DownloadMode)}>
         <TabsList className="h-8">
           <TabsTrigger value="video">
             <Film className="mr-1.5 h-3.5 w-3.5" />

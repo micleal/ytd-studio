@@ -19,8 +19,7 @@ function buildSubtitleLabel(
 ): string {
   const cleanTitle = title?.trim();
   const isGenericHandler =
-    !cleanTitle ||
-    /^(subtitlehandler|gpac iso subtitle handler)$/i.test(cleanTitle);
+    !cleanTitle || /^(subtitlehandler|gpac iso subtitle handler)$/i.test(cleanTitle);
 
   if (!isGenericHandler && cleanTitle) {
     return cleanTitle;
@@ -33,10 +32,7 @@ function buildSubtitleLabel(
   return `Subtitle ${fallbackIndex}`;
 }
 
-async function runFfmpegProbeStderr(
-  ffmpegBin: string,
-  filePath: string,
-): Promise<string> {
+async function runFfmpegProbeStderr(ffmpegBin: string, filePath: string): Promise<string> {
   try {
     const res = await execFileAsync(ffmpegBin, ["-hide_banner", "-i", filePath], {
       windowsHide: true,
@@ -173,8 +169,7 @@ export async function extractWebVttContent(
   cache: Map<string, string>,
 ): Promise<string> {
   const resolved = resolve(targetPath);
-  const cacheKey =
-    streamIndex !== null ? `${resolved}::stream:${streamIndex}` : resolved;
+  const cacheKey = streamIndex !== null ? `${resolved}::stream:${streamIndex}` : resolved;
   const cached = cache.get(cacheKey);
   if (cached !== undefined) {
     return cached;
@@ -185,25 +180,13 @@ export async function extractWebVttContent(
   if (streamIndex !== null) {
     const { stdout } = await execFileAsync(
       ffmpegBin,
-      [
-        "-v",
-        "error",
-        "-i",
-        resolved,
-        "-map",
-        `0:${streamIndex}`,
-        "-f",
-        "webvtt",
-        "pipe:1",
-      ],
+      ["-v", "error", "-i", resolved, "-map", `0:${streamIndex}`, "-f", "webvtt", "pipe:1"],
       {
         windowsHide: true,
         maxBuffer: 1024 * 1024 * 20,
       },
     );
-    vttContent = stdout.startsWith("WEBVTT")
-      ? stdout
-      : `WEBVTT\n\n${stdout.trim()}\n`;
+    vttContent = stdout.startsWith("WEBVTT") ? stdout : `WEBVTT\n\n${stdout.trim()}\n`;
   } else {
     const ext = extname(resolved).toLowerCase();
     if (ext === ".vtt") {
@@ -220,9 +203,7 @@ export async function extractWebVttContent(
           maxBuffer: 1024 * 1024 * 20,
         },
       );
-      vttContent = stdout.startsWith("WEBVTT")
-        ? stdout
-        : `WEBVTT\n\n${stdout.trim()}\n`;
+      vttContent = stdout.startsWith("WEBVTT") ? stdout : `WEBVTT\n\n${stdout.trim()}\n`;
     }
   }
 

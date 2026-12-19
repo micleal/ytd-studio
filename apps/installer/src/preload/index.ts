@@ -5,8 +5,7 @@ const api = {
   getInitData: () => ipcRenderer.invoke("installer:get-init-data"),
   pickDirectory: (currentPath: string) =>
     ipcRenderer.invoke("installer:pick-directory", currentPath),
-  start: (options: InstallOptions) =>
-    ipcRenderer.invoke("installer:start", options),
+  start: (options: InstallOptions) => ipcRenderer.invoke("installer:start", options),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
 };

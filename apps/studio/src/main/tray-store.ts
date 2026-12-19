@@ -1,34 +1,34 @@
-import type { DownloadItem, DownloadProgressEvent, StartDownloadPayload } from '@ytd/shared'
+import type { DownloadItem, DownloadProgressEvent, StartDownloadPayload } from "@ytd/shared";
 
-const TERMINAL_STATUSES = new Set<DownloadItem['status']>(['completed', 'error', 'cancelled'])
+const TERMINAL_STATUSES = new Set<DownloadItem["status"]>(["completed", "error", "cancelled"]);
 
 function stripLogs(item: DownloadItem): DownloadItem {
-  return item.logs.length === 0 ? item : { ...item, logs: [] }
+  return item.logs.length === 0 ? item : { ...item, logs: [] };
 }
 
 export class TrayDownloadsStore {
-  private items: DownloadItem[] = []
+  private items: DownloadItem[] = [];
 
   initFromHistory(history: readonly DownloadItem[]): void {
-    const existingIds = new Set(this.items.map((item) => item.id))
-    const hydrated = history.filter((item) => !existingIds.has(item.id)).map(stripLogs)
-    this.items = [...this.items, ...hydrated]
+    const existingIds = new Set(this.items.map((item) => item.id));
+    const hydrated = history.filter((item) => !existingIds.has(item.id)).map(stripLogs);
+    this.items = [...this.items, ...hydrated];
   }
 
   getAll(): DownloadItem[] {
-    return this.items
+    return this.items;
   }
 
   getById(id: string): DownloadItem | undefined {
-    return this.items.find((item) => item.id === id)
+    return this.items.find((item) => item.id === id);
   }
 
   getFinishedItems(): DownloadItem[] {
-    return this.items.filter((item) => TERMINAL_STATUSES.has(item.status))
+    return this.items.filter((item) => TERMINAL_STATUSES.has(item.status));
   }
 
   upsertStart(payload: StartDownloadPayload): void {
-    const existing = this.items.find((item) => item.id === payload.id)
+    const existing = this.items.find((item) => item.id === payload.id);
     if (existing) {
       this.items = this.items.map((item) =>
         item.id === payload.id
@@ -40,16 +40,16 @@ export class TrayDownloadsStore {
               uploader: payload.uploader ?? item.uploader,
               options: payload.options,
               outputDir: payload.options.outputDir,
-              status: 'queued',
+              status: "queued",
               progress: 0,
-              speed: '',
-              eta: '',
+              speed: "",
+              eta: "",
               error: null,
-              logs: []
+              logs: [],
             }
-          : item
-      )
-      return
+          : item,
+      );
+      return;
     }
 
     const newItem: DownloadItem = {
@@ -57,35 +57,35 @@ export class TrayDownloadsStore {
       url: payload.url,
       title: payload.title || payload.url,
       thumbnail: payload.thumbnail ?? null,
-      uploader: payload.uploader || 'Direct URL',
-      status: 'queued',
+      uploader: payload.uploader || "Direct URL",
+      status: "queued",
       progress: 0,
-      speed: '',
-      eta: '',
-      totalSize: '',
+      speed: "",
+      eta: "",
+      totalSize: "",
       outputDir: payload.options.outputDir,
       filePath: null,
       options: payload.options,
       error: null,
       logs: [],
-      createdAt: payload.createdAt ?? Date.now()
-    }
-    this.items = [newItem, ...this.items]
+      createdAt: payload.createdAt ?? Date.now(),
+    };
+    this.items = [newItem, ...this.items];
   }
 
   applyProgress(event: DownloadProgressEvent): boolean {
-    let changed = false
+    let changed = false;
     this.items = this.items.map((item) => {
-      if (item.id !== event.id) return item
-      if (TERMINAL_STATUSES.has(item.status)) return item
+      if (item.id !== event.id) return item;
+      if (TERMINAL_STATUSES.has(item.status)) return item;
 
-      const nextStatus = event.status ?? item.status
-      const nextProgress = event.progress ?? item.progress
-      const nextSpeed = event.speed !== undefined ? event.speed : item.speed
-      const nextEta = event.eta !== undefined ? event.eta : item.eta
-      const nextTotalSize = event.totalSize !== undefined ? event.totalSize : item.totalSize
-      const nextFilePath = event.filePath !== undefined ? event.filePath : item.filePath
-      const nextError = event.error !== undefined ? event.error : item.error
+      const nextStatus = event.status ?? item.status;
+      const nextProgress = event.progress ?? item.progress;
+      const nextSpeed = event.speed !== undefined ? event.speed : item.speed;
+      const nextEta = event.eta !== undefined ? event.eta : item.eta;
+      const nextTotalSize = event.totalSize !== undefined ? event.totalSize : item.totalSize;
+      const nextFilePath = event.filePath !== undefined ? event.filePath : item.filePath;
+      const nextError = event.error !== undefined ? event.error : item.error;
 
       if (
         nextStatus === item.status &&
@@ -96,10 +96,10 @@ export class TrayDownloadsStore {
         nextFilePath === item.filePath &&
         nextError === item.error
       ) {
-        return item
+        return item;
       }
 
-      changed = true
+      changed = true;
       return {
         ...item,
         status: nextStatus,
@@ -108,54 +108,54 @@ export class TrayDownloadsStore {
         eta: nextEta,
         totalSize: nextTotalSize,
         filePath: nextFilePath,
-        error: nextError
-      }
-    })
-    return changed
+        error: nextError,
+      };
+    });
+    return changed;
   }
 
   markCancelled(id: string): boolean {
-    let changed = false
+    let changed = false;
     this.items = this.items.map((item) => {
-      if (item.id !== id || TERMINAL_STATUSES.has(item.status)) return item
-      changed = true
+      if (item.id !== id || TERMINAL_STATUSES.has(item.status)) return item;
+      changed = true;
       return {
         ...item,
-        status: 'cancelled',
-        speed: '',
-        eta: ''
-      }
-    })
-    return changed
+        status: "cancelled",
+        speed: "",
+        eta: "",
+      };
+    });
+    return changed;
   }
 
   resetForRetry(id: string): DownloadItem | undefined {
-    let target: DownloadItem | undefined
+    let target: DownloadItem | undefined;
     this.items = this.items.map((item) => {
-      if (item.id !== id) return item
+      if (item.id !== id) return item;
       target = {
         ...item,
-        status: 'queued',
+        status: "queued",
         progress: 0,
-        speed: '',
-        eta: '',
+        speed: "",
+        eta: "",
         error: null,
-        logs: []
-      }
-      return target
-    })
-    return target
+        logs: [],
+      };
+      return target;
+    });
+    return target;
   }
 
   remove(id: string): void {
-    this.items = this.items.filter((item) => item.id !== id)
+    this.items = this.items.filter((item) => item.id !== id);
   }
 
   clearFinished(): void {
-    this.items = this.items.filter((item) => !TERMINAL_STATUSES.has(item.status))
+    this.items = this.items.filter((item) => !TERMINAL_STATUSES.has(item.status));
   }
 
   setHidden(id: string, hidden: boolean): void {
-    this.items = this.items.map((item) => (item.id === id ? { ...item, hidden } : item))
+    this.items = this.items.map((item) => (item.id === id ? { ...item, hidden } : item));
   }
 }

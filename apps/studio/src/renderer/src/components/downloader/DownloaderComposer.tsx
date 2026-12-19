@@ -55,10 +55,7 @@ export function DownloaderComposer({
   useEffect(() => {
     if (!historyOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setHistoryOpen(false);
       }
     };

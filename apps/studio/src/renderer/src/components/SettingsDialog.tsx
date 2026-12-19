@@ -1,52 +1,58 @@
-import { useState } from 'react'
-import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2 } from 'lucide-react'
-import type { AppSettings, BinaryStatus, CookiesBrowser, ThemeMode, YtDlpCheckInterval } from '@ytd/shared'
+import { useState } from "react";
+import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2 } from "lucide-react";
+import type {
+  AppSettings,
+  BinaryStatus,
+  CookiesBrowser,
+  ThemeMode,
+  YtDlpCheckInterval,
+} from "@ytd/shared";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogTitle
-} from '@ytd/ui/components/dialog'
-import { Button } from '@ytd/ui/components/button'
-import { Input } from '@ytd/ui/components/input'
-import { Label } from '@ytd/ui/components/label'
-import { Switch } from '@ytd/ui/components/switch'
-import { Combobox, type ComboboxOption } from '@ytd/ui/components/combobox'
+  DialogTitle,
+} from "@ytd/ui/components/dialog";
+import { Button } from "@ytd/ui/components/button";
+import { Input } from "@ytd/ui/components/input";
+import { Label } from "@ytd/ui/components/label";
+import { Switch } from "@ytd/ui/components/switch";
+import { Combobox, type ComboboxOption } from "@ytd/ui/components/combobox";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
-} from '@ytd/ui/components/select'
+  SelectValue,
+} from "@ytd/ui/components/select";
 
 const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
-  { value: 'none', label: 'None (do not use browser cookies)' },
-  { value: 'chrome', label: 'Google Chrome' },
-  { value: 'edge', label: 'Microsoft Edge' },
-  { value: 'firefox', label: 'Mozilla Firefox' },
-  { value: 'brave', label: 'Brave' },
-  { value: 'opera', label: 'Opera' },
-  { value: 'vivaldi', label: 'Vivaldi' },
-  { value: 'chromium', label: 'Chromium' },
-  { value: 'safari', label: 'Safari' },
-  { value: 'whale', label: 'Naver Whale' }
-]
+  { value: "none", label: "None (do not use browser cookies)" },
+  { value: "chrome", label: "Google Chrome" },
+  { value: "edge", label: "Microsoft Edge" },
+  { value: "firefox", label: "Mozilla Firefox" },
+  { value: "brave", label: "Brave" },
+  { value: "opera", label: "Opera" },
+  { value: "vivaldi", label: "Vivaldi" },
+  { value: "chromium", label: "Chromium" },
+  { value: "safari", label: "Safari" },
+  { value: "whale", label: "Naver Whale" },
+];
 
 const THEME_ITEMS: Record<ThemeMode, string> = {
-  dark: 'Dark',
-  light: 'Light',
-  system: 'System'
-}
+  dark: "Dark",
+  light: "Light",
+  system: "System",
+};
 
 interface SettingsDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  settings: AppSettings
-  binaryStatus: BinaryStatus | null
-  onSave: (next: Partial<AppSettings>) => Promise<void>
-  onRecheckBinaries: () => Promise<void>
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  settings: AppSettings;
+  binaryStatus: BinaryStatus | null;
+  onSave: (next: Partial<AppSettings>) => Promise<void>;
+  onRecheckBinaries: () => Promise<void>;
 }
 
 export function SettingsDialog({
@@ -55,7 +61,7 @@ export function SettingsDialog({
   settings,
   binaryStatus,
   onSave,
-  onRecheckBinaries
+  onRecheckBinaries,
 }: SettingsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -78,15 +84,15 @@ export function SettingsDialog({
         )}
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 interface SettingsFormProps {
-  settings: AppSettings
-  binaryStatus: BinaryStatus | null
-  onSave: (next: Partial<AppSettings>) => Promise<void>
-  onRecheckBinaries: () => Promise<void>
-  onClose: () => void
+  settings: AppSettings;
+  binaryStatus: BinaryStatus | null;
+  onSave: (next: Partial<AppSettings>) => Promise<void>;
+  onRecheckBinaries: () => Promise<void>;
+  onClose: () => void;
 }
 
 export function SettingsForm({
@@ -94,47 +100,60 @@ export function SettingsForm({
   binaryStatus,
   onSave,
   onRecheckBinaries,
-  onClose
+  onClose,
 }: SettingsFormProps) {
-  const [outputDir, setOutputDir] = useState(settings.outputDir)
+  const [outputDir, setOutputDir] = useState(settings.outputDir);
   const [domainFolders, setDomainFolders] = useState(
-    Object.entries(settings.domainDownloadDirs).map(([domain, folder]) => ({ domain, folder }))
-  )
-  const [ytDlpPath, setYtDlpPath] = useState(settings.ytDlpPath)
-  const [ffmpegPath, setFfmpegPath] = useState(settings.ffmpegPath)
+    Object.entries(settings.domainDownloadDirs).map(([domain, folder]) => ({ domain, folder })),
+  );
+  const [ytDlpPath, setYtDlpPath] = useState(settings.ytDlpPath);
+  const [ffmpegPath, setFfmpegPath] = useState(settings.ffmpegPath);
   const [ytDlpCheckInterval, setYtDlpCheckInterval] = useState<YtDlpCheckInterval>(
-    settings.ytDlpCheckInterval
-  )
+    settings.ytDlpCheckInterval,
+  );
   const [cookiesFromBrowser, setCookiesFromBrowser] = useState<CookiesBrowser>(
-    settings.cookiesFromBrowser
-  )
-  const [theme, setTheme] = useState<ThemeMode>(settings.theme)
-  const [saveDownloadHistory, setSaveDownloadHistory] = useState(settings.saveDownloadHistory)
-  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl)
-  const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar)
-  const [startMinimizedToTray, setStartMinimizedToTray] = useState(settings.startMinimizedToTray)
-  const [launchAtStartup, setLaunchAtStartup] = useState(settings.launchAtStartup)
-  const [checking, setChecking] = useState(false)
+    settings.cookiesFromBrowser,
+  );
+  const [theme, setTheme] = useState<ThemeMode>(settings.theme);
+  const [saveDownloadHistory, setSaveDownloadHistory] = useState(settings.saveDownloadHistory);
+  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl);
+  const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar);
+  const [startMinimizedToTray, setStartMinimizedToTray] = useState(settings.startMinimizedToTray);
+  const [launchAtStartup, setLaunchAtStartup] = useState(settings.launchAtStartup);
+  const [checking, setChecking] = useState(false);
 
   const handleBrowse = async () => {
-    const dir = await window.api.selectDirectory()
-    if (dir) setOutputDir(dir)
-  }
+    const dir = await window.api.selectDirectory();
+    if (dir) setOutputDir(dir);
+  };
 
   const handleBrowseDomainFolder = async (index: number) => {
-    const folder = await window.api.selectDirectory()
+    const folder = await window.api.selectDirectory();
     if (folder) {
-      setDomainFolders((current) => current.map((entry, i) => i === index ? { ...entry, folder } : entry))
+      setDomainFolders((current) =>
+        current.map((entry, i) => (i === index ? { ...entry, folder } : entry)),
+      );
     }
-  }
+  };
 
   const handleSave = async () => {
     await onSave({
       outputDir,
       domainDownloadDirs: Object.fromEntries(
         domainFolders
-          .map(({ domain, folder }) => [domain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, ''), folder.trim()] as const)
-          .filter(([domain, folder]) => domain && folder)
+          .map(
+            ({ domain, folder }) =>
+              [
+                domain
+                  .trim()
+                  .toLowerCase()
+                  .replace(/^https?:\/\//, "")
+                  .replace(/^www\./, "")
+                  .replace(/\/$/, ""),
+                folder.trim(),
+              ] as const,
+          )
+          .filter(([domain, folder]) => domain && folder),
       ),
       ytDlpPath,
       ffmpegPath,
@@ -145,20 +164,20 @@ export function SettingsForm({
       autoAnalyzeUrl,
       closeToTaskbar,
       startMinimizedToTray,
-      launchAtStartup
-    })
-    onClose()
-  }
+      launchAtStartup,
+    });
+    onClose();
+  };
 
   const handleRecheck = async () => {
-    setChecking(true)
+    setChecking(true);
     try {
-      await onSave({ ytDlpPath, ffmpegPath })
-      await onRecheckBinaries()
+      await onSave({ ytDlpPath, ffmpegPath });
+      await onRecheckBinaries();
     } finally {
-      setChecking(false)
+      setChecking(false);
     }
-  }
+  };
 
   return (
     <>
@@ -181,27 +200,62 @@ export function SettingsForm({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label>Domain Download Folders</Label>
-            <Button type="button" variant="outline" size="sm" onClick={() => setDomainFolders((current) => [...current, { domain: '', folder: '' }])}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setDomainFolders((current) => [...current, { domain: "", folder: "" }])
+              }
+            >
               <Plus className="mr-1 h-4 w-4" /> Add Domain
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">Choose a folder for any domain. Downloads from domains without a rule use the default download folder.</p>
+          <p className="text-[11px] text-muted-foreground">
+            Choose a folder for any domain. Downloads from domains without a rule use the default
+            download folder.
+          </p>
           {domainFolders.map((entry, index) => (
             <div key={index} className="space-y-2 rounded-lg border p-3">
               <div className="flex gap-2">
                 <Input
                   aria-label="Domain"
                   value={entry.domain}
-                  onChange={(event) => setDomainFolders((current) => current.map((item, i) => i === index ? { ...item, domain: event.target.value } : item))}
+                  onChange={(event) =>
+                    setDomainFolders((current) =>
+                      current.map((item, i) =>
+                        i === index ? { ...item, domain: event.target.value } : item,
+                      ),
+                    )
+                  }
                   placeholder="youtube.com"
                 />
-                <Button type="button" variant="ghost" size="icon" aria-label="Remove domain folder" onClick={() => setDomainFolders((current) => current.filter((_, i) => i !== index))}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remove domain folder"
+                  onClick={() =>
+                    setDomainFolders((current) => current.filter((_, i) => i !== index))
+                  }
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
               <div className="flex gap-2">
-                <Input aria-label="Download folder" value={entry.folder} readOnly placeholder="Choose a folder" />
-                <Button type="button" variant="outline" size="icon" aria-label="Choose folder" onClick={() => void handleBrowseDomainFolder(index)}>
+                <Input
+                  aria-label="Download folder"
+                  value={entry.folder}
+                  readOnly
+                  placeholder="Choose a folder"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Choose folder"
+                  onClick={() => void handleBrowseDomainFolder(index)}
+                >
                   <FolderOpen className="h-4 w-4" />
                 </Button>
               </div>
@@ -257,7 +311,7 @@ export function SettingsForm({
               onClick={handleRecheck}
               disabled={checking}
             >
-              <RefreshCw className={`h-3 w-3 mr-1 ${checking ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3 w-3 mr-1 ${checking ? "animate-spin" : ""}`} />
               Re-check
             </Button>
           </div>
@@ -268,9 +322,9 @@ export function SettingsForm({
               <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
             )}
             <span className="text-muted-foreground">
-              yt-dlp:{' '}
+              yt-dlp:{" "}
               <span className="text-foreground font-mono">
-                {binaryStatus?.ytDlpAvailable ? binaryStatus.ytDlpVersion : 'Not found'}
+                {binaryStatus?.ytDlpAvailable ? binaryStatus.ytDlpVersion : "Not found"}
               </span>
             </span>
           </div>
@@ -281,11 +335,11 @@ export function SettingsForm({
               <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
             )}
             <span className="text-muted-foreground">
-              FFmpeg:{' '}
+              FFmpeg:{" "}
               <span className="text-foreground font-mono">
                 {binaryStatus?.ffmpegAvailable
                   ? binaryStatus.ffmpegVersion
-                  : 'Not found (needed for merging/audio)'}
+                  : "Not found (needed for merging/audio)"}
               </span>
             </span>
           </div>
@@ -314,7 +368,7 @@ export function SettingsForm({
             items={THEME_ITEMS}
             value={theme}
             onValueChange={(v) => {
-              if (v) setTheme(v as ThemeMode)
+              if (v) setTheme(v as ThemeMode);
             }}
           >
             <SelectTrigger>
@@ -418,5 +472,5 @@ export function SettingsForm({
         <Button onClick={handleSave}>Save Changes</Button>
       </div>
     </>
-  )
+  );
 }

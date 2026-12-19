@@ -11,10 +11,7 @@ import {
   PLAYER_FILE_EXTENSIONS,
   resolveMediaMode,
 } from "../player";
-import {
-  extractPgsSubtitleContent,
-  extractWebVttContent,
-} from "./subtitles";
+import { extractPgsSubtitleContent, extractWebVttContent } from "./subtitles";
 
 const execFileAsync = promisify(execFile);
 
@@ -73,9 +70,7 @@ export function parseFfmetadata(raw: string): Record<string, string> {
     const eqIndex = findUnescapedEquals(line);
     if (eqIndex <= 0) continue;
 
-    const key = unescapeFfmetadataValue(line.slice(0, eqIndex))
-      .trim()
-      .toLowerCase();
+    const key = unescapeFfmetadataValue(line.slice(0, eqIndex)).trim().toLowerCase();
     if (!key) continue;
 
     let valuePart = line.slice(eqIndex + 1);
@@ -93,10 +88,7 @@ export function parseFfmetadata(raw: string): Record<string, string> {
   return tags;
 }
 
-function firstNonEmptyTag(
-  tags: Record<string, string>,
-  keys: readonly string[],
-): string | null {
+function firstNonEmptyTag(tags: Record<string, string>, keys: readonly string[]): string | null {
   for (const key of keys) {
     const value = tags[key]?.trim();
     if (value) return value;
@@ -116,16 +108,7 @@ export async function readEmbeddedMediaMetadata(
   try {
     const { stdout } = await execFileAsync(
       ffmpegBin,
-      [
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-i",
-        resolvedPath,
-        "-f",
-        "ffmetadata",
-        "-",
-      ],
+      ["-hide_banner", "-loglevel", "error", "-i", resolvedPath, "-f", "ffmetadata", "-"],
       {
         windowsHide: true,
         timeout: 3000,
@@ -169,8 +152,7 @@ export function buildPlayerMediaState(
   allowedMediaPaths: Set<string>,
   mediaProtocol: string = MEDIA_PROTOCOL,
 ): PlayerMediaState {
-  const payload: PlayerMediaPayload =
-    typeof input === "string" ? { filePath: input } : input;
+  const payload: PlayerMediaPayload = typeof input === "string" ? { filePath: input } : input;
   const resolvedPath = resolve(payload.filePath);
   let exists = false;
   try {
@@ -198,13 +180,8 @@ export async function resolvePlayerMediaState(
   ffmpegBin: string,
   mediaProtocol: string = MEDIA_PROTOCOL,
 ): Promise<PlayerMediaState> {
-  const payload: PlayerMediaPayload =
-    typeof input === "string" ? { filePath: input } : input;
-  const baseState = buildPlayerMediaState(
-    payload,
-    allowedMediaPaths,
-    mediaProtocol,
-  );
+  const payload: PlayerMediaPayload = typeof input === "string" ? { filePath: input } : input;
+  const baseState = buildPlayerMediaState(payload, allowedMediaPaths, mediaProtocol);
 
   const hasExplicitTitle = Boolean(payload.title?.trim());
   const hasExplicitUploader = Boolean(payload.uploader?.trim());
@@ -213,19 +190,12 @@ export async function resolvePlayerMediaState(
     return baseState;
   }
 
-  const embedded = await readEmbeddedMediaMetadata(
-    baseState.filePath,
-    ffmpegBin,
-  );
+  const embedded = await readEmbeddedMediaMetadata(baseState.filePath, ffmpegBin);
 
   return {
     ...baseState,
-    title: hasExplicitTitle
-      ? baseState.title
-      : embedded.title || baseState.title,
-    uploader: hasExplicitUploader
-      ? baseState.uploader
-      : embedded.uploader || baseState.uploader,
+    title: hasExplicitTitle ? baseState.title : embedded.title || baseState.title,
+    uploader: hasExplicitUploader ? baseState.uploader : embedded.uploader || baseState.uploader,
   };
 }
 
@@ -260,9 +230,7 @@ export function createMediaProtocolHandler({
     if (parsed.pathname === "/subtitle") {
       const streamParam = parsed.searchParams.get("stream");
       const streamIndex =
-        streamParam !== null && /^\d+$/.test(streamParam)
-          ? Number(streamParam)
-          : null;
+        streamParam !== null && /^\d+$/.test(streamParam) ? Number(streamParam) : null;
 
       if (streamIndex !== null) {
         if (!allowedMediaPaths.has(resolvedPath)) {
@@ -275,20 +243,14 @@ export function createMediaProtocolHandler({
       if (streamIndex !== null && parsed.searchParams.get("format") === "pgs") {
         try {
           const ffmpegBin = await getFfmpegBin();
-          const sup = await extractPgsSubtitleContent(
-            resolvedPath,
-            streamIndex,
-            ffmpegBin,
-          );
+          const sup = await extractPgsSubtitleContent(resolvedPath, streamIndex, ffmpegBin);
           const origin = request.headers.get("Origin");
           return new Response(new Uint8Array(sup), {
             status: 200,
             headers: {
               "Content-Type": "application/octet-stream",
               "Cache-Control": "no-store",
-              ...(origin &&
-              (origin === "null" ||
-                /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+              ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
                 ? { "Access-Control-Allow-Origin": origin }
                 : {}),
             },
@@ -300,21 +262,14 @@ export function createMediaProtocolHandler({
 
       try {
         const ffmpegBin = await getFfmpegBin();
-        const vtt = await extractWebVttContent(
-          resolvedPath,
-          streamIndex,
-          ffmpegBin,
-          subtitleCache,
-        );
+        const vtt = await extractWebVttContent(resolvedPath, streamIndex, ffmpegBin, subtitleCache);
         const origin = request.headers.get("Origin");
         return new Response(vtt, {
           status: 200,
           headers: {
             "Content-Type": "text/vtt; charset=utf-8",
             "Cache-Control": "no-store",
-            ...(origin &&
-            (origin === "null" ||
-              /^https?:\/\/localhost(?::\d+)?$/.test(origin))
+            ...(origin && (origin === "null" || /^https?:\/\/localhost(?::\d+)?$/.test(origin))
               ? { "Access-Control-Allow-Origin": origin }
               : {}),
           },
@@ -394,18 +349,15 @@ export function createMediaProtocolHandler({
 
       const nodeStream = createReadStream(resolvedPath, { start, end });
       nodeStream.on("error", () => {});
-      return new Response(
-        Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>,
-        {
-          status: 206,
-          headers: {
-            "Content-Type": contentType,
-            "Content-Length": String(end - start + 1),
-            "Content-Range": `bytes ${start}-${end}/${totalSize}`,
-            "Accept-Ranges": "bytes",
-          },
+      return new Response(Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>, {
+        status: 206,
+        headers: {
+          "Content-Type": contentType,
+          "Content-Length": String(end - start + 1),
+          "Content-Range": `bytes ${start}-${end}/${totalSize}`,
+          "Accept-Ranges": "bytes",
         },
-      );
+      });
     }
 
     if (request.method === "HEAD") {
@@ -421,16 +373,13 @@ export function createMediaProtocolHandler({
 
     const nodeStream = createReadStream(resolvedPath);
     nodeStream.on("error", () => {});
-    return new Response(
-      Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>,
-      {
-        status: 200,
-        headers: {
-          "Content-Type": contentType,
-          "Content-Length": String(totalSize),
-          "Accept-Ranges": "bytes",
-        },
+    return new Response(Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Content-Length": String(totalSize),
+        "Accept-Ranges": "bytes",
       },
-    );
+    });
   };
 }
