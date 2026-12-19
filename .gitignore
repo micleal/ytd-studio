@@ -4,4 +4,4 @@ out/
 dist/
 .DS_Store
 *.log
-apps/studio/tests/downloaded/
+apps/studio/tests/downloaded/apps/studio/tests/downloaded/
