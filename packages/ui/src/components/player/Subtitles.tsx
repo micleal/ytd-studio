@@ -84,6 +84,7 @@ export function SubtitleRenderer({
         tracks.find(
           (candidate) => candidate.label === track.label && candidate.language === track.language,
         ) ?? tracks[tracks.length - 1];
+      if (!activeTrack) return;
 
       for (const textTrack of tracks) {
         // Hidden tracks still load and expose cues without drawing the browser's default style.
