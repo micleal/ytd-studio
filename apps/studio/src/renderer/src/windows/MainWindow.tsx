@@ -14,7 +14,12 @@ import type {
   VideoQuality,
 } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ytd/ui/components/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@ytd/ui/components/card";
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Toaster, toast } from "@ytd/ui/components/toast";
@@ -57,14 +62,19 @@ const DOWNLOAD_TABS: ReadonlyArray<{
 ];
 
 function isActiveDownloadStatus(status: DownloadItem["status"]): boolean {
-  return status === "queued" || status === "downloading" || status === "post-processing";
+  return (
+    status === "queued" ||
+    status === "downloading" ||
+    status === "post-processing"
+  );
 }
 
 function isValidHttpUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
     return (
-      (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.includes(".")
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname.includes(".")
     );
   } catch {
     return false;
@@ -79,8 +89,10 @@ function defaultSubtitleSelection(
   const retained = current.filter((key) => availableKeys.has(key));
   if (retained.length > 0) return retained;
   const preferred =
-    tracks.find((track) => track.source === "write" && /^en(?:[-_]|$)/i.test(track.language)) ??
-    tracks.find((track) => track.source === "write");
+    tracks.find(
+      (track) =>
+        track.source === "write" && /^en(?:[-_]|$)/i.test(track.language),
+    ) ?? tracks.find((track) => track.source === "write");
   return preferred ? [subtitleTrackKey(preferred)] : [];
 }
 
@@ -113,16 +125,20 @@ export default function MainWindow() {
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
-  const [metadataHistory, setMetadataHistory] = useState<VideoMetadata[]>(() => {
-    try {
-      const parsed: unknown = JSON.parse(
-        localStorage.getItem(METADATA_HISTORY_STORAGE_KEY) || "[]",
-      );
-      return Array.isArray(parsed) ? (parsed as VideoMetadata[]).slice(0, 20) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [metadataHistory, setMetadataHistory] = useState<VideoMetadata[]>(
+    () => {
+      try {
+        const parsed: unknown = JSON.parse(
+          localStorage.getItem(METADATA_HISTORY_STORAGE_KEY) || "[]",
+        );
+        return Array.isArray(parsed)
+          ? (parsed as VideoMetadata[]).slice(0, 20)
+          : [];
+      } catch {
+        return [];
+      }
+    },
+  );
   const [savedQueue, setSavedQueue] = useState<DownloadItem[]>([]);
 
   const [mode, setMode] = useState<DownloadMode>("video");
@@ -131,7 +147,9 @@ export default function MainWindow() {
   const [audioFormat, setAudioFormat] = useState<AudioFormat>("mp3");
   const [audioQuality, setAudioQuality] = useState<AudioQuality>("0");
   const [embedSubtitles, setEmbedSubtitles] = useState(true);
-  const [selectedSubtitleTracks, setSelectedSubtitleTracks] = useState<string[]>([]);
+  const [selectedSubtitleTracks, setSelectedSubtitleTracks] = useState<
+    string[]
+  >([]);
   const [embedThumbnail, setEmbedThumbnail] = useState(true);
   const [embedMetadata, setEmbedMetadata] = useState(true);
   const [sponsorBlock, setSponsorBlock] = useState(false);
@@ -145,8 +163,12 @@ export default function MainWindow() {
   const [historyHydrated, setHistoryHydrated] = useState(false);
   const [savedQueueHydrated, setSavedQueueHydrated] = useState(false);
   const [queueProgressHydrated, setQueueProgressHydrated] = useState(false);
-  const [expandedBatchLogs, setExpandedBatchLogs] = useState<Set<string>>(() => new Set());
-  const [collapsedBatchItems, setCollapsedBatchItems] = useState<Set<string>>(() => new Set());
+  const [expandedBatchLogs, setExpandedBatchLogs] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [collapsedBatchItems, setCollapsedBatchItems] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [savedQueueCollapsed, setSavedQueueCollapsed] = useState(false);
   const lastSavedFinishedRef = useRef<DownloadItem[]>([]);
   const analyzeRequestIdRef = useRef(0);
@@ -164,7 +186,10 @@ export default function MainWindow() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(METADATA_HISTORY_STORAGE_KEY, JSON.stringify(metadataHistory));
+      localStorage.setItem(
+        METADATA_HISTORY_STORAGE_KEY,
+        JSON.stringify(metadataHistory),
+      );
     } catch {
       // Keep analyzed history available for the current session if storage is unavailable.
     }
@@ -189,7 +214,9 @@ export default function MainWindow() {
       } else if (themeMode === "light") {
         root.classList.remove("dark");
       } else {
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const prefersDark = window.matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches;
         root.classList.toggle("dark", prefersDark);
       }
     };
@@ -218,19 +245,25 @@ export default function MainWindow() {
       setBinaryStatus(binaries);
       const restoredById = new Map<string, DownloadItem>();
       for (const item of queueProgress.items) restoredById.set(item.id, item);
-      for (const item of currentDownloads.filter((i) => isActiveDownloadStatus(i.status))) {
+      for (const item of currentDownloads.filter((i) =>
+        isActiveDownloadStatus(i.status),
+      )) {
         restoredById.set(item.id, item);
       }
       if (loadedSettings.saveDownloadHistory) {
         for (const item of loadedHistory) restoredById.set(item.id, item);
       }
       const restoredDownloads = [...restoredById.values()];
-      lastSavedFinishedRef.current = loadedSettings.saveDownloadHistory ? loadedHistory : [];
+      lastSavedFinishedRef.current = loadedSettings.saveDownloadHistory
+        ? loadedHistory
+        : [];
       setDownloads((previous) => {
         // Keep any progress events received while the startup snapshot was loading.
         const previousById = new Map(previous.map((item) => [item.id, item]));
         const restoredIds = new Set(restoredDownloads.map((item) => item.id));
-        const receivedDuringLoad = previous.filter((item) => !restoredIds.has(item.id));
+        const receivedDuringLoad = previous.filter(
+          (item) => !restoredIds.has(item.id),
+        );
         return [
           ...receivedDuringLoad,
           ...restoredDownloads.map((item) => previousById.get(item.id) ?? item),
@@ -247,7 +280,9 @@ export default function MainWindow() {
           ...batch,
           restored: batch.itemIds.some((id) => {
             const item = queueProgress.items.find((entry) => entry.id === id);
-            return Boolean(item && isActiveDownloadStatus(item.status) && !activeIds.has(id));
+            return Boolean(
+              item && isActiveDownloadStatus(item.status) && !activeIds.has(id),
+            );
           }),
         })),
       );
@@ -304,10 +339,14 @@ export default function MainWindow() {
             progress: event.progress ?? item.progress,
             speed: event.speed !== undefined ? event.speed : item.speed,
             eta: event.eta !== undefined ? event.eta : item.eta,
-            totalSize: event.totalSize !== undefined ? event.totalSize : item.totalSize,
-            filePath: event.filePath !== undefined ? event.filePath : item.filePath,
+            totalSize:
+              event.totalSize !== undefined ? event.totalSize : item.totalSize,
+            filePath:
+              event.filePath !== undefined ? event.filePath : item.filePath,
             error: event.error !== undefined ? event.error : item.error,
-            logs: event.logLine ? [...item.logs.slice(-150), event.logLine] : item.logs,
+            logs: event.logLine
+              ? [...item.logs.slice(-150), event.logLine]
+              : item.logs,
           };
         }),
       );
@@ -317,9 +356,11 @@ export default function MainWindow() {
       setSettingsOpen(true);
     });
 
-    const unsubscribeSettingsChanged = window.api.onSettingsChanged((updated) => {
-      setSettings(updated);
-    });
+    const unsubscribeSettingsChanged = window.api.onSettingsChanged(
+      (updated) => {
+        setSettings(updated);
+      },
+    );
 
     const unsubscribeReset = window.api.onDownloadReset((id) => {
       setDownloads((prev) =>
@@ -353,10 +394,15 @@ export default function MainWindow() {
 
     const finished = downloads.filter(
       (item) =>
-        item.status === "completed" || item.status === "error" || item.status === "cancelled",
+        item.status === "completed" ||
+        item.status === "error" ||
+        item.status === "cancelled",
     );
     const prev = lastSavedFinishedRef.current;
-    if (finished.length === prev.length && finished.every((item, i) => item === prev[i])) {
+    if (
+      finished.length === prev.length &&
+      finished.every((item, i) => item === prev[i])
+    ) {
       return;
     }
 
@@ -375,7 +421,9 @@ export default function MainWindow() {
     } else if (!prevSaveHistory && updated.saveDownloadHistory) {
       const finished = downloads.filter(
         (item) =>
-          item.status === "completed" || item.status === "error" || item.status === "cancelled",
+          item.status === "completed" ||
+          item.status === "error" ||
+          item.status === "cancelled",
       );
       lastSavedFinishedRef.current = finished;
       await window.api.saveHistory(finished);
@@ -402,12 +450,17 @@ export default function MainWindow() {
         defaultSubtitleSelection(info.subtitleTracks, current),
       );
       setMetadataHistory((current) =>
-        [info, ...current.filter((entry) => entry.webpageUrl !== info.webpageUrl)].slice(0, 20),
+        [
+          info,
+          ...current.filter((entry) => entry.webpageUrl !== info.webpageUrl),
+        ].slice(0, 20),
       );
       setDownloadPlaylist(info.isPlaylist);
     } catch (err) {
       if (analyzeRequestIdRef.current !== requestId) return;
-      setAnalyzeError(err instanceof Error ? err.message : "Failed to fetch video info");
+      setAnalyzeError(
+        err instanceof Error ? err.message : "Failed to fetch video info",
+      );
     } finally {
       if (analyzeRequestIdRef.current === requestId) {
         setAnalyzing(false);
@@ -424,11 +477,15 @@ export default function MainWindow() {
     setAnalyzeError(null);
     setAnalyzing(false);
     setDownloadPlaylist(entry.isPlaylist);
-    setSelectedSubtitleTracks((current) => defaultSubtitleSelection(entry.subtitleTracks, current));
+    setSelectedSubtitleTracks((current) =>
+      defaultSubtitleSelection(entry.subtitleTracks, current),
+    );
   };
 
   const handleDeleteMetadataHistory = (webpageUrl: string) => {
-    setMetadataHistory((current) => current.filter((entry) => entry.webpageUrl !== webpageUrl));
+    setMetadataHistory((current) =>
+      current.filter((entry) => entry.webpageUrl !== webpageUrl),
+    );
   };
 
   // Auto-analyze valid URLs when enabled
@@ -455,28 +512,40 @@ export default function MainWindow() {
     return () => window.clearTimeout(timer);
   }, [url, settings.autoAnalyzeUrl, binaryStatus?.ytDlpAvailable, runAnalyze]);
 
-  const handlePaste = async () => {
+  const handlePaste = useCallback(async () => {
     const text = await window.api.readClipboard();
-    if (text) {
-      const trimmed = text.trim();
-      setAnalyzeError(null);
-      if (metadata && trimmed !== metadata.webpageUrl) {
-        setMetadata(null);
-      }
-      const isValidUrl = isValidHttpUrl(trimmed);
-      if (
-        settings.autoAnalyzeUrl &&
-        binaryStatus?.ytDlpAvailable &&
-        isValidUrl &&
-        trimmed !== lastAnalyzedUrlRef.current
-      ) {
-        setUrl(trimmed);
-        void runAnalyze(trimmed);
-      }
+    const trimmed = text?.trim();
+    if (!trimmed) return;
 
-      if (!isValidUrl) throw new Error(`Invalid URL ${isValidUrl}`);
+    setAnalyzeError(null);
+
+    if (!isValidHttpUrl(trimmed)) {
+      toast.add({
+        title: "Invalid URL",
+        description: "The clipboard doesn't contain a valid http(s) link.",
+        type: "error",
+      });
+      return;
     }
-  };
+
+    setUrl(trimmed);
+    if (metadata && trimmed !== metadata.webpageUrl) {
+      setMetadata(null);
+    }
+
+    if (
+      settings.autoAnalyzeUrl &&
+      binaryStatus?.ytDlpAvailable &&
+      trimmed !== lastAnalyzedUrlRef.current
+    ) {
+      void runAnalyze(trimmed);
+    }
+  }, [
+    metadata,
+    settings.autoAnalyzeUrl,
+    binaryStatus?.ytDlpAvailable,
+    runAnalyze,
+  ]);
 
   const handleAnalyze = async (targetUrl?: string) => {
     const cleanUrl = (targetUrl ?? url).trim();
@@ -579,7 +648,8 @@ export default function MainWindow() {
         createdAt: newItem.createdAt,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to start download";
+      const message =
+        err instanceof Error ? err.message : "Failed to start download";
       downloadCompletionWaitersRef.current.get(newItem.id)?.();
       downloadCompletionWaitersRef.current.delete(newItem.id);
       setDownloads((prev) =>
@@ -752,7 +822,9 @@ export default function MainWindow() {
   };
 
   const handleToggleHidden = (id: string, hidden: boolean) => {
-    setDownloads((prev) => prev.map((item) => (item.id === id ? { ...item, hidden } : item)));
+    setDownloads((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, hidden } : item)),
+    );
     void window.api.setDownloadHidden(id, hidden);
   };
 
@@ -761,7 +833,9 @@ export default function MainWindow() {
       downloads
         .filter(
           (item) =>
-            item.status === "completed" || item.status === "error" || item.status === "cancelled",
+            item.status === "completed" ||
+            item.status === "error" ||
+            item.status === "cancelled",
         )
         .map((item) => item.id),
     );
@@ -785,14 +859,23 @@ export default function MainWindow() {
   };
 
   const hasFinished = downloads.some(
-    (d) => d.status === "completed" || d.status === "error" || d.status === "cancelled",
+    (d) =>
+      d.status === "completed" ||
+      d.status === "error" ||
+      d.status === "cancelled",
   );
 
   const hiddenCount =
-    downloads.filter((d) => d.hidden).length + savedQueue.filter((item) => item.hidden).length;
-  const savedQueueAllHidden = savedQueue.length > 0 && savedQueue.every((item) => item.hidden);
-  const batchedDownloadIds = new Set(downloadBatches.flatMap((batch) => batch.itemIds));
-  const visibleDownloads = showHidden ? downloads : downloads.filter((d) => !d.hidden);
+    downloads.filter((d) => d.hidden).length +
+    savedQueue.filter((item) => item.hidden).length;
+  const savedQueueAllHidden =
+    savedQueue.length > 0 && savedQueue.every((item) => item.hidden);
+  const batchedDownloadIds = new Set(
+    downloadBatches.flatMap((batch) => batch.itemIds),
+  );
+  const visibleDownloads = showHidden
+    ? downloads
+    : downloads.filter((d) => !d.hidden);
 
   const visibleDownloadBatches = downloadBatches
     .map((batch) => ({
@@ -805,7 +888,9 @@ export default function MainWindow() {
 
   const tabCounts: Record<DownloadTab, number> = {
     all: visibleDownloads.length,
-    downloading: visibleDownloads.filter((d) => isActiveDownloadStatus(d.status)).length,
+    downloading: visibleDownloads.filter((d) =>
+      isActiveDownloadStatus(d.status),
+    ).length,
     completed: visibleDownloads.filter((d) => d.status === "completed").length,
     cancelled: visibleDownloads.filter((d) => d.status === "cancelled").length,
     error: visibleDownloads.filter((d) => d.status === "error").length,
@@ -821,10 +906,39 @@ export default function MainWindow() {
     (item) => !batchedDownloadIds.has(item.id),
   );
 
-  const activeTabMeta = DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? DOWNLOAD_TABS[0];
+  const activeTabMeta =
+    DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? DOWNLOAD_TABS[0];
   const currentUrlAlreadyQueued =
     savedQueue.some((item) => item.url === url.trim()) ||
-    downloads.some((item) => item.url === url.trim() && isActiveDownloadStatus(item.status));
+    downloads.some(
+      (item) => item.url === url.trim() && isActiveDownloadStatus(item.status),
+    );
+
+  // Shorcuts
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.shiftKey || event.metaKey || event.altKey)
+        return;
+
+      // Don't hijack typing in form fields
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.ctrlKey && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        void handlePaste();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handlePaste]);
 
   return (
     <Toaster>
@@ -849,12 +963,18 @@ export default function MainWindow() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Install yt-dlp (e.g.{" "}
-                      <code className="font-mono">winget install yt-dlp.yt-dlp</code>) or set its
-                      path in Settings.
+                      <code className="font-mono">
+                        winget install yt-dlp.yt-dlp
+                      </code>
+                      ) or set its path in Settings.
                     </p>
                   </div>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSettingsOpen(true)}
+                >
                   Configure
                 </Button>
               </div>
@@ -879,7 +999,8 @@ export default function MainWindow() {
                       setMetadata(null);
                     } else if (trimmed !== lastAnalyzedUrlRef.current) {
                       setAnalyzeError(null);
-                      if (metadata && trimmed !== metadata.webpageUrl) setMetadata(null);
+                      if (metadata && trimmed !== metadata.webpageUrl)
+                        setMetadata(null);
                     }
                   }}
                   onAnalyze={() => void handleAnalyze()}
@@ -928,7 +1049,9 @@ export default function MainWindow() {
                       className="truncate text-xs text-muted-foreground font-mono"
                       title={settings.outputDir}
                     >
-                      {settings.outputDir || <Skeleton className="animate-bounce" />}
+                      {settings.outputDir || (
+                        <Skeleton className="animate-bounce" />
+                      )}
                     </span>
                   </div>
                 </div>
@@ -947,7 +1070,9 @@ export default function MainWindow() {
                     onDownload={async () => {
                       const cleanUrl = url.trim();
                       if (!cleanUrl || !settings.outputDir) return;
-                      await launchDownload(makeDownloadItem(cleanUrl, metadata));
+                      await launchDownload(
+                        makeDownloadItem(cleanUrl, metadata),
+                      );
                     }}
                     alreadySaved={currentUrlAlreadyQueued}
                     selectedSubtitleTracks={selectedSubtitleTracks}
