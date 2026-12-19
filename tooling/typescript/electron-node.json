@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Electron main/preload",
+  "extends": "./base.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "${configDir}/.cache/types/node",
+    "tsBuildInfoFile": "${configDir}/.cache/tsbuildinfo.node.json",
+    "types": ["node"]
+  }
+}

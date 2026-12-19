@@ -1,21 +1,29 @@
-import { resolve } from 'path'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { resolve } from "node:path";
+import { defineConfig } from "electron-vite";
+import { version as viteVersion } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@ytd/shared', 'effect'] })]
+    define: {
+      BUILD_VITE_VERSION: JSON.stringify(viteVersion),
+    },
+    build: {
+      externalizeDeps: { exclude: ["@ytd/shared", "effect"] },
+    },
   },
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@ytd/shared', 'effect'] })]
+    build: {
+      externalizeDeps: { exclude: ["@ytd/shared", "effect"] },
+    },
   },
   renderer: {
     resolve: {
       alias: {
-        '@': resolve('src/renderer/src')
-      }
+        "@": resolve("src/renderer/src"),
+      },
     },
-    plugins: [react(), tailwindcss()]
-  }
-})
+    plugins: [react(), tailwindcss()],
+  },
+});

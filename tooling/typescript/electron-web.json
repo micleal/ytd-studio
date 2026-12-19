@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Electron renderer",
+  "extends": "./react.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "outDir": "${configDir}/.cache/types/web",
+    "tsBuildInfoFile": "${configDir}/.cache/tsbuildinfo.web.json",
+    "types": ["vite/client"]
+  }
+}
