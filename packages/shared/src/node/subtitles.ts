@@ -67,7 +67,7 @@ export function buildSidecarSubtitleTrack(
   } else {
     const parts = fileStem.split(".");
     if (parts.length > 1) {
-      rawLang = parts[parts.length - 1];
+      rawLang = parts[parts.length - 1] ?? "";
     }
   }
 
