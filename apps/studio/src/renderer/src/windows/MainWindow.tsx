@@ -1,5 +1,5 @@
 import {
-  type FormEvent,
+  type SubmitEvent,
   useCallback,
   useEffect,
   useRef,
@@ -250,8 +250,8 @@ export default function MainWindow() {
       setBinaryStatus(binaries);
       const restoredById = new Map<string, DownloadItem>();
       for (const item of queueProgress.items) restoredById.set(item.id, item);
-      for (const item of currentDownloads.filter((item) =>
-        isActiveDownloadStatus(item.status),
+      for (const item of currentDownloads.filter((i) =>
+        isActiveDownloadStatus(i.status),
       )) {
         restoredById.set(item.id, item);
       }
@@ -361,9 +361,11 @@ export default function MainWindow() {
       setSettingsOpen(true);
     });
 
-    const unsubscribeSettingsChanged = window.api.onSettingsChanged((updated) => {
-      setSettings(updated);
-    });
+    const unsubscribeSettingsChanged = window.api.onSettingsChanged(
+      (updated) => {
+        setSettings(updated);
+      },
+    );
 
     const unsubscribeReset = window.api.onDownloadReset((id) => {
       setDownloads((prev) =>
@@ -725,7 +727,7 @@ export default function MainWindow() {
     void resumeSavedBatches();
   }, [queueProgressHydrated, downloadBatches, downloads]);
 
-  const handleConfirmDownload = async (e: FormEvent<HTMLFormElement>) => {
+  const handleConfirmDownload = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const nextFileName = customFileName;
     setConfirmDownloadOpen(false);

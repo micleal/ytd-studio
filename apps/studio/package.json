@@ -25,6 +25,7 @@
     "package:win": "pnpm with-env electron-vite build && electron-builder --win",
     "package:mac": "pnpm with-env electron-vite build && electron-builder --mac",
     "package:linux": "pnpm with-env electron-vite build && electron-builder --linux",
+    "postinstall": "install-electron",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "with-env": "dotenv -e ../../../.env --"
   },
@@ -34,20 +35,20 @@
     "effect": "catalog:",
     "libpgs": "^0.9.0",
     "lucide-react": "^1.91.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.7",
-    "@types/node": "^22.15.21",
-    "@types/react": "^19.1.5",
-    "@types/react-dom": "^19.1.5",
-    "@vitejs/plugin-react": "^4.5.0",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "electron": "catalog:",
     "electron-builder": "^26.18.0",
-    "electron-vite": "^3.1.0",
-    "tailwindcss": "^4.1.7",
+    "electron-vite": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vite": "^6.3.5"
+    "vite": "catalog:"
   }
 }

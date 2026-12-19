@@ -1,6 +1,6 @@
 packages:
-  - 'apps/*'
-  - 'packages/*'
+  - "apps/*"
+  - "packages/*"
 
 allowBuilds:
   electron: true
@@ -10,16 +10,19 @@ allowBuilds:
 
 catalog:
   "@types/node": ~26.6.12
+  "@types/react": ~19.3.0
+  "@types/react-dom": ~19.3.0
+  "@types/ws": 8.18.2
+  "@vitejs/plugin-react": 6.3.1
   effect: 4.2.1
-  electron: 36.3.1
-  typescript: 5.8.3
-
-minimumReleaseAgeExclude:
-  - '@turbo/darwin-64@2.11.15'
-  - '@turbo/darwin-arm64@2.11.15'
-  - '@turbo/gen@2.11.15'
-  - '@turbo/linux-64@2.11.15'
-  - '@turbo/linux-arm64@2.11.15'
-  - '@turbo/windows-64@2.11.15'
-  - '@turbo/windows-arm64@2.11.15'
-  - turbo@2.11.15
+  electron: 45.8.0
+  electron-vite: 6.0.0
+  oxfmt: 0.83.0
+  oxlint: 1.98.0
+  oxlint-tsgolint: 7.0.2009
+  react: 19.3.1
+  react-dom: 19.3.1
+  tailwindcss: 4.3.5
+  typescript: 7.0.2
+  vite: 8.4.4
+  vite-plus: 1.11.0
