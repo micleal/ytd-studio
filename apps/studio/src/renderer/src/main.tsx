@@ -5,7 +5,11 @@ import { AboutWindow } from "./windows/AboutWindow";
 import { PlayerWindow } from "./windows/PlayerWindow";
 import { SettingsWindow } from "./windows/SettingsWindow";
 import { TrayPopover } from "./components/TrayPopover";
-import "./globals.css";
+import "@ytd/ui/globals.css";
+
+if (import.meta.env.DEV) {
+  await import("@ytd/ui/globals.dev.css");
+}
 
 const windowParam = new URLSearchParams(window.location.search).get("window");
 

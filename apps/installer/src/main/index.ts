@@ -1,4 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeImage,
+  shell,
+} from "electron";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Layer, ManagedRuntime } from "effect";
@@ -15,6 +22,16 @@ const InstallerServiceLive = makeInstallerServiceLive(getResourcesDir);
 const AppLayer = Layer.mergeAll(InstallerServiceLive);
 const runtime = ManagedRuntime.make(AppLayer);
 
+const config = await runtime.runPromise(
+  InstallerService.use((svc) => svc.getConfig),
+);
+
+const IS_DEV = !app.isPackaged;
+const APP_INSTALLER = config.productName;
+export const APP_TITLE = IS_DEV
+  ? `YTD ${APP_INSTALLER} installer}`
+  : `YTD ${APP_INSTALLER} installer} [DEV]`;
+
 let installerWindow: BrowserWindow | null = null;
 
 function resolveAppIconPath(): string | undefined {
@@ -25,6 +42,25 @@ function resolveAppIconPath(): string | undefined {
   return candidates.find((candidate) => existsSync(candidate));
 }
 
+function tintDevIcon(image: Electron.NativeImage): Electron.NativeImage {
+  if (!IS_DEV || image.isEmpty()) return image;
+  const { width, height } = image.getSize();
+  const bitmap = image.toBitmap();
+  for (let i = 0; i < bitmap.length; i += 4) {
+    const alpha = bitmap[i + 3]! / 255;
+    const blue = bitmap[i];
+    const green = bitmap[i + 1];
+    const red = bitmap[i + 2];
+    if (red! > green! * 1.2 && red! > blue! * 1.2) {
+      const shade = red! / 255;
+      bitmap[i] = Math.round(0xf8 * shade * alpha); // B
+      bitmap[i + 1] = Math.round(0xbd * shade * alpha); // G
+      bitmap[i + 2] = Math.round(0x38 * shade * alpha); // R
+    }
+  }
+  return nativeImage.createFromBitmap(bitmap, { width, height });
+}
+
 async function createInstallerWindow(): Promise<void> {
   if (installerWindow && !installerWindow.isDestroyed()) {
     if (installerWindow.isMinimized()) installerWindow.restore();
@@ -32,8 +68,6 @@ async function createInstallerWindow(): Promise<void> {
     installerWindow.focus();
     return;
   }
-
-  const config = await runtime.runPromise(InstallerService.use((svc) => svc.getConfig));
 
   const iconPath = resolveAppIconPath();
 
@@ -47,8 +81,10 @@ async function createInstallerWindow(): Promise<void> {
     titleBarStyle: "hidden",
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: `Instalador ${config.productName}`,
-    ...(iconPath ? { icon: nativeImage.createFromPath(iconPath) } : {}),
+    title: `Instalador ${APP_TITLE}`,
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -104,7 +140,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle(
     "installer:pick-directory",
     async (event, currentPath: string): Promise<string | null> => {
-      const win = BrowserWindow.fromWebContents(event.sender) ?? installerWindow;
+      const win =
+        BrowserWindow.fromWebContents(event.sender) ?? installerWindow;
       const options: Electron.OpenDialogOptions = {
         title: "Selecionar Pasta de Instalação",
         defaultPath: currentPath,
@@ -118,21 +155,33 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle("installer:start", async (event, options: InstallOptions): Promise<void> => {
-    await runtime.runPromise(
-      InstallerService.use((svc) =>
-        svc.runInstall(options, (progress) => {
-          if (!event.sender.isDestroyed()) {
-            event.sender.send("installer:progress", progress);
-          }
-        }),
-      ),
-    );
-  });
+  ipcMain.handle(
+    "installer:start",
+    async (event, options: InstallOptions): Promise<void> => {
+      await runtime.runPromise(
+        InstallerService.use((svc) =>
+          svc.runInstall(options, (progress) => {
+            if (!event.sender.isDestroyed()) {
+              event.sender.send("installer:progress", progress);
+            }
+          }),
+        ),
+      );
+    },
+  );
 
-  ipcMain.handle("installer:launch-app", async (_event, installDir: string): Promise<void> => {
-    await runtime.runPromise(InstallerService.use((svc) => svc.launchInstalledApp(installDir)));
-    app.quit();
+  ipcMain.handle(
+    "installer:launch-app",
+    async (_event, installDir: string): Promise<void> => {
+      await runtime.runPromise(
+        InstallerService.use((svc) => svc.launchInstalledApp(installDir)),
+      );
+      app.quit();
+    },
+  );
+
+  ipcMain.handle("app:get-title", (_event) => {
+    return APP_TITLE;
   });
 }
 

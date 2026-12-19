@@ -1,5 +1,4 @@
 import logo from "../../../../resources/icon.png";
-import appConfig from "../../../../resources/app-config.json";
 import { Minus, Square, X } from "lucide-react";
 
 export function TitleBar({
@@ -18,7 +17,7 @@ export function TitleBar({
           <img src={logo} />
         </div>
         <span className="truncate text-xs font-medium text-foreground">
-          {appConfig.productName} Installer
+          {void window.api.getAppTitle()}
         </span>
       </div>
       <div className="app-no-drag ml-2 flex h-full shrink-0 items-center">
