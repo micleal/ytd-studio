@@ -16,6 +16,7 @@ import {
   type PlayerWindowApi,
   type PlaylistLoopMode,
   type SubtitleColor,
+  type TaskbarProgressMode,
 } from "@ytd/shared";
 import { Player } from "./Player";
 import { PlayerAudioView } from "./PlayerAudioView";
@@ -66,6 +67,7 @@ export function MediaPlayerView({
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [transcodeStartOffset, setTranscodeStartOffset] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
@@ -126,6 +128,10 @@ export function MediaPlayerView({
   const seekPreviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const seekPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const subtitleRequestIdRef = useRef(0);
+  const lastTaskbarProgressRef = useRef<{
+    progress: number;
+    mode: TaskbarProgressMode;
+  } | null>(null);
 
   const formattedAppTitle = `${appTitle}${isDev ? " [DEV]" : ""}`;
   const fallbackPlayerTitle =
@@ -134,6 +140,40 @@ export function MediaPlayerView({
   useEffect(() => {
     activePlaylistRef.current = activePlaylist;
   }, [activePlaylist]);
+
+  useEffect(() => {
+    const setTaskbarProgress = api.setTaskbarProgress;
+    if (!setTaskbarProgress) return;
+
+    let progress = -1;
+    let mode: TaskbarProgressMode = "none";
+
+    if (playbackError) {
+      progress = 1;
+      mode = "error";
+    } else if (media && Number.isFinite(duration) && duration > 0) {
+      const ratio = Math.min(1, Math.max(0, currentTime / duration));
+      progress = Math.round(ratio * 200) / 200;
+      mode = isPlaying ? "normal" : "paused";
+    }
+
+    const prev = lastTaskbarProgressRef.current;
+    if (prev && prev.progress === progress && prev.mode === mode) {
+      return;
+    }
+
+    lastTaskbarProgressRef.current = { progress, mode };
+    void setTaskbarProgress(progress, mode);
+  }, [api.setTaskbarProgress, media, playbackError, duration, currentTime, isPlaying]);
+
+  useEffect(() => {
+    const setTaskbarProgress = api.setTaskbarProgress;
+    return () => {
+      if (setTaskbarProgress) {
+        void setTaskbarProgress(-1, "none");
+      }
+    };
+  }, [api.setTaskbarProgress]);
 
   const loadSubtitlesForMedia = useCallback(
     async (nextMedia: PlayerMediaState | null) => {
@@ -174,6 +214,7 @@ export function MediaPlayerView({
     setIsBuffering(false);
     setCurrentTime(0);
     setDuration(0);
+    setTranscodeStartOffset(0);
     setBufferedEnd(0);
     setActiveMenu(null);
   }, []);
@@ -206,6 +247,9 @@ export function MediaPlayerView({
         ]);
 
       setMedia(initialMedia);
+      if (initialMedia?.transcoded && initialMedia.duration) {
+        setDuration(initialMedia.duration);
+      }
       setPlaylists(savedPlaylists);
       setTheme(settings.theme);
       setSubtitleFontSize(settings.subtitleFontSize);
@@ -228,6 +272,9 @@ export function MediaPlayerView({
     const unsubscribeMedia = api.onPlayerMediaChanged((nextMedia) => {
       resetPlaybackState();
       setMedia(nextMedia);
+      if (nextMedia.transcoded && nextMedia.duration) {
+        setDuration(nextMedia.duration);
+      }
       document.title = nextMedia.title
         ? `${nextMedia.title} — ${formattedAppTitle}`
         : fallbackPlayerTitle;
@@ -384,7 +431,8 @@ export function MediaPlayerView({
   );
 
   useEffect(() => {
-    if (!media || media.mode === "audio" || !media.exists) return;
+    if (!media || media.mode === "audio" || !media.exists || media.transcoded)
+      return;
 
     const video = document.createElement("video");
     video.muted = true;
@@ -460,20 +508,44 @@ export function MediaPlayerView({
     bumpControlsVisibility();
   }, [bumpControlsVisibility]);
 
+  const activeVideoSrc = useMemo(() => {
+    if (!media) return "";
+    if (!media.transcoded || transcodeStartOffset <= 0) {
+      return media.mediaUrl;
+    }
+    return `${media.mediaUrl}&start=${transcodeStartOffset.toFixed(3)}`;
+  }, [media, transcodeStartOffset]);
+
+  const seekToTime = useCallback(
+    (rawTime: number) => {
+      const maxTime =
+        media?.transcoded && media.duration
+          ? media.duration
+          : Number.isFinite(mediaRef.current?.duration)
+            ? (mediaRef.current?.duration ?? duration)
+            : duration;
+      const next = Math.min(Math.max(0, rawTime), maxTime);
+      if (media?.transcoded) {
+        setIsBuffering(true);
+        setCurrentTime(next);
+        setBufferedEnd(next);
+        setTranscodeStartOffset(next);
+        return;
+      }
+      if (mediaRef.current) {
+        mediaRef.current.currentTime = next;
+        setCurrentTime(next);
+      }
+    },
+    [duration, media],
+  );
+
   const seekBy = useCallback(
     (deltaSeconds: number) => {
-      const el = mediaRef.current;
-      if (!el) return;
-      const maxTime = Number.isFinite(el.duration) ? el.duration : duration;
-      const next = Math.min(
-        Math.max(0, el.currentTime + deltaSeconds),
-        maxTime,
-      );
-      el.currentTime = next;
-      setCurrentTime(next);
+      seekToTime(currentTime + deltaSeconds);
       bumpControlsVisibility();
     },
-    [bumpControlsVisibility, duration],
+    [bumpControlsVisibility, currentTime, seekToTime],
   );
 
   const toggleMute = useCallback(() => {
@@ -623,17 +695,23 @@ export function MediaPlayerView({
   );
 
   const handleMediaEnded = useCallback(() => {
-    if (loopMode === "one" && mediaRef.current) {
-      mediaRef.current.currentTime = 0;
-      void mediaRef.current.play();
-      return;
+    if (loopMode === "one") {
+      if (media?.transcoded) {
+        seekToTime(0);
+        return;
+      }
+      if (mediaRef.current) {
+        mediaRef.current.currentTime = 0;
+        void mediaRef.current.play();
+        return;
+      }
     }
     if (hasNextTrack) {
       playAdjacentTrack(1);
       return;
     }
     setIsPlaying(false);
-  }, [hasNextTrack, loopMode, playAdjacentTrack]);
+  }, [hasNextTrack, loopMode, media?.transcoded, playAdjacentTrack, seekToTime]);
 
   const persistIfSaved = useCallback(
     async (nextPlaylist: PlayerMediaPlaylist) => {
@@ -825,10 +903,7 @@ export function MediaPlayerView({
     }
     setIsDraggingSeek(false);
     setSeekPreviewTime(null);
-    if (mediaRef.current) {
-      mediaRef.current.currentTime = time;
-      setCurrentTime(time);
-    }
+    seekToTime(time);
   };
 
   const handleVideoSurfaceClick = () => {
@@ -1114,6 +1189,7 @@ export function MediaPlayerView({
           <>
             <Player
               media={media}
+              src={activeVideoSrc}
               activeSubtitleTrack={activeSubtitleTrack}
               volume={volume}
               muted={isMuted}
@@ -1137,10 +1213,24 @@ export function MediaPlayerView({
                 setIsPlaying(true);
               }}
               onCanPlay={() => setIsBuffering(false)}
-              onLoadedMetadata={(video) => setDuration(video.duration || 0)}
-              onTimeUpdate={setCurrentTime}
+              onLoadedMetadata={(video) => {
+                if (media.transcoded && media.duration) {
+                  setDuration(media.duration);
+                } else if (Number.isFinite(video.duration)) {
+                  setDuration(video.duration || 0);
+                }
+              }}
+              onTimeUpdate={(time) =>
+                setCurrentTime(
+                  media.transcoded ? transcodeStartOffset + time : time,
+                )
+              }
               onProgress={(end) => {
-                if (end !== null) setBufferedEnd(end);
+                if (end !== null) {
+                  setBufferedEnd(
+                    media.transcoded ? transcodeStartOffset + end : end,
+                  );
+                }
               }}
               onEnded={handleMediaEnded}
               onError={() =>

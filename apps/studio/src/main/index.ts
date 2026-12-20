@@ -31,6 +31,7 @@ import type {
   PlayerMediaState,
   PlayerSubtitleTrack,
   StartDownloadPayload,
+  TaskbarProgressMode,
 } from "@ytd/shared";
 import {
   PlaylistService,
@@ -109,6 +110,7 @@ let launchAtStartup = false;
 let pendingOpenSettings = false;
 let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
+let lastMainProgressKey = "";
 let currentPlayerMedia: PlayerMediaState | null = null;
 
 const allowedMediaPaths = new Set<string>();
@@ -198,8 +200,48 @@ function updateTrayTooltip(): void {
   }
 }
 
+function updateMainWindowTaskbarProgress(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const active = trayStore
+    .getAll()
+    .filter(
+      (item) =>
+        item.status === "queued" ||
+        item.status === "downloading" ||
+        item.status === "post-processing",
+    );
+
+  let progress = -1;
+  let mode: TaskbarProgressMode = "none";
+
+  if (active.length > 0) {
+    const hasDownloading = active.some((item) => item.status === "downloading");
+    const hasPostProcessing = active.some((item) => item.status === "post-processing");
+
+    if (hasPostProcessing && !hasDownloading) {
+      progress = 2;
+      mode = "indeterminate";
+    } else {
+      const average =
+        active.reduce((sum, item) => sum + Math.min(100, Math.max(0, item.progress)), 0) /
+        active.length /
+        100;
+      progress = Math.round(average * 200) / 200;
+      mode = "normal";
+    }
+  }
+
+  const nextKey = `${mode}:${progress}`;
+  if (nextKey === lastMainProgressKey) return;
+  lastMainProgressKey = nextKey;
+
+  mainWindow.setProgressBar(progress, { mode });
+}
+
 function broadcastTrayDownloads(): void {
   updateTrayTooltip();
+  updateMainWindowTaskbarProgress();
   if (trayWindow && !trayWindow.isDestroyed()) {
     trayWindow.webContents.send("tray:downloads-updated", trayStore.getAll());
   }
@@ -944,6 +986,17 @@ function registerIpcHandlers(): void {
     const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
     win?.close();
   });
+
+  ipcMain.handle(
+    "window:set-progress-bar",
+    (event, progress: number, mode: TaskbarProgressMode = "normal") => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!win || win.isDestroyed()) return;
+      const clampedProgress =
+        mode === "none" ? -1 : mode === "indeterminate" ? 2 : Math.min(1, Math.max(0, progress));
+      win.setProgressBar(clampedProgress, { mode });
+    },
+  );
 
   ipcMain.handle("tray:get-downloads", () => trayStore.getAll());
 

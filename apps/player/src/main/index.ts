@@ -22,6 +22,7 @@ import {
   type PlayerMediaState,
   type PlayerSettings,
   type PlayerSubtitleTrack,
+  type TaskbarProgressMode,
 } from "@ytd/shared";
 import {
   PlayerSettingsService,
@@ -305,6 +306,17 @@ function registerIpcHandlers(): void {
     const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
     win?.close();
   });
+
+  ipcMain.handle(
+    "window:set-progress-bar",
+    (event, progress: number, mode: TaskbarProgressMode = "normal") => {
+      const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
+      if (!win || win.isDestroyed()) return;
+      const clampedProgress =
+        mode === "none" ? -1 : mode === "indeterminate" ? 2 : Math.min(1, Math.max(0, progress));
+      win.setProgressBar(clampedProgress, { mode });
+    },
+  );
 
   ipcMain.handle(
     "player:start",

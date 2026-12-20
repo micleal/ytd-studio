@@ -11,6 +11,7 @@ import type {
   VideoMetadata,
   MediaPayload,
   PlayerMediaPlaylist,
+  TaskbarProgressMode,
 } from "@ytd/shared";
 
 export type MenuAction =
@@ -67,6 +68,8 @@ const api = {
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke("window:toggle-maximize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
+  setTaskbarProgress: (progress: number, mode?: TaskbarProgressMode): Promise<void> =>
+    ipcRenderer.invoke("window:set-progress-bar", progress, mode),
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
   ): (() => void) => {

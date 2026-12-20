@@ -1,9 +1,14 @@
 import { useRef, type SyntheticEvent } from "react";
-import type { PlayerMediaState, PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
+import type {
+  PlayerMediaState,
+  PlayerSubtitleTrack,
+  SubtitleColor,
+} from "@ytd/shared";
 import { SubtitleRenderer, SubtitleTrack } from "./Subtitles";
 
 interface PlayerProps {
   media: PlayerMediaState;
+  src?: string;
   activeSubtitleTrack: PlayerSubtitleTrack | null;
   volume: number;
   muted: boolean;
@@ -32,6 +37,7 @@ interface PlayerProps {
 
 export function Player({
   media,
+  src,
   activeSubtitleTrack,
   volume,
   muted,
@@ -67,15 +73,17 @@ export function Player({
     onLoadedMetadata(video);
   };
 
+  const videoSrc = src ?? media.mediaUrl;
+
   return (
     <>
       <video
-        key={media.mediaUrl}
+        key={videoSrc}
         ref={(video) => {
           videoRef.current = video;
           onElementChange(video);
         }}
-        src={media.mediaUrl}
+        src={videoSrc}
         autoPlay
         playsInline
         poster={media.thumbnail ?? undefined}
@@ -93,12 +101,17 @@ export function Player({
         }}
         onProgress={(event) => {
           const { buffered } = event.currentTarget;
-          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
+          onProgress(
+            buffered.length > 0 ? buffered.end(buffered.length - 1) : null,
+          );
         }}
         onEnded={onEnded}
         onError={onError}
       >
-        <SubtitleTrack track={activeSubtitleTrack} getSubtitleContent={getSubtitleContent} />
+        <SubtitleTrack
+          track={activeSubtitleTrack}
+          getSubtitleContent={getSubtitleContent}
+        />
       </video>
       <SubtitleRenderer
         track={activeSubtitleTrack}

@@ -196,6 +196,8 @@ export interface PlayerMediaState {
   thumbnail: string | null;
   mode: DownloadMode;
   exists: boolean;
+  duration?: number | null;
+  transcoded?: boolean;
 }
 
 export interface PlayerSubtitleTrack {

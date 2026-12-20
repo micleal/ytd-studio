@@ -15,6 +15,8 @@ export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 export type PlaylistLoopMode = "none" | "all" | "one";
 
+export type TaskbarProgressMode = "none" | "normal" | "indeterminate" | "error" | "paused";
+
 export interface WindowState {
   isMaximized: boolean;
   isFullScreen: boolean;
@@ -33,6 +35,7 @@ export interface PlayerWindowApi {
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<void>;
   closeWindow: () => Promise<void>;
+  setTaskbarProgress?: (progress: number, mode?: TaskbarProgressMode) => Promise<void>;
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
   ) => () => void;
@@ -58,6 +61,14 @@ export interface PlayerWindowApi {
 }
 
 export const AUDIO_EXTENSIONS = new Set([".mp3", ".m4a", ".aac", ".opus", ".ogg", ".flac", ".wav"]);
+
+export const TRANSCODE_VIDEO_EXTENSIONS = new Set([".avi"]);
+
+export function requiresTranscoding(filePath: string): boolean {
+  const dotIndex = filePath.lastIndexOf(".");
+  const ext = dotIndex >= 0 ? filePath.slice(dotIndex).toLowerCase() : "";
+  return TRANSCODE_VIDEO_EXTENSIONS.has(ext);
+}
 
 export const MEDIA_MIME_TYPES: Record<string, string> = {
   ".mp4": "video/mp4",

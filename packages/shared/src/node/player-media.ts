@@ -1,4 +1,4 @@
-import { execFile } from "child_process";
+import { execFile, spawn } from "child_process";
 import { createReadStream, existsSync, statSync } from "fs";
 import { stat } from "fs/promises";
 import { basename, extname, resolve } from "path";
@@ -9,6 +9,7 @@ import {
   MEDIA_MIME_TYPES,
   MEDIA_PROTOCOL,
   PLAYER_FILE_EXTENSIONS,
+  requiresTranscoding,
   resolveMediaMode,
 } from "../player";
 import { extractPgsSubtitleContent, extractWebVttContent } from "./subtitles";
@@ -147,6 +148,45 @@ export function getMediaFileFromArgs(args: readonly string[]): string | null {
   return null;
 }
 
+export function parseFfmpegDuration(stderr: string): number | null {
+  const match = /Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/.exec(stderr);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = Number(match[3]);
+  const total = hours * 3600 + minutes * 60 + seconds;
+  return Number.isFinite(total) && total > 0 ? total : null;
+}
+
+export async function probeMediaDuration(
+  filePath: string,
+  ffmpegBin: string,
+): Promise<number | null> {
+  const resolvedPath = resolve(filePath);
+  if (!existsSync(resolvedPath)) {
+    return null;
+  }
+
+  try {
+    const res = await execFileAsync(ffmpegBin, ["-hide_banner", "-i", resolvedPath], {
+      windowsHide: true,
+      timeout: 3000,
+      maxBuffer: 1024 * 1024,
+    });
+    return parseFfmpegDuration(res.stderr || "");
+  } catch (err) {
+    if (
+      err &&
+      typeof err === "object" &&
+      "stderr" in err &&
+      typeof (err as { stderr: unknown }).stderr === "string"
+    ) {
+      return parseFfmpegDuration((err as { stderr: string }).stderr);
+    }
+    return null;
+  }
+}
+
 export function buildPlayerMediaState(
   input: string | PlayerMediaPayload,
   allowedMediaPaths: Set<string>,
@@ -162,15 +202,18 @@ export function buildPlayerMediaState(
   }
 
   allowedMediaPaths.add(resolvedPath);
+  const mode = resolveMediaMode(resolvedPath, payload.mode);
+  const transcoded = mode === "video" && requiresTranscoding(resolvedPath);
 
   return {
     filePath: resolvedPath,
-    mediaUrl: `${mediaProtocol}://local/media?path=${encodeURIComponent(resolvedPath)}`,
+    mediaUrl: `${mediaProtocol}://local/media?path=${encodeURIComponent(resolvedPath)}${transcoded ? "&transcode=1" : ""}`,
     title: payload.title?.trim() || basename(resolvedPath),
     uploader: payload.uploader?.trim() || null,
     thumbnail: payload.thumbnail ?? null,
-    mode: resolveMediaMode(resolvedPath, payload.mode),
+    mode,
     exists,
+    ...(transcoded ? { transcoded: true } : {}),
   };
 }
 
@@ -186,16 +229,29 @@ export async function resolvePlayerMediaState(
   const hasExplicitTitle = Boolean(payload.title?.trim());
   const hasExplicitUploader = Boolean(payload.uploader?.trim());
 
-  if (!baseState.exists || (hasExplicitTitle && hasExplicitUploader)) {
+  if (!baseState.exists) {
     return baseState;
   }
 
-  const embedded = await readEmbeddedMediaMetadata(baseState.filePath, ffmpegBin);
+  const needsMetadata = !(hasExplicitTitle && hasExplicitUploader);
+  const needsDuration = Boolean(baseState.transcoded);
+
+  if (!needsMetadata && !needsDuration) {
+    return baseState;
+  }
+
+  const [embedded, duration] = await Promise.all([
+    needsMetadata
+      ? readEmbeddedMediaMetadata(baseState.filePath, ffmpegBin)
+      : Promise.resolve({ title: null, uploader: null }),
+    needsDuration ? probeMediaDuration(baseState.filePath, ffmpegBin) : Promise.resolve(null),
+  ]);
 
   return {
     ...baseState,
     title: hasExplicitTitle ? baseState.title : embedded.title || baseState.title,
     uploader: hasExplicitUploader ? baseState.uploader : embedded.uploader || baseState.uploader,
+    ...(needsDuration ? { duration } : {}),
   };
 }
 
@@ -292,6 +348,125 @@ export function createMediaProtocolHandler({
 
     if (!fileStat.isFile()) {
       return new Response("Not Found", { status: 404 });
+    }
+
+    if (parsed.searchParams.get("transcode") === "1") {
+      if (request.method === "HEAD") {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            "Content-Type": "video/mp4",
+            "Accept-Ranges": "none",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      const startParam = Number(parsed.searchParams.get("start") ?? "0");
+      const startSeconds = Number.isFinite(startParam) && startParam > 0 ? startParam : 0;
+      const ffmpegBin = await getFfmpegBin();
+      const args = [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        ...(startSeconds > 0 ? ["-ss", startSeconds.toFixed(3)] : []),
+        "-i",
+        resolvedPath,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0?",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-tune",
+        "zerolatency",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-ac",
+        "2",
+        "-movflags",
+        "frag_keyframe+empty_moov+default_base_moof",
+        "-f",
+        "mp4",
+        "pipe:1",
+      ];
+
+      const ffmpegProc = spawn(ffmpegBin, args, {
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+
+      let killed = false;
+      const stopProcess = () => {
+        if (killed) return;
+        killed = true;
+        if (!ffmpegProc.killed) {
+          ffmpegProc.kill();
+        }
+      };
+
+      request.signal.addEventListener("abort", stopProcess, { once: true });
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          let closed = false;
+          const closeStream = () => {
+            if (closed) return;
+            closed = true;
+            request.signal.removeEventListener("abort", stopProcess);
+            try {
+              controller.close();
+            } catch {
+              // Ignore if already closed or cancelled
+            }
+          };
+
+          ffmpegProc.stdout.on("data", (chunk: Buffer) => {
+            if (closed) return;
+            try {
+              controller.enqueue(new Uint8Array(chunk));
+            } catch {
+              stopProcess();
+              closeStream();
+            }
+          });
+
+          ffmpegProc.stdout.once("end", closeStream);
+          ffmpegProc.stdout.once("error", () => {
+            stopProcess();
+            closeStream();
+          });
+          ffmpegProc.once("error", (err) => {
+            if (closed) return;
+            closed = true;
+            request.signal.removeEventListener("abort", stopProcess);
+            try {
+              controller.error(err);
+            } catch {
+              // Ignore if already closed or cancelled
+            }
+          });
+          ffmpegProc.once("close", closeStream);
+        },
+        cancel() {
+          stopProcess();
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "video/mp4",
+          "Accept-Ranges": "none",
+          "Cache-Control": "no-store",
+        },
+      });
     }
 
     const totalSize = fileStat.size;

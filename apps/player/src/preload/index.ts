@@ -8,6 +8,7 @@ import type {
   PlayerSettings,
   PlayerSubtitleTrack,
   PlayerWindowApi,
+  TaskbarProgressMode,
   WindowState,
 } from "@ytd/shared";
 
@@ -16,6 +17,8 @@ const api = {
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke("window:toggle-maximize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
+  setTaskbarProgress: (progress: number, mode?: TaskbarProgressMode): Promise<void> =>
+    ipcRenderer.invoke("window:set-progress-bar", progress, mode),
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
   ): (() => void) => {

@@ -8,8 +8,14 @@ interface SubtitleTrackProps {
   getSubtitleContent: (trackId: string) => Promise<string | null>;
 }
 
-export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps) {
-  const [loadedTrack, setLoadedTrack] = useState<{ id: string; src: string } | null>(null);
+export function SubtitleTrack({
+  track,
+  getSubtitleContent,
+}: SubtitleTrackProps) {
+  const [loadedTrack, setLoadedTrack] = useState<{
+    id: string;
+    src: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!track || track.format === "pgs") {
@@ -20,7 +26,9 @@ export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps)
     let cancelled = false;
     void getSubtitleContent(track.id).then((content) => {
       if (cancelled || !content) return;
-      objectUrl = URL.createObjectURL(new Blob([content], { type: "text/vtt" }));
+      objectUrl = URL.createObjectURL(
+        new Blob([content], { type: "text/vtt" }),
+      );
       setLoadedTrack({ id: track.id, src: objectUrl });
     });
     return () => {
@@ -82,7 +90,9 @@ export function SubtitleRenderer({
 
       const activeTrack =
         tracks.find(
-          (candidate) => candidate.label === track.label && candidate.language === track.language,
+          (candidate) =>
+            candidate.label === track.label &&
+            candidate.language === track.language,
         ) ?? tracks[tracks.length - 1];
       if (!activeTrack) return;
 
@@ -99,7 +109,8 @@ export function SubtitleRenderer({
       };
 
       activeTrack.addEventListener("cuechange", updateCue);
-      removeCueListener = () => activeTrack.removeEventListener("cuechange", updateCue);
+      removeCueListener = () =>
+        activeTrack.removeEventListener("cuechange", updateCue);
       updateCue();
     };
 
@@ -168,7 +179,9 @@ export function SubtitleRenderer({
         bottom: bottomOffset + (controlsVisible ? 80 : 0),
         fontSize,
         color: subtitleColor === "yellow" ? "#fde047" : "#fff",
-        textShadow: backgroundEnabled ? undefined : "0 1px 2px #000, 0 0 4px #000, 0 0 8px #000",
+        textShadow: backgroundEnabled
+          ? undefined
+          : "0 1px 2px #000, 0 0 4px #000, 0 0 8px #000",
       }}
       aria-live="off"
     >
