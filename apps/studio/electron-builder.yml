@@ -1,0 +1,88 @@
+appId: com.ytdstudio.app
+productName: YTD Studio
+copyright: Copyright © 2026 YTD Studio
+directories:
+  buildResources: build
+  output: ../../dist/YTD Studio
+asar: true
+npmRebuild: false
+nodeGypRebuild: false
+files:
+  - out/**/*
+  - resources/**/*
+  - "!node_modules/**/*"
+  - "!**/*.map"
+win:
+  executableName: YTD Studio
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+fileAssociations:
+  - ext: mp4
+    name: MPEG-4 Video
+    description: MPEG-4 video
+    role: viewer
+  - ext: m4v
+    name: MPEG-4 Video
+    description: MPEG-4 video
+    role: viewer
+  - ext: webm
+    name: WebM Video
+    description: WebM video
+    role: viewer
+  - ext: mkv
+    name: Matroska Video
+    description: Matroska video
+    role: viewer
+  - ext: mov
+    name: QuickTime Video
+    description: QuickTime video
+    role: viewer
+  - ext: avi
+    name: AVI Video
+    description: AVI video
+    role: viewer
+nsis:
+  artifactName: YTD-Studio-Setup-${version}-${arch}.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: YTD Studio
+  uninstallDisplayName: YTD Studio
+  installerSidebar: build/nsis-sidebar.bmp
+  uninstallerSidebar: build/nsis-sidebar.bmp
+  include: ../../scripts/installer.nsh
+portable:
+  artifactName: YTD-Studio-Portable-${version}-${arch}.${ext}
+mac:
+  category: public.app-category.utilities
+  icon: build/icon.png
+  artifactName: YTD-Studio-${version}-${arch}.${ext}
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+linux:
+  category: AudioVideo
+  icon: build/icon.png
+  artifactName: YTD-Studio-${version}-${arch}.${ext}
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64

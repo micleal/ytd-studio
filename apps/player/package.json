@@ -1,0 +1,61 @@
+{
+  "name": "@ytd/player",
+  "displayName": "YTD Player (Alpha)",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A simple and easy media player with Electron, Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Effect",
+  "license": "MIT",
+  "author": {
+    "name": "Michael A L Costa",
+    "email": "contact@micleal.dev",
+    "url": "https://micleal.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/micleal/yt-dlp-app"
+  },
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "pnpm with-env electron-vite dev --watch",
+    "build": "pnpm with-env electron-vite build",
+    "preview": "pnpm with-env electron-vite preview",
+    "package": "pnpm with-env electron-vite build && electron-builder",
+    "package:dir": "pnpm with-env electron-vite build && electron-builder --dir",
+    "package:win": "pnpm with-env electron-vite build && electron-builder --win",
+    "package:mac": "pnpm with-env electron-vite build && electron-builder --mac",
+    "package:linux": "pnpm with-env electron-vite build && electron-builder --linux",
+    "postinstall": "install-electron",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "with-env": "dotenv -e ../../../.env --"
+  },
+  "dependencies": {
+    "@t3-oss/env-core": "^0.13.11",
+    "@ytd/shared": "workspace:*",
+    "@ytd/ui": "workspace:*",
+    "effect": "catalog:",
+    "libpgs": "^0.9.0",
+    "lucide-react": "^1.91.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@ytd/oxfmt": "workspace:*",
+    "@ytd/oxlint": "workspace:*",
+    "@ytd/tsconfig": "workspace:*",
+    "electron": "catalog:",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "productName": "YTD Player"
+}

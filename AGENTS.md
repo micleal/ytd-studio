@@ -1,11 +1,65 @@
 # YTD Studio
 
-YTD Studio is minimal user friendly GUI to download videos from a bunch of sites. It uses yt-dlp and FFmpeg under the hood. It comes with a web player for watch without needing a external app.
+YTD Studio is a minimal, user-friendly desktop GUI for downloading videos from many sites. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org/) under the hood and includes a built-in web player, so users can watch downloads without an external app.
 
-## Coding Patterns
+## Project Overview
 
-1. **Components:** Components should follow PascalCase naming. e.g.: `NativePlayer.tsx`
-2. Windows should be add to `renderer\src\windows`. Also should always end with `Window`, e.g.: `PlayerWindow.tsx`
-3. If possible, keep the componets atomics, do not create the whole window/component a single function.
-4. **Imports:** Use `import type` for type-only imports
-5. **Canonical CSS Classes:** Use Tailwindcss canonical classes.
+- **Type:** Monorepo. Every app is an Electron app built with `electron-vite`.
+- **Main app:** `apps/studio`
+- **Shared configs:**
+  - `tooling/typescript`: shared `tsconfig` bases (`base.json`, `compiled-package.json`, `react.json`, `nextjs.json`)
+  - `tooling/oxlint`: shared Oxlint configs (`base.ts`, `react.ts`, `nextjs.ts`, `vite.ts`)
+- **Language:** TypeScript 7
+
+## Project Structure
+
+- `renderer/src/windows/`: application windows (one file per window)
+- `renderer/src/components/`: reusable UI components
+
+> Note: Paths above are relative to the app root (e.g. `apps/studio`). Adjust if the layout changes.
+
+## Coding Guidelines
+
+### Components
+
+1. **Naming:** Use PascalCase for component files and names. Example: `NativePlayer.tsx`.
+2. **Keep components atomic:** Split UI into small, focused components. Do not build a whole window or screen as one large function.
+
+### Windows
+
+1. **Location:** Windows live in `renderer/src/windows/`.
+2. **Naming:** Window components must end with `Window`. Example: `PlayerWindow.tsx`.
+
+### Imports
+
+1. **Type-only imports:** Use `import type` for anything that is only a type.
+
+   ```ts
+   import type { VideoInfo } from "./types";
+   ```
+
+2. **Node.js built-ins:** Always use the `node:` prefix.
+
+   ```ts
+   import fs from "node:fs";
+   ```
+
+### Styling
+
+1. **Tailwind CSS:** Use Tailwind's canonical utility classes. Avoid arbitrary values and custom CSS when a utility exists.
+
+### Dependencies and APIs
+
+1. **Avoid deprecated APIs:** Do not use deprecated code. Make an exception only when removing it would require a large restructuring, and leave a comment explaining why.
+
+## Configuration Rules
+
+- **TypeScript:** Apps must extend the shared configs in `tooling/typescript` instead of defining their own options. Keep per-app `tsconfig*.json` files minimal (only paths, `include` and `references`).
+- **Linting:** Use the shared configs in `tooling/oxlint`. Do not duplicate rules in individual apps.
+
+## Notes for AI Agents
+
+- Follow the guidelines above in all new and modified code.
+- Before creating a new component, check whether a similar one already exists.
+- Match the style of the surrounding code when editing existing files.
+- Do not edit shared configs in `tooling/` unless the task asks for it.

@@ -1,14 +1,32 @@
 {
-  "name": "yt-dlp-app-monorepo",
+  "name": "@ytd/apps",
   "private": true,
   "scripts": {
-    "dev": "turbo run dev --filter=@ytd/desktop",
+    "dev": "turbo run dev",
+    "dev:installer": "turbo run dev --filter=@ytd/installer",
+    "dev:player": "turbo run dev --filter=@ytd/player",
+    "dev:studio": "turbo run dev --filter=@ytd/studio",
     "build": "turbo run build",
-    "package": "turbo run build && pnpm --filter @ytd/desktop package",
-    "package:dir": "turbo run build && pnpm --filter @ytd/desktop package:dir",
-    "package:win": "turbo run build && pnpm --filter @ytd/desktop package:win",
-    "package:mac": "turbo run build && pnpm --filter @ytd/desktop package:mac",
-    "package:linux": "turbo run build && pnpm --filter @ytd/desktop package:linux",
+    "build:studio": "turbo run build --filter=@ytd/studio",
+    "build:player": "turbo run build --filter=@ytd/player",
+    "build:installer": "node scripts/build-installer.ts player && node scripts/build-installer.ts studio",
+    "build:installer:player": "node scripts/build-installer.ts player",
+    "build:installer:studio": "node scripts/build-installer.ts studio",
+    "package": "turbo run package",
+    "package:dir": "turbo run package:dir",
+    "package:win": "turbo run package:win",
+    "package:mac": "turbo run package:mac",
+    "package:linux": "turbo run package:linux",
+    "package:studio": "turbo run package --filter=@ytd/studio",
+    "package:studio:dir": "turbo run package:dir --filter=@ytd/studio",
+    "package:studio:win": "turbo run package:win --filter=@ytd/studio",
+    "package:studio:mac": "turbo run package:mac --filter=@ytd/studio",
+    "package:studio:linux": "turbo run package:linux --filter=@ytd/studio",
+    "package:player": "turbo run package --filter=@ytd/player",
+    "package:player:dir": "turbo run package:dir --filter=@ytd/player",
+    "package:player:win": "turbo run package:win --filter=@ytd/player",
+    "package:player:mac": "turbo run package:mac --filter=@ytd/player",
+    "package:player:linux": "turbo run package:linux --filter=@ytd/player",
     "typecheck": "turbo run typecheck",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
@@ -16,10 +34,17 @@
     "format:check": "oxfmt --check ."
   },
   "devDependencies": {
+    "@turbo/gen": "^2.11.15",
+    "dotenv-cli": "^11.1.0",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
-    "turbo": "^2.11.13",
-    "typescript": "^5.8.3"
+    "turbo": "^2.11.17",
+    "typescript": "^5.8.3",
+    "yaml": "^2.9.1"
   },
-  "packageManager": "pnpm@12.18.0"
+  "engines": {
+    "node": "26.15.0",
+    "pnpm": "12.29.0"
+  },
+  "packageManager": "pnpm@12.29.0"
 }

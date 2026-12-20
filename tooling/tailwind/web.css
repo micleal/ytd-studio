@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "./theme.css";
+@custom-variant dark (&:is(.dark *));
+@source "../../apps/web/**/*.{ts,tsx}";
+@source "../../packages/ui/src/**/*.{ts,tsx}";
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

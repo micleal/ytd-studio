@@ -1,0 +1,14 @@
+{
+  "name": "@ytd/tailwind",
+  "private": true,
+  "exports": {
+    "./web.css": "./web.css",
+    "./web.dev.css": "./web.dev.css",
+    "./theme.css": "./theme.css",
+    "./theme.dev.css": "./theme.dev.css",
+    "./tokens.css": "./tokens.css"
+  },
+  "dependencies": {
+    "tailwindcss": "catalog:"
+  }
+}

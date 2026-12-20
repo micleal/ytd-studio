@@ -1,52 +1,62 @@
-import { Schema } from 'effect'
+import { Schema } from "effect";
 
-export const DownloadModeSchema = Schema.Literals(['video', 'audio'])
-export type DownloadMode = typeof DownloadModeSchema.Type
+export const DownloadModeSchema = Schema.Literals(["video", "audio"]);
+export type DownloadMode = typeof DownloadModeSchema.Type;
 
 export const VideoQualitySchema = Schema.Literals([
-  'best',
-  '2160',
-  '1440',
-  '1080',
-  '720',
-  '480',
-  '360'
-])
-export type VideoQuality = typeof VideoQualitySchema.Type
+  "best",
+  "2160",
+  "1440",
+  "1080",
+  "720",
+  "480",
+  "360",
+]);
+export type VideoQuality = typeof VideoQualitySchema.Type;
 
-export const VideoFormatSchema = Schema.Literals(['mp4', 'mkv', 'webm'])
-export type VideoFormat = typeof VideoFormatSchema.Type
+export const VideoFormatSchema = Schema.Literals(["mp4", "mkv", "webm"]);
+export type VideoFormat = typeof VideoFormatSchema.Type;
 
-export const AudioFormatSchema = Schema.Literals(['mp3', 'm4a', 'opus', 'flac', 'wav'])
-export type AudioFormat = typeof AudioFormatSchema.Type
+export const SubtitleSourceSchema = Schema.Literals(["write", "generated"]);
+export type SubtitleSource = typeof SubtitleSourceSchema.Type;
 
-export const AudioQualitySchema = Schema.Literals(['0', '320K', '192K', '128K'])
-export type AudioQuality = typeof AudioQualitySchema.Type
+export const SubtitleTrackSchema = Schema.Struct({
+  language: Schema.String,
+  label: Schema.String,
+  source: SubtitleSourceSchema,
+});
+export type SubtitleTrack = typeof SubtitleTrackSchema.Type;
 
-export const ThemeModeSchema = Schema.Literals(['system', 'dark', 'light'])
-export type ThemeMode = typeof ThemeModeSchema.Type
+export const AudioFormatSchema = Schema.Literals(["mp3", "m4a", "opus", "flac", "wav"]);
+export type AudioFormat = typeof AudioFormatSchema.Type;
+
+export const AudioQualitySchema = Schema.Literals(["0", "320K", "192K", "128K"]);
+export type AudioQuality = typeof AudioQualitySchema.Type;
+
+export const ThemeModeSchema = Schema.Literals(["system", "dark", "light"]);
+export type ThemeMode = typeof ThemeModeSchema.Type;
 
 export const CookiesBrowserSchema = Schema.Literals([
-  'none',
-  'brave',
-  'chrome',
-  'chromium',
-  'edge',
-  'firefox',
-  'opera',
-  'safari',
-  'vivaldi',
-  'whale'
-])
-export type CookiesBrowser = typeof CookiesBrowserSchema.Type
+  "none",
+  "brave",
+  "chrome",
+  "chromium",
+  "edge",
+  "firefox",
+  "opera",
+  "safari",
+  "vivaldi",
+  "whale",
+]);
+export type CookiesBrowser = typeof CookiesBrowserSchema.Type;
 
 export const BinaryStatusSchema = Schema.Struct({
   ytDlpAvailable: Schema.Boolean,
   ytDlpVersion: Schema.NullOr(Schema.String),
   ffmpegAvailable: Schema.Boolean,
-  ffmpegVersion: Schema.NullOr(Schema.String)
-})
-export type BinaryStatus = typeof BinaryStatusSchema.Type
+  ffmpegVersion: Schema.NullOr(Schema.String),
+});
+export type BinaryStatus = typeof BinaryStatusSchema.Type;
 
 export const VideoMetadataSchema = Schema.Struct({
   id: Schema.String,
@@ -59,9 +69,10 @@ export const VideoMetadataSchema = Schema.Struct({
   webpageUrl: Schema.String,
   extractor: Schema.String,
   isPlaylist: Schema.Boolean,
-  playlistCount: Schema.NullOr(Schema.Number)
-})
-export type VideoMetadata = typeof VideoMetadataSchema.Type
+  playlistCount: Schema.NullOr(Schema.Number),
+  subtitleTracks: Schema.Array(SubtitleTrackSchema),
+});
+export type VideoMetadata = typeof VideoMetadataSchema.Type;
 
 export const DownloadOptionsSchema = Schema.Struct({
   mode: DownloadModeSchema,
@@ -71,23 +82,24 @@ export const DownloadOptionsSchema = Schema.Struct({
   audioQuality: AudioQualitySchema,
   outputDir: Schema.String,
   embedSubtitles: Schema.Boolean,
+  subtitleTracks: Schema.optional(Schema.Array(SubtitleTrackSchema)),
   embedThumbnail: Schema.Boolean,
   embedMetadata: Schema.Boolean,
   sponsorBlock: Schema.Boolean,
   downloadPlaylist: Schema.Boolean,
-  customFileName: Schema.optional(Schema.String)
-})
-export type DownloadOptions = typeof DownloadOptionsSchema.Type
+  customFileName: Schema.optional(Schema.String),
+});
+export type DownloadOptions = typeof DownloadOptionsSchema.Type;
 
 export const DownloadStatusSchema = Schema.Literals([
-  'queued',
-  'downloading',
-  'post-processing',
-  'completed',
-  'error',
-  'cancelled'
-])
-export type DownloadStatus = typeof DownloadStatusSchema.Type
+  "queued",
+  "downloading",
+  "post-processing",
+  "completed",
+  "error",
+  "cancelled",
+]);
+export type DownloadStatus = typeof DownloadStatusSchema.Type;
 
 export const DownloadProgressEventSchema = Schema.Struct({
   id: Schema.String,
@@ -98,9 +110,9 @@ export const DownloadProgressEventSchema = Schema.Struct({
   totalSize: Schema.optional(Schema.String),
   filePath: Schema.optional(Schema.String),
   error: Schema.optional(Schema.String),
-  logLine: Schema.optional(Schema.String)
-})
-export type DownloadProgressEvent = typeof DownloadProgressEventSchema.Type
+  logLine: Schema.optional(Schema.String),
+});
+export type DownloadProgressEvent = typeof DownloadProgressEventSchema.Type;
 
 export const DownloadItemSchema = Schema.Struct({
   id: Schema.String,
@@ -119,15 +131,32 @@ export const DownloadItemSchema = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   logs: Schema.Array(Schema.String),
   createdAt: Schema.Number,
-  hidden: Schema.optional(Schema.Boolean)
-})
-export type DownloadItem = typeof DownloadItemSchema.Type
+  hidden: Schema.optional(Schema.Boolean),
+});
+export type DownloadItem = typeof DownloadItemSchema.Type;
+
+export const SubtitleColorSchema = Schema.Literals(["white", "yellow"]);
+export type SubtitleColor = typeof SubtitleColorSchema.Type;
+
+export const PlayerSettingsSchema = Schema.Struct({
+  ffmpegPath: Schema.String,
+  theme: ThemeModeSchema,
+  subtitleFontSize: Schema.Number,
+  subtitleBackgroundEnabled: Schema.Boolean,
+  subtitleColor: SubtitleColorSchema,
+});
+export type PlayerSettings = typeof PlayerSettingsSchema.Type;
+
+export const YtDlpCheckIntervalSchema = Schema.Literals(["daily", "weekly", "monthly"]);
+export type YtDlpCheckInterval = typeof YtDlpCheckIntervalSchema.Type;
 
 export const AppSettingsSchema = Schema.Struct({
   outputDir: Schema.String,
   domainDownloadDirs: Schema.Record(Schema.String, Schema.String),
   ytDlpPath: Schema.String,
   ffmpegPath: Schema.String,
+  ytDlpCheckInterval: YtDlpCheckIntervalSchema,
+  lastYtDlpCheckAt: Schema.NullOr(Schema.Number),
   cookiesFromBrowser: CookiesBrowserSchema,
   theme: ThemeModeSchema,
   saveDownloadHistory: Schema.Boolean,
@@ -137,43 +166,62 @@ export const AppSettingsSchema = Schema.Struct({
   launchAtStartup: Schema.Boolean,
   subtitleFontSize: Schema.Number,
   subtitleBackgroundEnabled: Schema.Boolean,
-  subtitleColor: Schema.Union([Schema.Literal('white'), Schema.Literal('yellow')])
-})
-export type AppSettings = typeof AppSettingsSchema.Type
+  subtitleColor: SubtitleColorSchema,
+});
+export type AppSettings = typeof AppSettingsSchema.Type;
 
 export interface StartDownloadPayload {
-  id: string
-  url: string
-  options: DownloadOptions
-  title?: string
-  thumbnail?: string | null
-  uploader?: string
-  createdAt?: number
+  id: string;
+  url: string;
+  options: DownloadOptions;
+  title?: string;
+  thumbnail?: string | null;
+  uploader?: string;
+  createdAt?: number;
 }
 
 export interface PlayerMediaPayload {
-  filePath: string
-  title?: string
-  uploader?: string
-  thumbnail?: string | null
-  mode?: DownloadMode
+  filePath: string;
+  title?: string;
+  uploader?: string;
+  thumbnail?: string | null;
+  mode?: DownloadMode;
 }
 
 export interface PlayerMediaState {
-  filePath: string
-  mediaUrl: string
-  title: string
-  uploader: string | null
-  thumbnail: string | null
-  mode: DownloadMode
-  exists: boolean
+  filePath: string;
+  mediaUrl: string;
+  title: string;
+  uploader: string | null;
+  thumbnail: string | null;
+  mode: DownloadMode;
+  exists: boolean;
 }
 
 export interface PlayerSubtitleTrack {
-  id: string
-  label: string
-  language: string
-  src: string
-  source: 'embedded' | 'sidecar'
-  format?: 'pgs'
+  id: string;
+  label: string;
+  language: string;
+  src: string;
+  source: "embedded" | "sidecar";
+  format?: "pgs";
 }
+
+export const MediaPayloadSchema = Schema.Struct({
+  filepath: Schema.String,
+  title: Schema.String,
+  author: Schema.optional(Schema.String),
+  uploader: Schema.optional(Schema.String),
+  thumbnail: Schema.optional(Schema.NullOr(Schema.String)),
+  mode: Schema.optional(DownloadModeSchema),
+  originalUrl: Schema.optional(Schema.String),
+});
+export type MediaPayload = typeof MediaPayloadSchema.Type;
+
+export const PlayerMediaPlaylistSchema = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  src: Schema.String,
+  medias: Schema.Array(MediaPayloadSchema),
+});
+export type PlayerMediaPlaylist = typeof PlayerMediaPlaylistSchema.Type;
