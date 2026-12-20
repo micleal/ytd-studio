@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@ytd/ui/components/dialog";
 import { Button } from "@ytd/ui/components/button";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Input } from "@ytd/ui/components/input";
 import { Label } from "@ytd/ui/components/label";
 import { Switch } from "@ytd/ui/components/switch";
@@ -65,23 +66,27 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Settings</DialogTitle>
-          <DialogDescription>
-            Configure your default download folder, binary paths, and appearance.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-hidden p-0">
+        <ScrollArea className="max-h-[85vh]">
+          <div className="p-6">
+            <DialogHeader className="mb-4">
+              <DialogTitle>Settings</DialogTitle>
+              <DialogDescription>
+                Configure your default download folder, binary paths, and appearance.
+              </DialogDescription>
+            </DialogHeader>
 
-        {open && (
-          <SettingsForm
-            settings={settings}
-            binaryStatus={binaryStatus}
-            onSave={onSave}
-            onRecheckBinaries={onRecheckBinaries}
-            onClose={() => onOpenChange(false)}
-          />
-        )}
+            {open && (
+              <SettingsForm
+                settings={settings}
+                binaryStatus={binaryStatus}
+                onSave={onSave}
+                onRecheckBinaries={onRecheckBinaries}
+                onClose={() => onOpenChange(false)}
+              />
+            )}
+          </div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );

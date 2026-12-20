@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from "react";
 import {
   Check,
   Loader2,
+  MicVocal,
   Music,
   Pause,
   Play,
@@ -21,7 +22,9 @@ import {
   type PlayerMediaState,
   type PlaylistLoopMode,
 } from "@ytd/shared";
+import { Badge } from "../badge";
 import { Button } from "../button";
+import { PlayerLyricsView } from "./PlayerLyricsView";
 import { PlaylistMenu } from "./PlaylistMenu";
 
 interface PlayerAudioViewProps {
@@ -43,6 +46,10 @@ interface PlayerAudioViewProps {
   shuffleEnabled: boolean;
   hasPreviousTrack: boolean;
   hasNextTrack: boolean;
+  lyrics?: string | null;
+  showLyrics?: boolean;
+  onToggleLyrics?: () => void;
+  onSeekTo?: (time: number) => void;
   seekBar: ReactNode;
   onAudioElementChange: (element: HTMLAudioElement | null) => void;
   onPlay: () => void;
@@ -94,6 +101,10 @@ export function PlayerAudioView({
   shuffleEnabled,
   hasPreviousTrack,
   hasNextTrack,
+  lyrics = null,
+  showLyrics = false,
+  onToggleLyrics,
+  onSeekTo,
   seekBar,
   onAudioElementChange,
   onPlay,
@@ -160,19 +171,36 @@ export function PlayerAudioView({
 
       <div className="w-full rounded-2xl border bg-card/80 p-6 shadow-xl backdrop-blur">
         <div className="flex flex-col items-center gap-4 text-center">
-          <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-lg">
-            {media.thumbnail ? (
-              <img src={media.thumbnail} alt={media.title} className="h-full w-full object-cover" />
-            ) : (
-              <Music className="h-14 w-14 text-muted-foreground" />
-            )}
-          </div>
+          {showLyrics && lyrics ? (
+            <div className="w-full overflow-hidden rounded-2xl border bg-muted/40 shadow-inner">
+              <PlayerLyricsView
+                lyrics={lyrics}
+                currentTime={displayedTime}
+                onSeekTo={(time) => onSeekTo?.(time)}
+              />
+            </div>
+          ) : (
+            <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-lg">
+              {media.thumbnail ? (
+                <img src={media.thumbnail} alt={media.title} className="h-full w-full object-cover" />
+              ) : (
+                <Music className="h-14 w-14 text-muted-foreground" />
+              )}
+            </div>
+          )}
 
           <div className="max-w-full min-w-0 space-y-0.5">
             <h2 className="truncate text-sm font-semibold text-foreground">{media.title}</h2>
-            {media.uploader && (
-              <p className="truncate text-xs text-muted-foreground">{media.uploader}</p>
-            )}
+            <div className="flex items-center justify-center gap-2">
+              {media.uploader && (
+                <p className="truncate text-xs text-muted-foreground">{media.uploader}</p>
+              )}
+              {media.quality && (
+                <Badge variant="secondary" title="Quality" className="text-[10px]">
+                  {media.quality}
+                </Badge>
+              )}
+            </div>
           </div>
 
           <div className="w-full space-y-1.5 pt-1">
@@ -270,6 +298,19 @@ export function PlayerAudioView({
             </div>
 
             <div className="flex items-center gap-1">
+              {lyrics && onToggleLyrics && (
+                <Button
+                  type="button"
+                  variant={showLyrics ? "secondary" : "ghost"}
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  onClick={onToggleLyrics}
+                  title={showLyrics ? "Hide lyrics" : "Show lyrics"}
+                  aria-label={showLyrics ? "Hide lyrics" : "Show lyrics"}
+                >
+                  <MicVocal className="h-4 w-4" />
+                </Button>
+              )}
               <PlaylistMenu
                 playlists={playlists}
                 activePlaylist={activePlaylist}

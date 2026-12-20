@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { AppSettings, BinaryStatus } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { SettingsForm } from "../components/SettingsDialog";
 
 type Platform = Awaited<ReturnType<Window["api"]["getWindowState"]>>["platform"];
@@ -117,24 +118,26 @@ export function SettingsWindow() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-4">
-        <div className="mb-3 space-y-1">
-          <h1 className="text-base font-semibold tracking-tight">Settings</h1>
-          <p className="text-xs text-muted-foreground">
-            Configure your default download folder, binary paths, and appearance.
-          </p>
-        </div>
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="px-5 py-4">
+          <div className="mb-3 space-y-1">
+            <h1 className="text-base font-semibold tracking-tight">Settings</h1>
+            <p className="text-xs text-muted-foreground">
+              Configure your default download folder, binary paths, and appearance.
+            </p>
+          </div>
 
-        {settings && (
-          <SettingsForm
-            settings={settings}
-            binaryStatus={binaryStatus}
-            onSave={handleSave}
-            onRecheckBinaries={handleRecheckBinaries}
-            onClose={() => void window.api.closeWindow()}
-          />
-        )}
-      </div>
+          {settings && (
+            <SettingsForm
+              settings={settings}
+              binaryStatus={binaryStatus}
+              onSave={handleSave}
+              onRecheckBinaries={handleRecheckBinaries}
+              onClose={() => void window.api.closeWindow()}
+            />
+          )}
+        </div>
+      </ScrollArea>
     </div>
   );
 }

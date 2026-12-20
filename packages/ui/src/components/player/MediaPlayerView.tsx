@@ -109,6 +109,10 @@ export function MediaPlayerView({
   const [subtitlePreferencesLoaded, setSubtitlePreferencesLoaded] =
     useState(false);
 
+  // Audio lyrics state
+  const [audioLyrics, setAudioLyrics] = useState<string | null>(null);
+  const [showLyrics, setShowLyrics] = useState(false);
+
   // Playlist state
   const [playlists, setPlaylists] = useState<PlayerMediaPlaylist[]>([]);
   const [activePlaylist, setActivePlaylist] =
@@ -174,6 +178,31 @@ export function MediaPlayerView({
       }
     };
   }, [api.setTaskbarProgress]);
+
+  useEffect(() => {
+    const getPlayerLyrics = api.getPlayerLyrics;
+    if (!getPlayerLyrics || !media || !media.exists || media.mode !== "audio") {
+      setAudioLyrics(null);
+      setShowLyrics(false);
+      return;
+    }
+
+    let cancelled = false;
+    setAudioLyrics(null);
+    void getPlayerLyrics(media.filePath)
+      .then((content) => {
+        if (cancelled) return;
+        setAudioLyrics(content && content.trim().length > 0 ? content : null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAudioLyrics(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [api.getPlayerLyrics, media]);
 
   const loadSubtitlesForMedia = useCallback(
     async (nextMedia: PlayerMediaState | null) => {
@@ -1139,6 +1168,10 @@ export function MediaPlayerView({
             shuffleEnabled={shuffleEnabled}
             hasPreviousTrack={hasPreviousTrack}
             hasNextTrack={hasNextTrack}
+            lyrics={audioLyrics}
+            showLyrics={showLyrics}
+            onToggleLyrics={() => setShowLyrics((prev) => !prev)}
+            onSeekTo={seekToTime}
             seekBar={renderSeekBar(true)}
             onAudioElementChange={(node) => {
               mediaRef.current = node;

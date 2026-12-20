@@ -197,6 +197,7 @@ export interface PlayerMediaState {
   mode: DownloadMode;
   exists: boolean;
   duration?: number | null;
+  quality?: string | null;
   transcoded?: boolean;
 }
 

@@ -134,6 +134,54 @@ export async function readEmbeddedMediaMetadata(
   }
 }
 
+export async function extractEmbeddedCoverArt(
+  filePath: string,
+  ffmpegBin: string,
+): Promise<string | null> {
+  const resolvedPath = resolve(filePath);
+  if (!existsSync(resolvedPath)) {
+    return null;
+  }
+
+  try {
+    const { stdout } = await execFileAsync(
+      ffmpegBin,
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        resolvedPath,
+        "-map",
+        "0:v:0",
+        "-an",
+        "-vframes",
+        "1",
+        "-c:v",
+        "mjpeg",
+        "-q:v",
+        "3",
+        "-f",
+        "image2pipe",
+        "-",
+      ],
+      {
+        windowsHide: true,
+        timeout: 4000,
+        maxBuffer: 10 * 1024 * 1024,
+        encoding: "buffer",
+      },
+    );
+
+    if (!stdout || stdout.length === 0) {
+      return null;
+    }
+    return `data:image/jpeg;base64,${stdout.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export function getMediaFileFromArgs(args: readonly string[]): string | null {
   for (const arg of args) {
     if (!arg || arg.startsWith("--")) continue;
@@ -158,14 +206,68 @@ export function parseFfmpegDuration(stderr: string): number | null {
   return Number.isFinite(total) && total > 0 ? total : null;
 }
 
+export function parseFfmpegMediaQuality(stderr: string, mode: "video" | "audio"): string | null {
+  const lines = stderr.split(/\r?\n/);
+
+  if (mode === "video") {
+    for (const line of lines) {
+      if (!/^\s*Stream\s+#0:\d+.*:\s*Video:/i.test(line)) continue;
+      if (/\(attached pic\)/i.test(line)) continue;
+      const resMatch = /,\s*(\d{2,5})x(\d{2,5})(?:[\s,[])/.exec(line);
+      if (resMatch) {
+        const height = Number(resMatch[2]);
+        if (Number.isFinite(height) && height > 0) {
+          return `${height}p`;
+        }
+      }
+    }
+    return null;
+  }
+
+  for (const line of lines) {
+    if (!/^\s*Stream\s+#0:\d+.*:\s*Audio:/i.test(line)) continue;
+    const bitrateMatch = /(\d+)\s*kb\/s/i.exec(line);
+    if (bitrateMatch) {
+      return `${bitrateMatch[1]} kbps`;
+    }
+    const sampleRateMatch = /(\d+)\s*Hz/i.exec(line);
+    if (sampleRateMatch) {
+      const khz = Number(sampleRateMatch[1]) / 1000;
+      const formatted = Number.isInteger(khz) ? String(khz) : khz.toFixed(1);
+      return `${formatted} kHz`;
+    }
+  }
+
+  const totalBitrateMatch = /bitrate:\s*(\d+)\s*kb\/s/i.exec(stderr);
+  if (totalBitrateMatch) {
+    return `${totalBitrateMatch[1]} kbps`;
+  }
+
+  return null;
+}
+
 export async function probeMediaDuration(
   filePath: string,
   ffmpegBin: string,
 ): Promise<number | null> {
+  const info = await probeMediaInfo(filePath, ffmpegBin, "video");
+  return info.duration;
+}
+
+export async function probeMediaInfo(
+  filePath: string,
+  ffmpegBin: string,
+  mode: "video" | "audio",
+): Promise<{ duration: number | null; quality: string | null }> {
   const resolvedPath = resolve(filePath);
   if (!existsSync(resolvedPath)) {
-    return null;
+    return { duration: null, quality: null };
   }
+
+  const parse = (stderr: string) => ({
+    duration: parseFfmpegDuration(stderr),
+    quality: parseFfmpegMediaQuality(stderr, mode),
+  });
 
   try {
     const res = await execFileAsync(ffmpegBin, ["-hide_banner", "-i", resolvedPath], {
@@ -173,7 +275,7 @@ export async function probeMediaDuration(
       timeout: 3000,
       maxBuffer: 1024 * 1024,
     });
-    return parseFfmpegDuration(res.stderr || "");
+    return parse(res.stderr || "");
   } catch (err) {
     if (
       err &&
@@ -181,9 +283,9 @@ export async function probeMediaDuration(
       "stderr" in err &&
       typeof (err as { stderr: unknown }).stderr === "string"
     ) {
-      return parseFfmpegDuration((err as { stderr: string }).stderr);
+      return parse((err as { stderr: string }).stderr);
     }
-    return null;
+    return { duration: null, quality: null };
   }
 }
 
@@ -234,24 +336,33 @@ export async function resolvePlayerMediaState(
   }
 
   const needsMetadata = !(hasExplicitTitle && hasExplicitUploader);
+  const needsCoverArt = baseState.mode === "audio" && !baseState.thumbnail;
   const needsDuration = Boolean(baseState.transcoded);
+  const needsQuality = !baseState.quality;
 
-  if (!needsMetadata && !needsDuration) {
+  if (!needsMetadata && !needsCoverArt && !needsDuration && !needsQuality) {
     return baseState;
   }
 
-  const [embedded, duration] = await Promise.all([
+  const [embedded, coverArt, probed] = await Promise.all([
     needsMetadata
       ? readEmbeddedMediaMetadata(baseState.filePath, ffmpegBin)
       : Promise.resolve({ title: null, uploader: null }),
-    needsDuration ? probeMediaDuration(baseState.filePath, ffmpegBin) : Promise.resolve(null),
+    needsCoverArt
+      ? extractEmbeddedCoverArt(baseState.filePath, ffmpegBin)
+      : Promise.resolve(null),
+    needsDuration || needsQuality
+      ? probeMediaInfo(baseState.filePath, ffmpegBin, baseState.mode)
+      : Promise.resolve({ duration: null, quality: null }),
   ]);
 
   return {
     ...baseState,
     title: hasExplicitTitle ? baseState.title : embedded.title || baseState.title,
     uploader: hasExplicitUploader ? baseState.uploader : embedded.uploader || baseState.uploader,
-    ...(needsDuration ? { duration } : {}),
+    thumbnail: baseState.thumbnail || coverArt || null,
+    ...(needsQuality && probed.quality ? { quality: probed.quality } : {}),
+    ...(needsDuration ? { duration: probed.duration } : {}),
   };
 }
 

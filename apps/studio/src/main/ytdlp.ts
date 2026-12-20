@@ -12,6 +12,7 @@ import {
   type VideoMetadata,
 } from "@ytd/shared";
 import { SettingsService } from "./settings";
+import { processAudioLyrics } from "./lyrics";
 
 const execFileAsync = promisify(execFile);
 
@@ -105,7 +106,7 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
       ...(selectedSubtitleTracks.some((track) => track.source === "generated")
         ? ["--write-auto-subs"]
         : []),
-      "--embed-subs",
+      ...(options.mode === "audio" ? ["--sub-format", "vtt"] : ["--embed-subs"]),
       "--sub-langs",
       subtitleLanguages.join(","),
       "--extractor-args",
@@ -115,7 +116,7 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
     );
   }
 
-  if (options.embedThumbnail) {
+  if (options.embedThumbnail && (options.mode !== "audio" || options.audioFormat !== "wav")) {
     args.push("--embed-thumbnail");
   }
 
@@ -482,15 +483,46 @@ export const YtDlpServiceLive = Layer.effect(
             activeProcesses.delete(id);
 
             if (code === 0) {
-              onEvent({
-                id,
-                status: "completed",
-                progress: 100,
-                speed: "",
-                eta: "",
-                filePath: finalFilePath,
-                logLine: "Download finished successfully.",
-              });
+              const finishSuccess = () => {
+                onEvent({
+                  id,
+                  status: "completed",
+                  progress: 100,
+                  speed: "",
+                  eta: "",
+                  filePath: finalFilePath,
+                  logLine: "Download finished successfully.",
+                });
+              };
+
+              if (
+                attemptOptions.mode === "audio" &&
+                attemptOptions.embedSubtitles &&
+                finalFilePath
+              ) {
+                const ffmpegBin = settings.ffmpegPath.trim() || "ffmpeg";
+                onEvent({
+                  id,
+                  status: "post-processing",
+                  progress: 99,
+                  logLine: "[Lyrics] Converting subtitles to .lrc...",
+                });
+                void processAudioLyrics(finalFilePath, ffmpegBin, (logLine) => {
+                  onEvent({ id, status: "post-processing", progress: 99, logLine });
+                })
+                  .catch((err: unknown) => {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    onEvent({
+                      id,
+                      status: "post-processing",
+                      progress: 99,
+                      logLine: `[Lyrics] Warning: failed to process lyrics (${msg})`,
+                    });
+                  })
+                  .finally(finishSuccess);
+              } else {
+                finishSuccess();
+              }
             } else if (signal) {
               onEvent({
                 id,

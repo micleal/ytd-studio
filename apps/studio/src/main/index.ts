@@ -47,6 +47,7 @@ import {
   resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
 import { HistoryService, HistoryServiceLive } from "./history";
+import { readLyricsForAudio } from "./lyrics";
 import { SettingsService, SettingsServiceLive } from "./settings";
 import {
   loadQueueProgress,
@@ -1200,6 +1201,18 @@ function registerIpcHandlers(): void {
       } catch {
         return null;
       }
+    },
+  );
+
+  ipcMain.handle(
+    "player:get-lyrics",
+    async (_event, filePath: string): Promise<string | null> => {
+      const resolvedPath = resolve(filePath);
+      if (!allowedMediaPaths.has(resolvedPath) || !existsSync(resolvedPath)) {
+        return null;
+      }
+      const ffmpegBin = await getConfiguredFfmpegBin();
+      return readLyricsForAudio(resolvedPath, ffmpegBin);
     },
   );
 

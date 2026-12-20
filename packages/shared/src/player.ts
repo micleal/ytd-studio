@@ -46,6 +46,7 @@ export interface PlayerWindowApi {
   pickPlayerMedia: () => Promise<string | null>;
   getPlayerSubtitles: (filePath: string) => Promise<PlayerSubtitleTrack[]>;
   getPlayerSubtitleContent: (trackId: string) => Promise<string | null>;
+  getPlayerLyrics?: (filePath: string) => Promise<string | null>;
   pickPlayerSubtitle: () => Promise<PlayerSubtitleTrack | null>;
   pickPlayerPlaylistMedia: () => Promise<MediaPayload[]>;
   getPlayerMediaPlaylist: (filePath: string) => Promise<PlayerMediaPlaylist | null>;
@@ -337,4 +338,53 @@ export function convertSrtToVtt(srtContent: string): string {
   );
 
   return `WEBVTT\n\n${converted.trim()}\n`;
+}
+
+export interface LrcLine {
+  time: number | null;
+  text: string;
+}
+
+const LRC_TIMESTAMP_REGEX = /^\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
+
+export function parseLrc(content: string): LrcLine[] {
+  const rawLines = content
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split("\n");
+
+  const lines: LrcLine[] = [];
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    // Skip metadata tags like [ar:Artist], [ti:Title], [al:Album]
+    if (/^\[[a-z]{2,}:[^\]]*\]$/i.test(trimmed)) continue;
+
+    const match = trimmed.match(LRC_TIMESTAMP_REGEX);
+    if (match) {
+      const minutes = Number.parseInt(match[1] ?? "0", 10);
+      const seconds = Number.parseInt(match[2] ?? "0", 10);
+      const fracRaw = match[3] ?? "0";
+      const fracSeconds =
+        fracRaw.length === 1
+          ? Number.parseInt(fracRaw, 10) / 10
+          : fracRaw.length === 2
+            ? Number.parseInt(fracRaw, 10) / 100
+            : Number.parseInt(fracRaw, 10) / 1000;
+      const text = (match[4] ?? "").trim();
+      if (!text) continue;
+      lines.push({ time: minutes * 60 + seconds + fracSeconds, text });
+    } else {
+      lines.push({ time: null, text: trimmed });
+    }
+  }
+
+  return lines.sort((a, b) => {
+    if (a.time === null && b.time === null) return 0;
+    if (a.time === null) return 1;
+    if (b.time === null) return -1;
+    return a.time - b.time;
+  });
 }
