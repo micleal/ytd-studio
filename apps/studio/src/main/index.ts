@@ -63,7 +63,7 @@ import { env } from "../../env";
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
   join(
     app.getPath("appData"),
-    app.isPackaged ? "YTD Player" : "YTD Player [Dev]",
+    "YTD Player",
     "playlists",
   ),
 );
@@ -192,7 +192,7 @@ function updateTrayTooltip(): void {
     active.length === 0
       ? APP_TITLE
       : active.length === 1
-        ? `${APP_TITLE} — Downloading (${Math.round(active[0].progress)}%)`
+        ? `${APP_TITLE} — Downloading (${Math.round(active[0]?.progress ?? 0)}%)`
         : `${APP_TITLE} — ${active.length} downloading`;
 
   if (nextTooltip !== lastTrayTooltip) {
@@ -1184,7 +1184,9 @@ function registerIpcHandlers(): void {
         streamIndex = Number(embeddedMatch[1]);
         if (!allowedMediaPaths.has(filePath)) return null;
       } else if (sidecarMatch) {
-        filePath = resolve(sidecarMatch[1]);
+        const sidecarPath = sidecarMatch[1];
+        if (!sidecarPath) return null;
+        filePath = resolve(sidecarPath);
         if (!allowedSubtitlePaths.has(filePath)) return null;
       } else {
         return null;
@@ -1236,7 +1238,9 @@ function registerIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return null;
       }
-      const pickedPath = resolve(result.filePaths[0]);
+      const selectedPath = result.filePaths[0];
+      if (!selectedPath) return null;
+      const pickedPath = resolve(selectedPath);
       allowedSubtitlePaths.add(pickedPath);
       return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
     },
@@ -1634,9 +1638,6 @@ async function hydrateMainState(): Promise<void> {
 }
 
 app.setName("YTD Studio");
-if (!app.isPackaged) {
-  app.setPath("userData", join(app.getPath("appData"), "YTD Studio Dev"));
-}
 if (process.platform === "win32") {
   app.setAppUserModelId("com.ytdstudio.app");
 }
@@ -1749,3 +1750,4 @@ app.on("window-all-closed", () => {
     quitApp();
   }
 });
+

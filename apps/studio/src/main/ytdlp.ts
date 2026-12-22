@@ -1,18 +1,20 @@
-import { spawn, execFile, type ChildProcess } from "child_process";
+import type { ChildProcess } from 'child_process';
+import type {
+  AppSettings,
+  BinaryStatus,
+  DownloadOptions,
+  DownloadProgressEvent,
+  VideoMetadata,
+} from "@ytd/shared";
+import { spawn, execFile } from 'child_process';
 import { promisify } from "util";
-import { isAbsolute, join, resolve } from "path";
+import { isAbsolute, resolve } from "path";
 import { mkdirSync } from "fs";
 import { Context, Effect, Layer } from "effect";
-import {
-  MetadataFetchError,
-  type AppSettings,
-  type BinaryStatus,
-  type DownloadOptions,
-  type DownloadProgressEvent,
-  type VideoMetadata,
-} from "@ytd/shared";
+import { MetadataFetchError } from "@ytd/shared";
 import { SettingsService } from "./settings";
 import { processAudioLyrics } from "./lyrics";
+import { env } from "../../env";
 
 const execFileAsync = promisify(execFile);
 
@@ -37,7 +39,9 @@ function readSubtitleTracks(
     return {
       language,
       label:
-        name && name.toLowerCase() !== language.toLowerCase() ? `${name} (${language})` : language,
+        name && name.toLowerCase() !== language.toLowerCase()
+          ? `${name} (${language})`
+          : language,
       source,
     };
   });
@@ -51,15 +55,27 @@ function sanitizeFileName(name: string): string {
     .replace(/%/g, "%%");
 }
 
-function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppSettings): string[] {
-  const customName = options.customFileName ? sanitizeFileName(options.customFileName) : "";
+function buildDownloadArgs(
+  url: string,
+  options: DownloadOptions,
+  settings: AppSettings,
+): string[] {
+  const customName = options.customFileName
+    ? sanitizeFileName(options.customFileName)
+    : "";
   const outputTemplate = customName
     ? options.downloadPlaylist
       ? `${options.outputDir}/${customName} - %(playlist_index)s.%(ext)s`
       : `${options.outputDir}/${customName}.%(ext)s`
     : `${options.outputDir}/%(title)s.%(ext)s`;
 
-  const args: string[] = ["--newline", "--progress", "--no-color", "-o", outputTemplate];
+  const args: string[] = [
+    "--newline",
+    "--progress",
+    "--no-color",
+    "-o",
+    outputTemplate,
+  ];
 
   if (settings.ffmpegPath.trim() && settings.ffmpegPath.trim() !== "ffmpeg") {
     args.push("--ffmpeg-location", settings.ffmpegPath.trim());
@@ -95,18 +111,29 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
     // --merge-output-format only applies when yt-dlp has to merge separate
     // audio and video streams. Remux as well so single-file source formats
     // use the selected container before subtitle embedding runs.
-    args.push("--merge-output-format", options.videoFormat, "--remux-video", options.videoFormat);
+    args.push(
+      "--merge-output-format",
+      options.videoFormat,
+      "--remux-video",
+      options.videoFormat,
+    );
   }
 
   const selectedSubtitleTracks = options.subtitleTracks ?? [];
   if (options.embedSubtitles && selectedSubtitleTracks.length > 0) {
-    const subtitleLanguages = [...new Set(selectedSubtitleTracks.map((track) => track.language))];
+    const subtitleLanguages = [
+      ...new Set(selectedSubtitleTracks.map((track) => track.language)),
+    ];
     args.push(
-      ...(selectedSubtitleTracks.some((track) => track.source === "write") ? ["--write-subs"] : []),
+      ...(selectedSubtitleTracks.some((track) => track.source === "write")
+        ? ["--write-subs"]
+        : []),
       ...(selectedSubtitleTracks.some((track) => track.source === "generated")
         ? ["--write-auto-subs"]
         : []),
-      ...(options.mode === "audio" ? ["--sub-format", "vtt"] : ["--embed-subs"]),
+      ...(options.mode === "audio"
+        ? ["--sub-format", "vtt"]
+        : ["--embed-subs"]),
       "--sub-langs",
       subtitleLanguages.join(","),
       "--extractor-args",
@@ -116,7 +143,10 @@ function buildDownloadArgs(url: string, options: DownloadOptions, settings: AppS
     );
   }
 
-  if (options.embedThumbnail && (options.mode !== "audio" || options.audioFormat !== "wav")) {
+  if (
+    options.embedThumbnail &&
+    (options.mode !== "audio" || options.audioFormat !== "wav")
+  ) {
     args.push("--embed-thumbnail");
   }
 
@@ -142,9 +172,14 @@ function resolveDomainOutputDir(
   try {
     const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
     const rule = Object.entries(settings.domainDownloadDirs)
-      .map(([domain, folder]) => ({ domain: domain.toLowerCase().replace(/^www\./, ""), folder }))
+      .map(([domain, folder]) => ({
+        domain: domain.toLowerCase().replace(/^www\./, ""),
+        folder,
+      }))
       .sort((a, b) => b.domain.length - a.domain.length)
-      .find(({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`));
+      .find(
+        ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`),
+      );
     configured = rule?.folder;
   } catch {
     // Keep the configured general output folder for malformed or local URLs.
@@ -152,9 +187,11 @@ function resolveDomainOutputDir(
   if (!configured?.trim()) return options.outputDir;
   const expanded = configured.replace(
     /%([A-Za-z_][A-Za-z0-9_]*)%/g,
-    (_, key: string) => process.env[key] ?? `%${key}%`,
+    (_, key: string) => env[key as keyof typeof env] ?? `%${key}%`,
   );
-  const outputDir = isAbsolute(expanded) ? expanded : resolve(options.outputDir, expanded);
+  const outputDir = isAbsolute(expanded)
+    ? expanded
+    : resolve(options.outputDir, expanded);
   mkdirSync(outputDir, { recursive: true });
   return outputDir;
 }
@@ -177,7 +214,9 @@ export class YtDlpService extends Context.Service<
   YtDlpService,
   {
     readonly checkBinaries: Effect.Effect<BinaryStatus>;
-    readonly fetchMetadata: (url: string) => Effect.Effect<VideoMetadata, MetadataFetchError>;
+    readonly fetchMetadata: (
+      url: string,
+    ) => Effect.Effect<VideoMetadata, MetadataFetchError>;
     readonly startDownload: (
       id: string,
       url: string,
@@ -202,7 +241,9 @@ export const YtDlpServiceLive = Layer.effect(
       activeProcesses.delete(id);
 
       if (process.platform === "win32" && child.pid) {
-        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
+        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+          windowsHide: true,
+        });
       } else {
         child.kill("SIGTERM");
       }
@@ -231,14 +272,20 @@ export const YtDlpServiceLive = Layer.effect(
         Effect.map((res) => {
           const firstLine = res.stdout.trim().split("\n")[0] || "";
           const match = firstLine.match(/ffmpeg version\s+([^\s]+)/i);
-          return { available: true, version: match ? match[1] : firstLine || null };
+          return {
+            available: true,
+            version: match?.[1] ?? (firstLine || null),
+          };
         }),
         Effect.catch(() => Effect.succeed({ available: false, version: null })),
       );
 
-      const [ytDlpResult, ffmpegResult] = yield* Effect.all([checkYtDlp, checkFfmpeg], {
-        concurrency: "unbounded",
-      });
+      const [ytDlpResult, ffmpegResult] = yield* Effect.all(
+        [checkYtDlp, checkFfmpeg],
+        {
+          concurrency: "unbounded",
+        },
+      );
 
       return {
         ytDlpAvailable: ytDlpResult.available,
@@ -248,13 +295,23 @@ export const YtDlpServiceLive = Layer.effect(
       };
     });
 
-    const fetchMetadata = (url: string): Effect.Effect<VideoMetadata, MetadataFetchError> =>
+    const fetchMetadata = (
+      url: string,
+    ): Effect.Effect<VideoMetadata, MetadataFetchError> =>
       Effect.gen(function* () {
         const settings = yield* settingsService.get;
         const ytDlpBin = settings.ytDlpPath.trim() || "yt-dlp";
-        const args = ["--dump-single-json", "--no-warnings", "--flat-playlist", "--skip-download"];
+        const args = [
+          "--dump-single-json",
+          "--no-warnings",
+          "--flat-playlist",
+          "--skip-download",
+        ];
 
-        if (settings.cookiesFromBrowser && settings.cookiesFromBrowser !== "none") {
+        if (
+          settings.cookiesFromBrowser &&
+          settings.cookiesFromBrowser !== "none"
+        ) {
           args.push("--cookies-from-browser", settings.cookiesFromBrowser);
         }
 
@@ -269,7 +326,10 @@ export const YtDlpServiceLive = Layer.effect(
           catch: (cause) =>
             new MetadataFetchError({
               url,
-              message: cause instanceof Error ? cause.message : "Failed to fetch video metadata",
+              message:
+                cause instanceof Error
+                  ? cause.message
+                  : "Failed to fetch video metadata",
               cause,
             }),
         });
@@ -287,17 +347,19 @@ export const YtDlpServiceLive = Layer.effect(
         const entries = Array.isArray(data.entries)
           ? (data.entries as Array<Record<string, unknown>>)
           : [];
-        const isPlaylist = data["_type"] === "playlist" || Array.isArray(data.entries);
+        const isPlaylist =
+          data["_type"] === "playlist" || Array.isArray(data.entries);
         const firstEntry = entries[0];
         const thumbnails = Array.isArray(data.thumbnails)
           ? (data.thumbnails as Array<Record<string, unknown>>)
           : [];
 
+        const lastThumbnail = thumbnails.at(-1);
         const thumbnail =
           (typeof data.thumbnail === "string" && data.thumbnail) ||
           (typeof firstEntry?.thumbnail === "string" && firstEntry.thumbnail) ||
-          (thumbnails.length > 0 && typeof thumbnails[thumbnails.length - 1]?.url === "string"
-            ? (thumbnails[thumbnails.length - 1].url as string)
+          (typeof lastThumbnail?.url === "string"
+            ? lastThumbnail.url
             : null);
 
         const subtitleTracks = [
@@ -308,10 +370,17 @@ export const YtDlpServiceLive = Layer.effect(
         return {
           id: String(data.id || Date.now()),
           title: String(data.title || "Untitled Media"),
-          uploader: String(data.uploader || data.channel || data.playlist_uploader || "Unknown"),
+          uploader: String(
+            data.uploader ||
+              data.channel ||
+              data.playlist_uploader ||
+              "Unknown",
+          ),
           duration: typeof data.duration === "number" ? data.duration : null,
-          viewCount: typeof data.view_count === "number" ? data.view_count : null,
-          uploadDate: typeof data.upload_date === "string" ? data.upload_date : null,
+          viewCount:
+            typeof data.view_count === "number" ? data.view_count : null,
+          uploadDate:
+            typeof data.upload_date === "string" ? data.upload_date : null,
           thumbnail: thumbnail || null,
           webpageUrl: String(data.webpage_url || url),
           extractor: String(data.extractor_key || data.extractor || "Unknown"),
@@ -360,7 +429,7 @@ export const YtDlpServiceLive = Layer.effect(
           const child = spawn(ytDlpBin, args, {
             windowsHide: true,
             env: {
-              ...process.env,
+              ...env,
               PYTHONUTF8: "1",
               PYTHONIOENCODING: "utf-8",
             },
@@ -379,7 +448,9 @@ export const YtDlpServiceLive = Layer.effect(
             if (!line) return;
 
             if (line.startsWith("FINAL_PATH:")) {
-              const parsedPath = parsePrintedFilePath(line.slice("FINAL_PATH:".length));
+              const parsedPath = parsePrintedFilePath(
+                line.slice("FINAL_PATH:".length),
+              );
               if (parsedPath) {
                 finalFilePath = parsedPath;
                 onEvent({ id, filePath: finalFilePath });
@@ -389,11 +460,13 @@ export const YtDlpServiceLive = Layer.effect(
 
             const progressMatch = line.match(PROGRESS_REGEX);
             if (progressMatch) {
-              const percent = parseFloat(progressMatch[1]);
+              const percent = parseFloat(progressMatch[1] ?? "0");
               onEvent({
                 id,
                 status: "downloading",
-                progress: Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0,
+                progress: Number.isFinite(percent)
+                  ? Math.min(100, Math.max(0, percent))
+                  : 0,
                 totalSize: progressMatch[2],
                 speed: progressMatch[3],
                 eta: progressMatch[4],
@@ -508,10 +581,16 @@ export const YtDlpServiceLive = Layer.effect(
                   logLine: "[Lyrics] Converting subtitles to .lrc...",
                 });
                 void processAudioLyrics(finalFilePath, ffmpegBin, (logLine) => {
-                  onEvent({ id, status: "post-processing", progress: 99, logLine });
+                  onEvent({
+                    id,
+                    status: "post-processing",
+                    progress: 99,
+                    logLine,
+                  });
                 })
                   .catch((err: unknown) => {
-                    const msg = err instanceof Error ? err.message : String(err);
+                    const msg =
+                      err instanceof Error ? err.message : String(err);
                     onEvent({
                       id,
                       status: "post-processing",

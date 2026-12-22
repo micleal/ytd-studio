@@ -1,7 +1,11 @@
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 @import "./theme.dev.css";
 @custom-variant dark (&:is(.dark *));
-@source "../../apps/web/**/*.{ts,tsx}";
+@source "../../apps/player/**/*.{ts,tsx}";
+@source "../../apps/studio/**/*.{ts,tsx}";
 @source "../../packages/ui/src/**/*.{ts,tsx}";
 @layer base {
   * {

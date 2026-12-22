@@ -7,7 +7,11 @@ import type {
   VideoQuality,
 } from "@ytd/shared";
 import { ToggleGroup, ToggleGroupItem } from "@ytd/ui/components/toggle-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ytd/ui/components/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ytd/ui/components/tooltip";
 
 export interface ToolbarFormatOptionsProps {
   mode: DownloadMode;
@@ -107,7 +111,7 @@ export function ToolbarFormatOptions({
               <ToggleGroupItem
                 value="subtitles"
                 aria-label="Embed subtitles"
-                className="h-8 px-2.5 text-xs"
+                className="bg-background h-8 px-2.5 text-xs"
               >
                 <Subtitles />
               </ToggleGroupItem>

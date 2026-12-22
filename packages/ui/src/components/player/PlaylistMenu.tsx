@@ -20,6 +20,7 @@ import {
   type PlayerMediaState,
   type PlaylistLoopMode,
 } from "@ytd/shared";
+import { ScrollArea } from "../scroll-area";
 
 export type { PlaylistLoopMode };
 
@@ -69,7 +70,9 @@ function PlaylistTrackRow({
   return (
     <div
       className={`group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${
-        isActive ? "bg-primary/20 text-white" : "text-white/85 hover:bg-white/10"
+        isActive
+          ? "bg-primary/20 text-white"
+          : "text-white/85 hover:bg-white/10"
       }`}
     >
       <button
@@ -82,7 +85,9 @@ function PlaylistTrackRow({
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{track.title}</p>
-          {subtitle && <p className="truncate text-[10px] text-white/50">{subtitle}</p>}
+          {subtitle && (
+            <p className="truncate text-[10px] text-white/50">{subtitle}</p>
+          )}
         </div>
       </button>
 
@@ -145,11 +150,15 @@ export function PlaylistMenu({
   const [creating, setCreating] = useState(false);
   const [newLabel, setNewLabel] = useState("");
 
-  const currentNorm = currentMedia ? normalizeMediaPathForCompare(currentMedia.filePath) : null;
+  const currentNorm = currentMedia
+    ? normalizeMediaPathForCompare(currentMedia.filePath)
+    : null;
   const trackCount = activePlaylist?.medias.length ?? 0;
   const isCurrentInPlaylist = Boolean(
     currentNorm &&
-    activePlaylist?.medias.some((m) => normalizeMediaPathForCompare(m.filepath) === currentNorm),
+    activePlaylist?.medias.some(
+      (m) => normalizeMediaPathForCompare(m.filepath) === currentNorm,
+    ),
   );
   const isSavedPlaylist = Boolean(
     activePlaylist && playlists.some((p) => p.id === activePlaylist.id),
@@ -166,7 +175,11 @@ export function PlaylistMenu({
 
   const LoopIcon = loopMode === "one" ? Repeat1 : Repeat;
   const loopTitle =
-    loopMode === "one" ? "Repeat one" : loopMode === "all" ? "Repeat all" : "Repeat off";
+    loopMode === "one"
+      ? "Repeat one"
+      : loopMode === "all"
+        ? "Repeat all"
+        : "Repeat off";
 
   return (
     <div className="relative">
@@ -184,7 +197,9 @@ export function PlaylistMenu({
       >
         <ListMusic className="h-4 w-4" />
         {activePlaylist && trackCount > 0 && (
-          <span className="hidden max-w-20 truncate text-[11px] sm:inline">{trackCount}</span>
+          <span className="hidden max-w-20 truncate text-[11px] sm:inline">
+            {trackCount}
+          </span>
         )}
       </button>
 
@@ -197,7 +212,9 @@ export function PlaylistMenu({
               onClick={() => setShowListPicker((prev) => !prev)}
               className="flex min-w-0 items-center gap-1.5 text-left text-xs font-semibold text-white/90 hover:text-white"
             >
-              <span className="truncate">{activePlaylist?.label ?? "Playlist"}</span>
+              <span className="truncate">
+                {activePlaylist?.label ?? "Playlist"}
+              </span>
               <ChevronDown
                 className={`h-3.5 w-3.5 shrink-0 text-white/60 transition-transform ${
                   showListPicker ? "rotate-180" : ""
@@ -241,7 +258,9 @@ export function PlaylistMenu({
             <div className="border-b border-white/10 bg-white/5 p-1.5">
               <div className="max-h-36 space-y-0.5 overflow-y-auto">
                 {playlists.length === 0 ? (
-                  <p className="px-2 py-1.5 text-[11px] text-white/50">No saved playlists yet.</p>
+                  <p className="px-2 py-1.5 text-[11px] text-white/50">
+                    No saved playlists yet.
+                  </p>
                 ) : (
                   playlists.map((playlist) => {
                     const selected = activePlaylist?.id === playlist.id;
@@ -262,7 +281,9 @@ export function PlaylistMenu({
                           <span className="shrink-0 text-[10px] text-white/45">
                             {playlist.medias.length}
                           </span>
-                          {selected && <Check className="h-3 w-3 shrink-0 text-primary" />}
+                          {selected && (
+                            <Check className="h-3 w-3 shrink-0 text-primary" />
+                          )}
                         </button>
                         <button
                           type="button"
@@ -318,35 +339,38 @@ export function PlaylistMenu({
           )}
 
           {/* Track List */}
-          <div className="max-h-56 overflow-y-auto p-1">
-            {!activePlaylist || activePlaylist.medias.length === 0 ? (
-              <div className="px-2.5 py-4 text-center text-[11px] text-white/55">
-                No tracks in playlist. Add media files below to start queuing.
-              </div>
-            ) : (
-              activePlaylist.medias.map((track, index) => {
-                const isActive =
-                  currentNorm !== null &&
-                  normalizeMediaPathForCompare(track.filepath) === currentNorm;
-                return (
-                  <PlaylistTrackRow
-                    key={`${track.filepath}-${index}`}
-                    track={track}
-                    index={index}
-                    total={activePlaylist.medias.length}
-                    isActive={isActive}
-                    onPlay={() => {
-                      onPlayTrack(track);
-                      onCloseMenu();
-                    }}
-                    onMoveUp={() => onMoveTrack(index, -1)}
-                    onMoveDown={() => onMoveTrack(index, 1)}
-                    onRemove={() => onRemoveTrack(track.filepath)}
-                  />
-                );
-              })
-            )}
-          </div>
+          <ScrollArea className="max-h-56 px-1">
+            <div className="overflow-y-auto p-1">
+              {!activePlaylist || activePlaylist.medias.length === 0 ? (
+                <div className="px-2.5 py-4 text-center text-[11px] text-white/55">
+                  No tracks in playlist. Add media files below to start queuing.
+                </div>
+              ) : (
+                activePlaylist.medias.map((track, index) => {
+                  const isActive =
+                    currentNorm !== null &&
+                    normalizeMediaPathForCompare(track.filepath) ===
+                      currentNorm;
+                  return (
+                    <PlaylistTrackRow
+                      key={`${track.filepath}-${index}`}
+                      track={track}
+                      index={index}
+                      total={activePlaylist.medias.length}
+                      isActive={isActive}
+                      onPlay={() => {
+                        onPlayTrack(track);
+                        onCloseMenu();
+                      }}
+                      onMoveUp={() => onMoveTrack(index, -1)}
+                      onMoveDown={() => onMoveTrack(index, 1)}
+                      onRemove={() => onRemoveTrack(track.filepath)}
+                    />
+                  );
+                })
+              )}
+            </div>
+          </ScrollArea>
 
           {/* Footer Actions */}
           <div className="flex flex-col gap-0.5 border-t border-white/10 p-1">
@@ -368,19 +392,21 @@ export function PlaylistMenu({
                 <span className="truncate">Add "{currentMedia.title}"</span>
               </button>
             )}
-            {activePlaylist && !isSavedPlaylist && activePlaylist.medias.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowListPicker(true);
-                  setCreating(true);
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-primary transition-colors hover:bg-white/10"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Save as named playlist...</span>
-              </button>
-            )}
+            {activePlaylist &&
+              !isSavedPlaylist &&
+              activePlaylist.medias.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowListPicker(true);
+                    setCreating(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-primary transition-colors hover:bg-white/10"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Save as named playlist...</span>
+                </button>
+              )}
           </div>
         </div>
       )}

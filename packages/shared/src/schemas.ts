@@ -158,6 +158,7 @@ export const AppSettingsSchema = Schema.Struct({
   ytDlpCheckInterval: YtDlpCheckIntervalSchema,
   lastYtDlpCheckAt: Schema.NullOr(Schema.Number),
   cookiesFromBrowser: CookiesBrowserSchema,
+  videoQuality: VideoQualitySchema,
   theme: ThemeModeSchema,
   saveDownloadHistory: Schema.Boolean,
   autoAnalyzeUrl: Schema.Boolean,

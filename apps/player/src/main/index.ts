@@ -385,7 +385,9 @@ function registerIpcHandlers(): void {
         streamIndex = Number(embeddedMatch[1]);
         if (!allowedMediaPaths.has(filePath)) return null;
       } else if (sidecarMatch) {
-        filePath = resolve(sidecarMatch[1]);
+        const sidecarPath = sidecarMatch[1];
+        if (!sidecarPath) return null;
+        filePath = resolve(sidecarPath);
         if (!allowedSubtitlePaths.has(filePath)) return null;
       } else {
         return null;
@@ -425,7 +427,9 @@ function registerIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return null;
       }
-      const pickedPath = resolve(result.filePaths[0]);
+      const selectedPath = result.filePaths[0];
+      if (!selectedPath) return null;
+      const pickedPath = resolve(selectedPath);
       allowedSubtitlePaths.add(pickedPath);
       return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
     },
@@ -665,3 +669,4 @@ app.on("window-all-closed", () => {
     app.quit();
   }
 });
+

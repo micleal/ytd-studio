@@ -2,7 +2,8 @@ import { app } from "electron";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { Context, Effect, Layer, Schema } from "effect";
-import { AppSettingsSchema, SettingsWriteError, type AppSettings } from "@ytd/shared";
+import { AppSettingsSchema, SettingsWriteError } from '@ytd/shared';
+import type { AppSettings } from '@ytd/shared';
 
 const getSettingsFilePath = () => join(app.getPath("userData"), "settings.json");
 
@@ -15,6 +16,7 @@ export function getDefaultSettings(): AppSettings {
     ytDlpCheckInterval: "weekly",
     lastYtDlpCheckAt: null,
     cookiesFromBrowser: "none",
+    videoQuality: "1080",
     theme: "dark",
     saveDownloadHistory: true,
     autoAnalyzeUrl: true,
@@ -68,6 +70,16 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
           ? parsed.lastYtDlpCheckAt
           : defaults.lastYtDlpCheckAt,
       cookiesFromBrowser: parsed.cookiesFromBrowser || defaults.cookiesFromBrowser,
+      videoQuality:
+        parsed.videoQuality === "best" ||
+        parsed.videoQuality === "2160" ||
+        parsed.videoQuality === "1440" ||
+        parsed.videoQuality === "1080" ||
+        parsed.videoQuality === "720" ||
+        parsed.videoQuality === "480" ||
+        parsed.videoQuality === "360"
+          ? parsed.videoQuality
+          : defaults.videoQuality,
       theme: parsed.theme || defaults.theme,
       saveDownloadHistory:
         typeof parsed.saveDownloadHistory === "boolean"

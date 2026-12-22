@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { env } from "../../../env";
 import { Context, Data, Effect, Layer, Schedule, Stream } from "effect";
 
 export interface InstallerAppConfig {
@@ -65,8 +66,8 @@ export const makeInstallerServiceLive = (getResourcesDir: () => string) =>
 
       getDefaultPaths: Effect.gen(function* () {
         const config = yield* readConfig;
-        const localAppData = process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
-        const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+        const localAppData = env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
+        const programFiles = env.ProgramFiles || "C:\\Program Files";
 
         return {
           currentUser: join(localAppData, "Programs", config.defaultFolderName),

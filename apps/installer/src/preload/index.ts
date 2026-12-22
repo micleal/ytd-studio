@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { InstallOptions } from "../main/services/installer";
+import type { InstallOptions } from "@ytd/shared";
 
 const api = {
   getAppTitle: () => ipcRenderer.invoke("app:get-title"),

@@ -1,4 +1,4 @@
-import { VideoMetadata } from "@ytd/shared";
+import type { VideoMetadata } from "@ytd/shared";
 import { Button } from "@ytd/ui";
 import {
   Item,
@@ -10,7 +10,7 @@ import {
 } from "@ytd/ui/components/item";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Trash2 } from "lucide-react";
-import { Dispatch, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 
 interface ComposerHistoryContainerProps {
   metadataHistory: VideoMetadata[];

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { VideoMetadata } from "@ytd/shared";
 import { ComposerEditor } from "./ComposerEditor";
 import { ComposerToolbar } from "./ComposerToolbar";
-import { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
+import type { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
 import { cn } from "@ytd/ui";
 import { ComposerHistoryContainer } from "./ComposerHistoryContainer";
 
