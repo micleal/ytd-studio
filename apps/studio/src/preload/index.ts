@@ -11,6 +11,7 @@ import type {
   VideoMetadata,
   MediaPayload,
   PlayerMediaPlaylist,
+  TaskbarProgressMode,
 } from "@ytd/shared";
 
 export type MenuAction =
@@ -67,6 +68,8 @@ const api = {
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke("window:toggle-maximize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
+  setTaskbarProgress: (progress: number, mode?: TaskbarProgressMode): Promise<void> =>
+    ipcRenderer.invoke("window:set-progress-bar", progress, mode),
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
   ): (() => void) => {
@@ -92,6 +95,8 @@ const api = {
     ipcRenderer.invoke("player:get-subtitles", filePath),
   getPlayerSubtitleContent: (trackId: string): Promise<string | null> =>
     ipcRenderer.invoke("player:get-subtitle-content", trackId),
+  getPlayerLyrics: (filePath: string): Promise<string | null> =>
+    ipcRenderer.invoke("player:get-lyrics", filePath),
   pickPlayerSubtitle: (): Promise<PlayerSubtitleTrack | null> =>
     ipcRenderer.invoke("player:pick-subtitle"),
   onPlayerMediaChanged: (callback: (media: PlayerMediaState) => void): (() => void) => {
@@ -155,6 +160,7 @@ const api = {
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke("settings:get"),
   updateSettings: (partial: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke("settings:update", partial),
+  resetSettings: (): Promise<AppSettings> => ipcRenderer.invoke("settings:reset"),
   onSettingsChanged: (callback: (settings: AppSettings) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, settings: AppSettings) => {
       callback(settings);

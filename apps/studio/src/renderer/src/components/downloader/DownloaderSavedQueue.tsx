@@ -2,7 +2,12 @@ import type { Dispatch, SetStateAction } from "react";
 import type { DownloadItem } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ytd/ui/components/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@ytd/ui/components/card";
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Switch } from "@ytd/ui/components/switch";
@@ -48,7 +53,8 @@ export function DownloaderSavedQueue({
             htmlFor="show-hidden-saved-queue"
             className="cursor-pointer text-xs font-normal text-muted-foreground"
           >
-            Show hidden queue items ({savedQueue.filter((item) => item.hidden).length})
+            Show hidden queue items (
+            {savedQueue.filter((item) => item.hidden).length})
           </Label>
         </div>
       )}
@@ -60,7 +66,11 @@ export function DownloaderSavedQueue({
               <Badge variant="secondary">{savedQueue.length}</Badge>
             </div>
             <div className="flex items-center gap-3">
-              <Button size="sm" onClick={onDownloadQueue} disabled={!canDownload}>
+              <Button
+                size="sm"
+                onClick={onDownloadQueue}
+                disabled={!canDownload}
+              >
                 <Download className="mr-1.5 h-4 w-4" /> Download Queue
               </Button>
               <div className="flex items-center gap-1.5">
@@ -69,7 +79,9 @@ export function DownloaderSavedQueue({
                   checked={savedQueue.every((item) => item.hidden)}
                   onCheckedChange={(checked) => {
                     const hidden = checked === true;
-                    setSavedQueue((current) => current.map((item) => ({ ...item, hidden })));
+                    setSavedQueue((current) =>
+                      current.map((item) => ({ ...item, hidden })),
+                    );
                   }}
                 />
                 <Label
@@ -84,10 +96,14 @@ export function DownloaderSavedQueue({
                 size="icon"
                 className="h-8 w-8"
                 aria-label={
-                  savedQueueCollapsed ? "Show saved queue items" : "Collapse saved queue items"
+                  savedQueueCollapsed
+                    ? "Show saved queue items"
+                    : "Collapse saved queue items"
                 }
                 title={savedQueueCollapsed ? "Show items" : "Collapse items"}
-                onClick={() => setSavedQueueCollapsed((collapsed) => !collapsed)}
+                onClick={() =>
+                  setSavedQueueCollapsed((collapsed) => !collapsed)
+                }
               >
                 {savedQueueCollapsed ? (
                   <ChevronRight className="h-4 w-4" />
@@ -116,13 +132,24 @@ export function DownloaderSavedQueue({
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-medium">{item.title}</div>
+                      <div className="truncate text-xs font-medium">
+                        {item.title}
+                      </div>
                       <div className="truncate text-[11px] text-muted-foreground">
                         {item.uploader}
                       </div>
                     </div>
-                    <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                    <Badge
+                      variant="outline"
+                      className="px-1.5 py-0 text-[10px]"
+                    >
                       Queued
+                    </Badge>
+                    <Badge variant="outline" className="capitalize">
+                      {item.options.videoQuality}
+                    </Badge>
+                    <Badge variant="outline" className="uppercase">
+                      {item.options.videoFormat}
                     </Badge>
                     {item.options.embedSubtitles &&
                       (item.options.subtitleTracks?.length ?? 0) > 0 && (
@@ -131,7 +158,9 @@ export function DownloaderSavedQueue({
                           className="max-w-40 truncate px-1.5 py-0 text-[10px]"
                         >
                           Subs:{" "}
-                          {item.options.subtitleTracks?.map((track) => track.language).join(", ")}
+                          {item.options.subtitleTracks
+                            ?.map((track) => track.language)
+                            .join(", ")}
                         </Badge>
                       )}
                     <div className="flex shrink-0 items-center gap-1">
@@ -141,7 +170,9 @@ export function DownloaderSavedQueue({
                         onCheckedChange={(checked) =>
                           setSavedQueue((current) =>
                             current.map((saved) =>
-                              saved.id === item.id ? { ...saved, hidden: checked === true } : saved,
+                              saved.id === item.id
+                                ? { ...saved, hidden: checked === true }
+                                : saved,
                             ),
                           )
                         }
@@ -158,7 +189,9 @@ export function DownloaderSavedQueue({
                       size="sm"
                       className="h-7 px-2 text-xs"
                       onClick={() =>
-                        setSavedQueue((prev) => prev.filter((saved) => saved.id !== item.id))
+                        setSavedQueue((prev) =>
+                          prev.filter((saved) => saved.id !== item.id),
+                        )
                       }
                       aria-label={`Remove ${item.title} from queue`}
                     >

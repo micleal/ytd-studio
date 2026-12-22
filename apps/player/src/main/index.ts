@@ -22,6 +22,7 @@ import {
   type PlayerMediaState,
   type PlayerSettings,
   type PlayerSubtitleTrack,
+  type TaskbarProgressMode,
 } from "@ytd/shared";
 import {
   PlayerSettingsService,
@@ -307,6 +308,17 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle(
+    "window:set-progress-bar",
+    (event, progress: number, mode: TaskbarProgressMode = "normal") => {
+      const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
+      if (!win || win.isDestroyed()) return;
+      const clampedProgress =
+        mode === "none" ? -1 : mode === "indeterminate" ? 2 : Math.min(1, Math.max(0, progress));
+      win.setProgressBar(clampedProgress, { mode });
+    },
+  );
+
+  ipcMain.handle(
     "player:start",
     (_event, media: string | PlayerMediaPayload) => {
       createPlayerWindow(media);
@@ -373,7 +385,9 @@ function registerIpcHandlers(): void {
         streamIndex = Number(embeddedMatch[1]);
         if (!allowedMediaPaths.has(filePath)) return null;
       } else if (sidecarMatch) {
-        filePath = resolve(sidecarMatch[1]);
+        const sidecarPath = sidecarMatch[1];
+        if (!sidecarPath) return null;
+        filePath = resolve(sidecarPath);
         if (!allowedSubtitlePaths.has(filePath)) return null;
       } else {
         return null;
@@ -413,7 +427,9 @@ function registerIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return null;
       }
-      const pickedPath = resolve(result.filePaths[0]);
+      const selectedPath = result.filePaths[0];
+      if (!selectedPath) return null;
+      const pickedPath = resolve(selectedPath);
       allowedSubtitlePaths.add(pickedPath);
       return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
     },
@@ -653,3 +669,4 @@ app.on("window-all-closed", () => {
     app.quit();
   }
 });
+

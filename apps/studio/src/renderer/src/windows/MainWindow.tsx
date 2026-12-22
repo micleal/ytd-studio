@@ -23,7 +23,7 @@ import {
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Toaster, toast } from "@ytd/ui/components/toast";
-import { SettingsDialog } from "@/components/SettingsDialog";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
 import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
 import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
@@ -32,6 +32,8 @@ import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQue
 import { MainHeader } from "@/components/MainHeader";
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
 import { DownloadsSection } from "@/components/download/DownloadsSection";
+import { cn } from "@ytd/ui";
+import { useSensitiveInfo } from "@/hooks/useHideSensitiveInfo";
 
 type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
 type DownloadBatch = { id: string; itemIds: string[]; restored?: boolean };
@@ -81,6 +83,16 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+function withoutPlaylistSearchParam(value: string): string {
+  try {
+    const parsed = new URL(value);
+    parsed.searchParams.delete("list");
+    return parsed.toString();
+  } catch {
+    return value;
+  }
+}
+
 function defaultSubtitleSelection(
   tracks: VideoMetadata["subtitleTracks"],
   current: string[] = [],
@@ -105,6 +117,7 @@ export default function MainWindow() {
     ytDlpCheckInterval: "weekly",
     lastYtDlpCheckAt: null,
     cookiesFromBrowser: "none",
+    videoQuality: "1080",
     theme: "dark",
     saveDownloadHistory: true,
     autoAnalyzeUrl: true,
@@ -170,6 +183,8 @@ export default function MainWindow() {
     () => new Set(),
   );
   const [savedQueueCollapsed, setSavedQueueCollapsed] = useState(false);
+  const { mask, isHidden } = useSensitiveInfo();
+  const outputDir = settings.outputDir && mask(settings.outputDir, "url");
   const lastSavedFinishedRef = useRef<DownloadItem[]>([]);
   const analyzeRequestIdRef = useRef(0);
   const lastAnalyzedUrlRef = useRef<string | null>(null);
@@ -242,6 +257,7 @@ export default function MainWindow() {
         window.api.getQueueProgress(),
       ]);
       setSettings(loadedSettings);
+      setVideoQuality(loadedSettings.videoQuality);
       setBinaryStatus(binaries);
       const restoredById = new Map<string, DownloadItem>();
       for (const item of queueProgress.items) restoredById.set(item.id, item);
@@ -388,6 +404,12 @@ export default function MainWindow() {
     };
   }, []);
 
+  const handleVideoQualityChange = useCallback((quality: VideoQuality) => {
+    setVideoQuality(quality);
+    setSettings((current) => ({ ...current, videoQuality: quality }));
+    void window.api.updateSettings({ videoQuality: quality });
+  }, []);
+
   // Persist finished downloads when history saving is enabled
   useEffect(() => {
     if (!historyHydrated || !settings.saveDownloadHistory) return;
@@ -436,14 +458,17 @@ export default function MainWindow() {
   };
 
   const runAnalyze = useCallback(async (cleanUrl: string) => {
+    const analyzeUrl = downloadPlaylist
+      ? cleanUrl
+      : withoutPlaylistSearchParam(cleanUrl);
     const requestId = ++analyzeRequestIdRef.current;
-    lastAnalyzedUrlRef.current = cleanUrl;
+    lastAnalyzedUrlRef.current = analyzeUrl;
     setAnalyzing(true);
     setAnalyzeError(null);
     setMetadata(null);
 
     try {
-      const info = await window.api.fetchMetadata(cleanUrl);
+      const info = await window.api.fetchMetadata(analyzeUrl);
       if (analyzeRequestIdRef.current !== requestId) return;
       setMetadata(info);
       setSelectedSubtitleTracks((current) =>
@@ -466,7 +491,7 @@ export default function MainWindow() {
         setAnalyzing(false);
       }
     }
-  }, []);
+  }, [downloadPlaylist]);
 
   const handleSelectMetadataHistory = (entry: VideoMetadata) => {
     analyzeRequestIdRef.current += 1;
@@ -528,7 +553,23 @@ export default function MainWindow() {
       return;
     }
 
+    const recentMetadata = metadataHistory.find(
+      (entry) => entry.webpageUrl === trimmed,
+    );
     setUrl(trimmed);
+    if (recentMetadata) {
+      analyzeRequestIdRef.current += 1;
+      lastAnalyzedUrlRef.current = trimmed;
+      setMetadata(recentMetadata);
+      setAnalyzeError(null);
+      setAnalyzing(false);
+      setDownloadPlaylist(recentMetadata.isPlaylist);
+      setSelectedSubtitleTracks((current) =>
+        defaultSubtitleSelection(recentMetadata.subtitleTracks, current),
+      );
+      return;
+    }
+
     if (metadata && trimmed !== metadata.webpageUrl) {
       setMetadata(null);
     }
@@ -542,6 +583,7 @@ export default function MainWindow() {
     }
   }, [
     metadata,
+    metadataHistory,
     settings.autoAnalyzeUrl,
     binaryStatus?.ytDlpAvailable,
     runAnalyze,
@@ -907,7 +949,11 @@ export default function MainWindow() {
   );
 
   const activeTabMeta =
-    DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? DOWNLOAD_TABS[0];
+    DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? {
+      value: "all" as const,
+      label: "All",
+      emptyLabel: "No downloads yet",
+    };
   const currentUrlAlreadyQueued =
     savedQueue.some((item) => item.url === url.trim()) ||
     downloads.some(
@@ -942,7 +988,12 @@ export default function MainWindow() {
 
   return (
     <Toaster>
-      <div className="h-screen overflow-hidden bg-background text-foreground flex flex-col">
+      <div
+        className={cn(
+          "h-screen overflow-hidden bg-background text-foreground flex flex-col",
+          "font-sans",
+        )}
+      >
         <TitleBar />
         <MainHeader
           binaryStatus={binaryStatus}
@@ -1013,7 +1064,7 @@ export default function MainWindow() {
                   mode={mode}
                   onModeChange={setMode}
                   videoQuality={videoQuality}
-                  onVideoQualityChange={setVideoQuality}
+                  onVideoQualityChange={handleVideoQualityChange}
                   videoFormat={videoFormat}
                   onVideoFormatChange={setVideoFormat}
                   audioFormat={audioFormat}
@@ -1029,7 +1080,12 @@ export default function MainWindow() {
                   sponsorBlock={sponsorBlock}
                   onSponsorBlockChange={setSponsorBlock}
                   downloadPlaylist={downloadPlaylist}
-                  onDownloadPlaylistChange={setDownloadPlaylist}
+                  onDownloadPlaylistChange={(enabled) => {
+                    setDownloadPlaylist(enabled);
+                    if (!enabled) {
+                      setUrl((current) => withoutPlaylistSearchParam(current));
+                    }
+                  }}
                 />
 
                 {/* Destination & Primary Action */}
@@ -1046,12 +1102,13 @@ export default function MainWindow() {
                       Save To
                     </Button>
                     <span
-                      className="truncate text-xs text-muted-foreground font-mono"
+                      className={cn(
+                        "truncate text-xs text-muted-foreground font-mono",
+                        isHidden && "blur-xs",
+                      )}
                       title={settings.outputDir}
                     >
-                      {settings.outputDir || (
-                        <Skeleton className="animate-bounce" />
-                      )}
+                      {outputDir || <Skeleton className="animate-bounce" />}
                     </span>
                   </div>
                 </div>

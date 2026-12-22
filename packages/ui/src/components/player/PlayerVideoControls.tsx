@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import {
   Check,
+  AudioLines,
   Gauge,
   Loader2,
   Maximize,
@@ -28,6 +29,7 @@ import {
 } from "@ytd/shared";
 import { PlaylistMenu } from "./PlaylistMenu";
 import { SubtitlesMenu } from "./SubtitlesMenu";
+import { Badge } from "../badge";
 
 interface PlayerVideoControlsProps {
   media: PlayerMediaState;
@@ -84,6 +86,8 @@ interface PlayerVideoControlsProps {
   onSubtitleColorChange: (color: SubtitleColor) => void;
   onSelectPlaybackRate: (rate: number) => void;
   onTogglePictureInPicture: () => void;
+  musicOnly: boolean;
+  onToggleMusicOnly: () => void;
 }
 
 export function PlayerVideoControls({
@@ -141,6 +145,8 @@ export function PlayerVideoControls({
   onSubtitleColorChange,
   onSelectPlaybackRate,
   onTogglePictureInPicture,
+  musicOnly,
+  onToggleMusicOnly,
 }: PlayerVideoControlsProps) {
   const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
@@ -304,6 +310,11 @@ export function PlayerVideoControls({
 
           {/* Right Controls */}
           <div className="flex items-center gap-1">
+            {media.quality && (
+              <Badge variant="secondary" title="Quality">
+                {media.quality}
+              </Badge>
+            )}
             <PlaylistMenu
               playlists={playlists}
               activePlaylist={activePlaylist}
@@ -385,6 +396,16 @@ export function PlayerVideoControls({
                 <PictureInPicture2 className="h-4 w-4" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={onToggleMusicOnly}
+              aria-label={musicOnly ? "Switch to video mode" : "Switch to music only mode"}
+              title={musicOnly ? "Switch to video mode" : "Music only"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <AudioLines className="h-4 w-4" />
+            </button>
 
             {/* Fullscreen */}
             <button

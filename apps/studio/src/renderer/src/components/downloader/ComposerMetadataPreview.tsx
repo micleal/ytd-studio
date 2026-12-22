@@ -3,7 +3,6 @@ import type { VideoMetadata } from "@ytd/shared";
 import { Badge, Button, ButtonGroupSeparator } from "@ytd/ui";
 import { Download, ListVideoIcon } from "lucide-react";
 import { ButtonGroup } from "@ytd/ui";
-import type { SubtitleTrack } from "@ytd/shared";
 import { MetadataSubtitleLanguageCombobox } from "./MetadadaSubtitleLanguage";
 
 export function ComposerMetadataPreview({

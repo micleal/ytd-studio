@@ -2,7 +2,8 @@ import { app } from "electron";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { Context, Effect, Layer, Schema } from "effect";
-import { DownloadItemSchema, HistoryWriteError, type DownloadItem } from "@ytd/shared";
+import { DownloadItemSchema, HistoryWriteError } from '@ytd/shared';
+import type { DownloadItem } from '@ytd/shared';
 
 const MAX_HISTORY_ITEMS = 200;
 const FINISHED_STATUSES = new Set<DownloadItem["status"]>(["completed", "error", "cancelled"]);

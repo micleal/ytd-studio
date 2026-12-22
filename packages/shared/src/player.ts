@@ -15,6 +15,8 @@ export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 export type PlaylistLoopMode = "none" | "all" | "one";
 
+export type TaskbarProgressMode = "none" | "normal" | "indeterminate" | "error" | "paused";
+
 export interface WindowState {
   isMaximized: boolean;
   isFullScreen: boolean;
@@ -33,6 +35,7 @@ export interface PlayerWindowApi {
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<void>;
   closeWindow: () => Promise<void>;
+  setTaskbarProgress?: (progress: number, mode?: TaskbarProgressMode) => Promise<void>;
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
   ) => () => void;
@@ -43,6 +46,7 @@ export interface PlayerWindowApi {
   pickPlayerMedia: () => Promise<string | null>;
   getPlayerSubtitles: (filePath: string) => Promise<PlayerSubtitleTrack[]>;
   getPlayerSubtitleContent: (trackId: string) => Promise<string | null>;
+  getPlayerLyrics?: (filePath: string) => Promise<string | null>;
   pickPlayerSubtitle: () => Promise<PlayerSubtitleTrack | null>;
   pickPlayerPlaylistMedia: () => Promise<MediaPayload[]>;
   getPlayerMediaPlaylist: (filePath: string) => Promise<PlayerMediaPlaylist | null>;
@@ -58,6 +62,14 @@ export interface PlayerWindowApi {
 }
 
 export const AUDIO_EXTENSIONS = new Set([".mp3", ".m4a", ".aac", ".opus", ".ogg", ".flac", ".wav"]);
+
+export const TRANSCODE_VIDEO_EXTENSIONS = new Set([".avi"]);
+
+export function requiresTranscoding(filePath: string): boolean {
+  const dotIndex = filePath.lastIndexOf(".");
+  const ext = dotIndex >= 0 ? filePath.slice(dotIndex).toLowerCase() : "";
+  return TRANSCODE_VIDEO_EXTENSIONS.has(ext);
+}
 
 export const MEDIA_MIME_TYPES: Record<string, string> = {
   ".mp4": "video/mp4",
@@ -326,4 +338,53 @@ export function convertSrtToVtt(srtContent: string): string {
   );
 
   return `WEBVTT\n\n${converted.trim()}\n`;
+}
+
+export interface LrcLine {
+  time: number | null;
+  text: string;
+}
+
+const LRC_TIMESTAMP_REGEX = /^\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
+
+export function parseLrc(content: string): LrcLine[] {
+  const rawLines = content
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split("\n");
+
+  const lines: LrcLine[] = [];
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    // Skip metadata tags like [ar:Artist], [ti:Title], [al:Album]
+    if (/^\[[a-z]{2,}:[^\]]*\]$/i.test(trimmed)) continue;
+
+    const match = trimmed.match(LRC_TIMESTAMP_REGEX);
+    if (match) {
+      const minutes = Number.parseInt(match[1] ?? "0", 10);
+      const seconds = Number.parseInt(match[2] ?? "0", 10);
+      const fracRaw = match[3] ?? "0";
+      const fracSeconds =
+        fracRaw.length === 1
+          ? Number.parseInt(fracRaw, 10) / 10
+          : fracRaw.length === 2
+            ? Number.parseInt(fracRaw, 10) / 100
+            : Number.parseInt(fracRaw, 10) / 1000;
+      const text = (match[4] ?? "").trim();
+      if (!text) continue;
+      lines.push({ time: minutes * 60 + seconds + fracSeconds, text });
+    } else {
+      lines.push({ time: null, text: trimmed });
+    }
+  }
+
+  return lines.sort((a, b) => {
+    if (a.time === null && b.time === null) return 0;
+    if (a.time === null) return 1;
+    if (b.time === null) return -1;
+    return a.time - b.time;
+  });
 }

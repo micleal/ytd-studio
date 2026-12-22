@@ -2,6 +2,7 @@ import {
   ChevronDown,
   ChevronRight,
   FolderOpen,
+  Globe,
   Play,
   RotateCcw,
   Terminal,
@@ -18,7 +19,8 @@ import {
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
-import { LogBox } from "@/components/LogBox";
+import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
+import { buttonVariants, cn } from "@ytd/ui";
 
 export type DownloadQueueBatch = {
   id: string;
@@ -236,6 +238,16 @@ export function DownloadQueueCard({
                     ? `Downloading ${item.progress.toFixed(1)}%`
                     : statusLabel}
                 </Badge>
+                <a
+                  href={item.url}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "h-7 px-2.5 text-xs",
+                  )}
+                  target="_blank"
+                >
+                  <Globe />
+                </a>
                 {item.status === "completed" && item.filePath && (
                   <>
                     <Button
@@ -316,7 +328,7 @@ export function DownloadQueueCard({
       )}
       {logsExpanded && (
         <CardContent className="pt-0">
-          <LogBox
+          <DownloadLogTerminal
             items={batch.items.map(({ title, logs }) => ({ title, logs }))}
           />
         </CardContent>

@@ -9,6 +9,7 @@ import {
   Film,
   Music,
   ChevronDownIcon,
+  Globe,
 } from "lucide-react";
 import type { DownloadItem } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
@@ -16,10 +17,12 @@ import { Button } from "@ytd/ui/components/button";
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
-import { LogBox } from "@/components/LogBox";
+import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
 import {
   ButtonGroup,
   ButtonGroupSeparator,
+  buttonVariants,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -43,7 +46,8 @@ export function DownloadCard({
 }: DownloadCardProps) {
   const [showLogs, setShowLogs] = useState(false);
 
-  const isRunning = item.status === "downloading" || item.status === "post-processing";
+  const isRunning =
+    item.status === "downloading" || item.status === "post-processing";
   const isActive = item.status === "queued" || isRunning;
 
   const statusBadge = () => {
@@ -51,7 +55,11 @@ export function DownloadCard({
       case "queued":
         return <Badge variant="secondary">Queued</Badge>;
       case "downloading":
-        return <Badge variant="default">Downloading {item.progress.toFixed(1)}%</Badge>;
+        return (
+          <Badge variant="default">
+            Downloading {item.progress.toFixed(1)}%
+          </Badge>
+        );
       case "post-processing":
         return <Badge variant="warning">Processing</Badge>;
       case "completed":
@@ -77,7 +85,13 @@ export function DownloadCard({
       thumbnail: item.thumbnail,
       mode: item.options.mode,
     });
-  }, [item.filePath, item.options.mode, item.thumbnail, item.title, item.uploader]);
+  }, [
+    item.filePath,
+    item.options.mode,
+    item.thumbnail,
+    item.title,
+    item.uploader,
+  ]);
 
   return (
     <div
@@ -86,7 +100,11 @@ export function DownloadCard({
       <div className="flex items-start gap-3.5">
         <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-muted flex items-center justify-center">
           {item.thumbnail ? (
-            <img src={item.thumbnail} alt={item.title} className="h-full w-full object-cover" />
+            <img
+              src={item.thumbnail}
+              alt={item.title}
+              className="h-full w-full object-cover"
+            />
           ) : item.options.mode === "audio" ? (
             <Music className="h-6 w-6 text-muted-foreground" />
           ) : (
@@ -97,7 +115,9 @@ export function DownloadCard({
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate font-medium text-sm leading-snug">{item.title}</p>
+              <p className="truncate font-medium text-sm leading-snug">
+                {item.title}
+              </p>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>{item.uploader}</span>
                 <span>•</span>
@@ -147,7 +167,9 @@ export function DownloadCard({
                 <Checkbox
                   id={`hide-download-${item.id}`}
                   checked={Boolean(item.hidden)}
-                  onCheckedChange={(checked) => onToggleHidden(item.id, checked === true)}
+                  onCheckedChange={(checked) =>
+                    onToggleHidden(item.id, checked === true)
+                  }
                 />
                 <Label
                   htmlFor={`hide-download-${item.id}`}
@@ -159,6 +181,17 @@ export function DownloadCard({
             </div>
 
             <div className="flex items-center gap-1.5">
+              <a
+                href={item.url}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "h-7 px-2.5 text-xs",
+                )}
+                target="_blank"
+              >
+                <Globe />
+              </a>
+
               {isActive && (
                 <Button
                   variant="destructive"
@@ -183,11 +216,19 @@ export function DownloadCard({
                     </Button>
                     <ButtonGroupSeparator />
                     <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+                      <DropdownMenuTrigger
+                        render={<Button variant="outline" size="sm" />}
+                      >
                         <ChevronDownIcon />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => window.api.openPath(item.filePath!)}>
+                        <DropdownMenuItem
+                          onClick={() => {
+                            if (item.filePath) {
+                              void window.api.openPath(item.filePath);
+                            }
+                          }}
+                        >
                           <Play className="size-3" /> MPC BE
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -197,7 +238,11 @@ export function DownloadCard({
                     variant="outline"
                     size="sm"
                     className="h-7 px-2.5 text-xs"
-                    onClick={() => window.api.showInFolder(item.filePath!)}
+                    onClick={() => {
+                      if (item.filePath) {
+                        void window.api.showInFolder(item.filePath);
+                      }
+                    }}
                   >
                     <FolderOpen className="size-3" />
                   </Button>
@@ -209,7 +254,7 @@ export function DownloadCard({
                   variant="outline"
                   size="sm"
                   className="h-7 px-2.5 text-xs"
-                  onClick={() => window.api.openPath(item.outputDir)}
+                  onClick={() => void window.api.openPath(item.outputDir)}
                 >
                   <FolderOpen className="h-3 w-3 mr-1" />=
                 </Button>
@@ -243,7 +288,9 @@ export function DownloadCard({
 
           {showLogs && (
             <div className="mt-2">
-              <LogBox items={[{ title: item.title, logs: item.logs }]} />
+              <DownloadLogTerminal
+                items={[{ title: item.title, logs: item.logs }]}
+              />
             </div>
           )}
         </div>

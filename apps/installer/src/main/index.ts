@@ -9,11 +9,9 @@ import {
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import {
-  InstallerService,
-  makeInstallerServiceLive,
-  type InstallOptions,
-} from "./services/installer";
+import { InstallerService, makeInstallerServiceLive } from './services/installer';
+import type { InstallOptions } from './services/installer';
+import { env } from "../../env";
 
 const getResourcesDir = (): string =>
   app.isPackaged ? process.resourcesPath : join(__dirname, "../../resources");
@@ -23,7 +21,10 @@ const AppLayer = Layer.mergeAll(InstallerServiceLive);
 const runtime = ManagedRuntime.make(AppLayer);
 
 const config = await runtime.runPromise(
-  InstallerService.use((svc) => svc.getConfig),
+  Effect.gen(function* () {
+    const svc = yield* InstallerService;
+    return yield* svc.getConfig;
+  }),
 );
 
 const IS_DEV = !app.isPackaged;
@@ -108,8 +109,8 @@ async function createInstallerWindow(): Promise<void> {
     return { action: "deny" };
   });
 
-  if (process.env["ELECTRON_RENDERER_URL"]) {
-    void installerWindow.loadURL(process.env["ELECTRON_RENDERER_URL"]);
+  if (env.ELECTRON_RENDERER_URL) {
+    void installerWindow.loadURL(env.ELECTRON_RENDERER_URL);
   } else {
     void installerWindow.loadFile(join(__dirname, "../renderer/index.html"));
   }

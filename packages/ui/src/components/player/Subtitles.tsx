@@ -8,8 +8,14 @@ interface SubtitleTrackProps {
   getSubtitleContent: (trackId: string) => Promise<string | null>;
 }
 
-export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps) {
-  const [loadedTrack, setLoadedTrack] = useState<{ id: string; src: string } | null>(null);
+export function SubtitleTrack({
+  track,
+  getSubtitleContent,
+}: SubtitleTrackProps) {
+  const [loadedTrack, setLoadedTrack] = useState<{
+    id: string;
+    src: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!track || track.format === "pgs") {
@@ -20,7 +26,9 @@ export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps)
     let cancelled = false;
     void getSubtitleContent(track.id).then((content) => {
       if (cancelled || !content) return;
-      objectUrl = URL.createObjectURL(new Blob([content], { type: "text/vtt" }));
+      objectUrl = URL.createObjectURL(
+        new Blob([content], { type: "text/vtt" }),
+      );
       setLoadedTrack({ id: track.id, src: objectUrl });
     });
     return () => {
@@ -48,6 +56,7 @@ export function SubtitleTrack({ track, getSubtitleContent }: SubtitleTrackProps)
 interface SubtitleRendererProps {
   track: PlayerSubtitleTrack | null;
   videoRef: RefObject<HTMLVideoElement | null>;
+  isPictureInPicture: boolean;
   fontSize: number;
   backgroundEnabled: boolean;
   subtitleColor: SubtitleColor;
@@ -58,6 +67,7 @@ interface SubtitleRendererProps {
 export function SubtitleRenderer({
   track,
   videoRef,
+  isPictureInPicture,
   fontSize,
   backgroundEnabled,
   subtitleColor,
@@ -67,7 +77,6 @@ export function SubtitleRenderer({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cueText, setCueText] = useState("");
   const [bottomOffset, setBottomOffset] = useState(0);
-
   useEffect(() => {
     if (!track || track.format === "pgs") return;
     const video = videoRef.current;
@@ -82,13 +91,22 @@ export function SubtitleRenderer({
 
       const activeTrack =
         tracks.find(
-          (candidate) => candidate.label === track.label && candidate.language === track.language,
+          (candidate) =>
+            candidate.label === track.label &&
+            candidate.language === track.language,
         ) ?? tracks[tracks.length - 1];
       if (!activeTrack) return;
 
+      const pictureInPicture = isPictureInPicture;
+
       for (const textTrack of tracks) {
-        // Hidden tracks still load and expose cues without drawing the browser's default style.
-        textTrack.mode = textTrack === activeTrack ? "hidden" : "disabled";
+        // Native rendering is needed because PiP only displays the video element.
+        textTrack.mode =
+          textTrack === activeTrack
+            ? pictureInPicture
+              ? "showing"
+              : "hidden"
+            : "disabled";
       }
 
       const updateCue = () => {
@@ -99,7 +117,8 @@ export function SubtitleRenderer({
       };
 
       activeTrack.addEventListener("cuechange", updateCue);
-      removeCueListener = () => activeTrack.removeEventListener("cuechange", updateCue);
+      removeCueListener = () =>
+        activeTrack.removeEventListener("cuechange", updateCue);
       updateCue();
     };
 
@@ -124,7 +143,7 @@ export function SubtitleRenderer({
       video.removeEventListener("loadedmetadata", updatePosition);
       window.removeEventListener("resize", updatePosition);
     };
-  }, [track, videoRef]);
+  }, [isPictureInPicture, track, videoRef]);
 
   useEffect(() => {
     if (!track || track.format !== "pgs") return;
@@ -160,7 +179,7 @@ export function SubtitleRenderer({
     );
   }
 
-  return track && cueText ? (
+  return track && cueText && !isPictureInPicture ? (
     <div
       className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center leading-tight font-bold ${backgroundEnabled ? "bg-black/75 px-3 py-1.5 shadow-sm" : "bg-transparent px-0 py-0"}`}
       style={{
@@ -168,7 +187,9 @@ export function SubtitleRenderer({
         bottom: bottomOffset + (controlsVisible ? 80 : 0),
         fontSize,
         color: subtitleColor === "yellow" ? "#fde047" : "#fff",
-        textShadow: backgroundEnabled ? undefined : "0 1px 2px #000, 0 0 4px #000, 0 0 8px #000",
+        textShadow: backgroundEnabled
+          ? undefined
+          : "0 1px 2px #000, 0 0 4px #000, 0 0 8px #000",
       }}
       aria-live="off"
     >

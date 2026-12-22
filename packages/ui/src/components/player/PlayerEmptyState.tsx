@@ -43,7 +43,7 @@ export function PlayerEmptyState({
               {playlists.map((playlist) => (
                 <DropdownMenuItem
                   key={playlist.id}
-                  onSelect={() => onSelectPlaylist(playlist)}
+                  onClick={() => onSelectPlaylist(playlist)}
                   disabled={playlist.medias.length === 0}
                 >
                   <span className="truncate">{playlist.label}</span>

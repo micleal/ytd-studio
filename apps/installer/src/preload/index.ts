@@ -1,13 +1,24 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { InstallOptions } from "../main/services/installer";
+import type { InstallOptions, InstallProgress } from "../main/services/installer";
 
 const api = {
-  getAppTitle: () => ipcRenderer.invoke("app:get-title"),
+  getAppTitle: (): Promise<string> => ipcRenderer.invoke("app:get-title"),
   getInitData: () => ipcRenderer.invoke("installer:get-init-data"),
-  pickDirectory: (currentPath: string) =>
+  pickDirectory: (currentPath: string): Promise<string | null> =>
     ipcRenderer.invoke("installer:pick-directory", currentPath),
-  start: (options: InstallOptions) =>
+  start: (options: InstallOptions): Promise<void> =>
     ipcRenderer.invoke("installer:start", options),
+  launchApp: (installDir: string): Promise<void> =>
+    ipcRenderer.invoke("installer:launch-app", installDir),
+  onProgress: (callback: (progress: InstallProgress) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: InstallProgress) => {
+      callback(progress);
+    };
+    ipcRenderer.on("installer:progress", listener);
+    return () => {
+      ipcRenderer.removeListener("installer:progress", listener);
+    };
+  },
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
 };

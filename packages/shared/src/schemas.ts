@@ -43,10 +43,12 @@ export const CookiesBrowserSchema = Schema.Literals([
   "chromium",
   "edge",
   "firefox",
+  "helium",
   "opera",
   "safari",
   "vivaldi",
   "whale",
+  "zen",
 ]);
 export type CookiesBrowser = typeof CookiesBrowserSchema.Type;
 
@@ -158,6 +160,7 @@ export const AppSettingsSchema = Schema.Struct({
   ytDlpCheckInterval: YtDlpCheckIntervalSchema,
   lastYtDlpCheckAt: Schema.NullOr(Schema.Number),
   cookiesFromBrowser: CookiesBrowserSchema,
+  videoQuality: VideoQualitySchema,
   theme: ThemeModeSchema,
   saveDownloadHistory: Schema.Boolean,
   autoAnalyzeUrl: Schema.Boolean,
@@ -196,6 +199,9 @@ export interface PlayerMediaState {
   thumbnail: string | null;
   mode: DownloadMode;
   exists: boolean;
+  duration?: number | null;
+  quality?: string | null;
+  transcoded?: boolean;
 }
 
 export interface PlayerSubtitleTrack {
