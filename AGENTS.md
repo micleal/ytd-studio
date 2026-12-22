@@ -24,6 +24,8 @@ YTD Studio is a minimal, user-friendly desktop GUI for downloading videos from m
 
 1. **Naming:** Use PascalCase for component files and names. Example: `NativePlayer.tsx`.
 2. **Keep components atomic:** Split UI into small, focused components. Do not build a whole window or screen as one large function.
+3. **ShadcnUI:** We use Shadcn UI as a base, never use BaseUI as base component, search in the shadcnUI first
+
 
 ### Windows
 
