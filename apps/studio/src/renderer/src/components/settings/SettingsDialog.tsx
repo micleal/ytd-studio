@@ -1,13 +1,6 @@
 import type { ComboboxOption } from "@ytd/ui/components/combobox";
-import { useState } from "react";
-import {
-  FolderOpen,
-  RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2, X } from "lucide-react";
 import type {
   AppSettings,
   BinaryStatus,
@@ -17,8 +10,8 @@ import type {
 } from "@ytd/shared";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@ytd/ui/components/dialog";
@@ -35,7 +28,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ytd/ui/components/select";
-import { TypographySettings } from "./settings/TypographSettings";
+import { TypographySettings } from "./TypographSettings";
+import { SettingsResetButton } from "./SettingsResetButton";
 
 const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
   { value: "none", label: "None (do not use browser cookies)" },
@@ -73,26 +67,36 @@ export function SettingsDialog({
   onSave,
   onRecheckBinaries,
 }: SettingsDialogProps) {
+  const [resetVersion, setResetVersion] = useState(0);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-hidden p-0">
-        <ScrollArea className="max-h-[85vh]">
-          <div className="p-6">
-            <DialogHeader className="mb-4">
-              <DialogTitle>Settings</DialogTitle>
-              <DialogDescription>
-                Configure your default download folder, binary paths, and
-                appearance.
-              </DialogDescription>
-            </DialogHeader>
-
+      <DialogContent
+        className="max-h-[85vh] overflow-hidden p-0 sm:max-w-3xl"
+        showCloseButton={false}
+      >
+        <DialogHeader className="flex-row items-center justify-between border-b px-6 py-4">
+          <DialogTitle>Settings</DialogTitle>
+          <div className="flex items-center justify-center gap-2">
+            <SettingsResetButton
+              onReset={async (updated) => {
+                await onSave(updated);
+                setResetVersion((version) => version + 1);
+              }}
+            />
+            <DialogClose render={<Button variant="ghost" size="icon-sm" className="" />}>
+              <X />
+            </DialogClose>
+          </div>
+        </DialogHeader>
+        <ScrollArea className="max-h-[calc(85vh-4rem)]">
+          <div className="p-6 pt-4">
             {open && (
               <SettingsForm
+                key={resetVersion}
                 settings={settings}
                 binaryStatus={binaryStatus}
                 onSave={onSave}
                 onRecheckBinaries={onRecheckBinaries}
-                onClose={() => onOpenChange(false)}
               />
             )}
           </div>
@@ -107,7 +111,6 @@ interface SettingsFormProps {
   binaryStatus: BinaryStatus | null;
   onSave: (next: Partial<AppSettings>) => Promise<void>;
   onRecheckBinaries: () => Promise<void>;
-  onClose: () => void;
 }
 
 export function SettingsForm({
@@ -115,7 +118,6 @@ export function SettingsForm({
   binaryStatus,
   onSave,
   onRecheckBinaries,
-  onClose,
 }: SettingsFormProps) {
   const [outputDir, setOutputDir] = useState(settings.outputDir);
   const [domainFolders, setDomainFolders] = useState(
@@ -126,24 +128,69 @@ export function SettingsForm({
   );
   const [ytDlpPath, setYtDlpPath] = useState(settings.ytDlpPath);
   const [ffmpegPath, setFfmpegPath] = useState(settings.ffmpegPath);
-  const [ytDlpCheckInterval, setYtDlpCheckInterval] =
-    useState<YtDlpCheckInterval>(settings.ytDlpCheckInterval);
+  const [ytDlpCheckInterval, setYtDlpCheckInterval] = useState<YtDlpCheckInterval>(
+    settings.ytDlpCheckInterval,
+  );
   const [cookiesFromBrowser, setCookiesFromBrowser] = useState<CookiesBrowser>(
     settings.cookiesFromBrowser,
   );
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
-  const [saveDownloadHistory, setSaveDownloadHistory] = useState(
-    settings.saveDownloadHistory,
-  );
+  const [saveDownloadHistory, setSaveDownloadHistory] = useState(settings.saveDownloadHistory);
   const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl);
   const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar);
-  const [startMinimizedToTray, setStartMinimizedToTray] = useState(
-    settings.startMinimizedToTray,
-  );
-  const [launchAtStartup, setLaunchAtStartup] = useState(
-    settings.launchAtStartup,
-  );
+  const [startMinimizedToTray, setStartMinimizedToTray] = useState(settings.startMinimizedToTray);
+  const [launchAtStartup, setLaunchAtStartup] = useState(settings.launchAtStartup);
   const [checking, setChecking] = useState(false);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void onSaveRef.current({
+        outputDir,
+        domainDownloadDirs: Object.fromEntries(
+          domainFolders
+            .map(
+              ({ domain, folder }) =>
+                [
+                  domain
+                    .trim()
+                    .toLowerCase()
+                    .replace(/^https?:\/\//, "")
+                    .replace(/^www\./, "")
+                    .replace(/\/$/, ""),
+                  folder.trim(),
+                ] as const,
+            )
+            .filter(([domain, folder]) => domain && folder),
+        ),
+        ytDlpPath,
+        ffmpegPath,
+        ytDlpCheckInterval,
+        cookiesFromBrowser,
+        theme,
+        saveDownloadHistory,
+        autoAnalyzeUrl,
+        closeToTaskbar,
+        startMinimizedToTray,
+        launchAtStartup,
+      });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [
+    outputDir,
+    domainFolders,
+    ytDlpPath,
+    ffmpegPath,
+    ytDlpCheckInterval,
+    cookiesFromBrowser,
+    theme,
+    saveDownloadHistory,
+    autoAnalyzeUrl,
+    closeToTaskbar,
+    startMinimizedToTray,
+    launchAtStartup,
+  ]);
 
   const handleBrowse = async () => {
     const dir = await window.api.selectDirectory();
@@ -157,39 +204,6 @@ export function SettingsForm({
         current.map((entry, i) => (i === index ? { ...entry, folder } : entry)),
       );
     }
-  };
-
-  const handleSave = async () => {
-    await onSave({
-      outputDir,
-      domainDownloadDirs: Object.fromEntries(
-        domainFolders
-          .map(
-            ({ domain, folder }) =>
-              [
-                domain
-                  .trim()
-                  .toLowerCase()
-                  .replace(/^https?:\/\//, "")
-                  .replace(/^www\./, "")
-                  .replace(/\/$/, ""),
-                folder.trim(),
-              ] as const,
-          )
-          .filter(([domain, folder]) => domain && folder),
-      ),
-      ytDlpPath,
-      ffmpegPath,
-      ytDlpCheckInterval,
-      cookiesFromBrowser,
-      theme,
-      saveDownloadHistory,
-      autoAnalyzeUrl,
-      closeToTaskbar,
-      startMinimizedToTray,
-      launchAtStartup,
-    });
-    onClose();
   };
 
   const handleRecheck = async () => {
@@ -214,12 +228,7 @@ export function SettingsForm({
               onChange={(e) => setOutputDir(e.target.value)}
               placeholder="C:\Users\...\Downloads"
             />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={handleBrowse}
-            >
+            <Button type="button" variant="outline" size="icon" onClick={handleBrowse}>
               <FolderOpen className="h-4 w-4" />
             </Button>
           </div>
@@ -233,18 +242,15 @@ export function SettingsForm({
               variant="outline"
               size="sm"
               onClick={() =>
-                setDomainFolders((current) => [
-                  ...current,
-                  { domain: "", folder: "" },
-                ])
+                setDomainFolders((current) => [...current, { domain: "", folder: "" }])
               }
             >
               <Plus className="mr-1 h-4 w-4" /> Add Domain
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Choose a folder for any domain. Downloads from domains without a
-            rule use the default download folder.
+            Choose a folder for any domain. Downloads from domains without a rule use the default
+            download folder.
           </p>
           {domainFolders.map((entry, index) => (
             <div key={index} className="space-y-2 rounded-lg border p-3">
@@ -255,9 +261,7 @@ export function SettingsForm({
                   onChange={(event) =>
                     setDomainFolders((current) =>
                       current.map((item, i) =>
-                        i === index
-                          ? { ...item, domain: event.target.value }
-                          : item,
+                        i === index ? { ...item, domain: event.target.value } : item,
                       ),
                     )
                   }
@@ -269,9 +273,7 @@ export function SettingsForm({
                   size="icon"
                   aria-label="Remove domain folder"
                   onClick={() =>
-                    setDomainFolders((current) =>
-                      current.filter((_, i) => i !== index),
-                    )
+                    setDomainFolders((current) => current.filter((_, i) => i !== index))
                   }
                 >
                   <Trash2 className="h-4 w-4" />
@@ -312,9 +314,7 @@ export function SettingsForm({
           <Label htmlFor="ytdlp-check-interval">yt-dlp Check Interval</Label>
           <Select
             value={ytDlpCheckInterval}
-            onValueChange={(value) =>
-              setYtDlpCheckInterval(value as YtDlpCheckInterval)
-            }
+            onValueChange={(value) => setYtDlpCheckInterval(value as YtDlpCheckInterval)}
           >
             <SelectTrigger id="ytdlp-check-interval">
               <SelectValue />
@@ -339,9 +339,7 @@ export function SettingsForm({
 
         <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-medium text-foreground">
-              Dependency Status
-            </span>
+            <span className="font-medium text-foreground">Dependency Status</span>
             <Button
               type="button"
               variant="ghost"
@@ -350,9 +348,7 @@ export function SettingsForm({
               onClick={handleRecheck}
               disabled={checking}
             >
-              <RefreshCw
-                className={`h-3 w-3 mr-1 ${checking ? "animate-spin" : ""}`}
-              />
+              <RefreshCw className={`h-3 w-3 mr-1 ${checking ? "animate-spin" : ""}`} />
               Re-check
             </Button>
           </div>
@@ -365,9 +361,7 @@ export function SettingsForm({
             <span className="text-muted-foreground">
               yt-dlp:{" "}
               <span className="text-foreground font-mono">
-                {binaryStatus?.ytDlpAvailable
-                  ? binaryStatus.ytDlpVersion
-                  : "Not found"}
+                {binaryStatus?.ytDlpAvailable ? binaryStatus.ytDlpVersion : "Not found"}
               </span>
             </span>
           </div>
@@ -400,8 +394,8 @@ export function SettingsForm({
             emptyText="No matching browser."
           />
           <p className="text-[11px] text-muted-foreground">
-            Passes <code className="font-mono">--cookies-from-browser</code> to
-            yt-dlp for age-restricted or login-protected videos.
+            Passes <code className="font-mono">--cookies-from-browser</code> to yt-dlp for
+            age-restricted or login-protected videos.
           </p>
         </div>
 
@@ -438,8 +432,7 @@ export function SettingsForm({
               Auto-Analyze URLs
             </Label>
             <p className="text-[11px] text-muted-foreground">
-              Automatically fetch video metadata when a valid URL is entered or
-              pasted.
+              Automatically fetch video metadata when a valid URL is entered or pasted.
             </p>
           </div>
           <Switch
@@ -503,8 +496,7 @@ export function SettingsForm({
               Close the app to the taskbar
             </Label>
             <p className="text-[11px] text-muted-foreground">
-              Keep the app running in the system tray when closing the main
-              window.
+              Keep the app running in the system tray when closing the main window.
             </p>
           </div>
           <Switch
@@ -513,13 +505,6 @@ export function SettingsForm({
             onCheckedChange={setCloseToTaskbar}
           />
         </div>
-      </div>
-
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button onClick={handleSave}>Save Changes</Button>
       </div>
     </>
   );

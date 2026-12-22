@@ -3,7 +3,8 @@ import { X } from "lucide-react";
 import type { AppSettings, BinaryStatus } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
-import { SettingsForm } from "../components/SettingsDialog";
+import { SettingsForm } from "../components/settings/SettingsDialog";
+import { SettingsResetButton } from "../components/settings/SettingsResetButton";
 
 type Platform = Awaited<ReturnType<Window["api"]["getWindowState"]>>["platform"];
 
@@ -23,6 +24,7 @@ export function SettingsWindow() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
   const [platform, setPlatform] = useState<Platform>("win32");
+  const [resetVersion, setResetVersion] = useState(0);
 
   useEffect(() => {
     document.title = "Settings";
@@ -103,6 +105,16 @@ export function SettingsWindow() {
           <span className="truncate text-xs font-medium text-muted-foreground">Settings</span>
         </div>
 
+        <SettingsResetButton
+          variant="ghost"
+          onReset={(updated) => {
+            setSettings(updated);
+            applyTheme(updated.theme);
+            setResetVersion((version) => version + 1);
+          }}
+          className="app-no-drag ml-2 h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+        />
+
         <div className="ml-auto flex h-full items-center">
           {!isMac && (
             <Button
@@ -129,11 +141,11 @@ export function SettingsWindow() {
 
           {settings && (
             <SettingsForm
+              key={resetVersion}
               settings={settings}
               binaryStatus={binaryStatus}
               onSave={handleSave}
               onRecheckBinaries={handleRecheckBinaries}
-              onClose={() => void window.api.closeWindow()}
             />
           )}
         </div>
