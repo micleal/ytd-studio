@@ -80,6 +80,8 @@ const TRAY_WINDOW_HEIGHT = 460;
 const TRAY_MARGIN = 8;
 const IS_DEV = !app.isPackaged;
 const APP_TITLE = IS_DEV ? "YTD Studio [DEV]" : "YTD Studio";
+const PLAYER_APP_ID = "com.ytdplayer.app";
+const PLAYER_MODE_FLAG = "--player";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -97,7 +99,13 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow: BrowserWindow | null = null;
 let aboutWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
-let playerWindow: BrowserWindow | null = null;
+interface PlayerWindowState {
+  currentMedia: PlayerMediaState | null;
+  pendingMediaResolution: Promise<PlayerMediaState> | null;
+  mediaResolutionSeq: number;
+}
+
+const playerWindows = new Map<BrowserWindow, PlayerWindowState>();
 let trayWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
@@ -108,7 +116,6 @@ let pendingOpenSettings = false;
 let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
 let lastMainProgressKey = "";
-let currentPlayerMedia: PlayerMediaState | null = null;
 
 const allowedMediaPaths = new Set<string>();
 const allowedSubtitlePaths = new Set<string>();
@@ -119,6 +126,24 @@ function resolveAppIconPath(): string | undefined {
   const candidates = [
     join(__dirname, "../../resources/icon.png"),
     join(__dirname, "../../build/icon.png"),
+  ];
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
+function resolvePlayerIconPath(): string | undefined {
+  const candidates = [
+    join(process.resourcesPath, "player.png"),
+    join(__dirname, "../../../player/resources/icon.png"),
+    join(__dirname, "../../resources/icon.png"),
+    join(__dirname, "../../build/icon.png"),
+  ];
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
+function resolvePlayerIconIcoPath(): string | undefined {
+  const candidates = [
+    join(process.resourcesPath, "player.ico"),
+    join(__dirname, "../../../player/build/icon.ico"),
   ];
   return candidates.find((candidate) => existsSync(candidate));
 }
@@ -240,7 +265,7 @@ function broadcastTrayDownloads(): void {
 }
 
 function broadcastSettingsChanged(settings: AppSettings): void {
-  for (const win of [mainWindow, aboutWindow, settingsWindow, trayWindow, playerWindow]) {
+  for (const win of [mainWindow, aboutWindow, settingsWindow, trayWindow, ...playerWindows.keys()]) {
     if (win && !win.isDestroyed()) {
       win.webContents.send("settings:changed", settings);
     }
@@ -427,10 +452,12 @@ function quitApp(): void {
     settingsWindow.destroy();
     settingsWindow = null;
   }
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.destroy();
-    playerWindow = null;
+  for (const win of playerWindows.keys()) {
+    if (!win.isDestroyed()) {
+      win.destroy();
+    }
   }
+  playerWindows.clear();
   if (tray) {
     tray.destroy();
     tray = null;
@@ -716,9 +743,6 @@ function buildPlayerMediaState(input: string | PlayerMediaPayload): PlayerMediaS
   return buildSharedPlayerMediaState(input, allowedMediaPaths, MEDIA_PROTOCOL);
 }
 
-let pendingMediaResolution: Promise<PlayerMediaState> | null = null;
-let mediaResolutionSeq = 0;
-
 async function resolvePlayerMediaState(
   input: string | PlayerMediaPayload,
 ): Promise<PlayerMediaState> {
@@ -752,54 +776,32 @@ function registerMediaProtocol(): void {
   );
 }
 
+async function broadcastPlaylistsUpdated(): Promise<void> {
+  if (playerWindows.size === 0) return;
+  const all = await runtime.runPromise(
+    Effect.gen(function* () {
+      const svc = yield* PlaylistService;
+      return yield* svc.getAll;
+    }),
+  );
+  for (const win of playerWindows.keys()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send("player:playlists-updated", all);
+    }
+  }
+}
+
 function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   const nextMedia = media === undefined ? null : buildPlayerMediaState(media);
-  if (nextMedia) currentPlayerMedia = nextMedia;
+  const state: PlayerWindowState = {
+    currentMedia: nextMedia,
+    pendingMediaResolution: null,
+    mediaResolutionSeq: 0,
+  };
 
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    if (playerWindow.isMinimized()) {
-      playerWindow.restore();
-    }
-    playerWindow.show();
-    playerWindow.focus();
-    if (media !== undefined) {
-      const seq = ++mediaResolutionSeq;
-      const resolution = resolvePlayerMediaState(media);
-      pendingMediaResolution = resolution;
-      void resolution.then((resolved) => {
-        if (seq !== mediaResolutionSeq) return;
-        currentPlayerMedia = resolved;
-        if (playerWindow && !playerWindow.isDestroyed()) {
-          playerWindow.setTitle(
-            resolved.title ? `${resolved.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
-          );
-          playerWindow.webContents.send("player:media-changed", resolved);
-        }
-      });
-    }
-    return;
-  }
+  const iconPath = resolvePlayerIconPath();
 
-  if (media !== undefined) {
-    const seq = ++mediaResolutionSeq;
-    pendingMediaResolution = resolvePlayerMediaState(media).then((resolved) => {
-      if (seq === mediaResolutionSeq) {
-        currentPlayerMedia = resolved;
-        if (playerWindow && !playerWindow.isDestroyed()) {
-          playerWindow.setTitle(
-            resolved.title ? `${resolved.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
-          );
-        }
-      }
-      return resolved;
-    });
-  } else {
-    pendingMediaResolution = null;
-  }
-
-  const iconPath = resolveAppIconPath();
-
-  playerWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 960,
     height: 600,
     minWidth: 520,
@@ -822,18 +824,48 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     },
   });
 
-  playerWindow.setMenuBarVisibility(false);
-  attachWindowStateListeners(playerWindow);
+  playerWindows.set(win, state);
 
-  playerWindow.on("ready-to-show", () => {
-    playerWindow?.show();
+  if (media !== undefined) {
+    const seq = ++state.mediaResolutionSeq;
+    state.pendingMediaResolution = resolvePlayerMediaState(media).then((resolved) => {
+      if (seq === state.mediaResolutionSeq) {
+        state.currentMedia = resolved;
+        if (!win.isDestroyed()) {
+          win.setTitle(
+            resolved.title ? `${resolved.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
+          );
+        }
+      }
+      return resolved;
+    });
+  }
+
+  if (process.platform === "win32") {
+    const playerIcoPath = resolvePlayerIconIcoPath();
+    const relaunchCommand = app.isPackaged
+      ? `"${process.execPath}" ${PLAYER_MODE_FLAG}`
+      : `"${process.execPath}" "${resolve(process.argv[1] ?? ".")}" ${PLAYER_MODE_FLAG}`;
+    win.setAppDetails({
+      appId: PLAYER_APP_ID,
+      ...(playerIcoPath ? { appIconPath: playerIcoPath } : {}),
+      relaunchCommand,
+      relaunchDisplayName: IS_DEV ? "YTD Player [DEV]" : "YTD Player",
+    });
+  }
+
+  win.setMenuBarVisibility(false);
+  attachWindowStateListeners(win);
+
+  win.on("ready-to-show", () => {
+    win.show();
   });
 
-  playerWindow.on("closed", () => {
-    playerWindow = null;
+  win.on("closed", () => {
+    playerWindows.delete(win);
   });
 
-  playerWindow.webContents.setWindowOpenHandler((details) => {
+  win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url);
     return { action: "deny" };
   });
@@ -841,9 +873,9 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   if (env.ELECTRON_RENDERER_URL) {
     const playerUrl = new URL(env.ELECTRON_RENDERER_URL);
     playerUrl.searchParams.set("window", "player");
-    playerWindow.loadURL(playerUrl.toString());
+    win.loadURL(playerUrl.toString());
   } else {
-    playerWindow.loadFile(join(__dirname, "../renderer/index.html"), {
+    win.loadFile(join(__dirname, "../renderer/index.html"), {
       query: { window: "player" },
     });
   }
@@ -1095,11 +1127,14 @@ function registerIpcHandlers(): void {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
-  ipcMain.handle("player:get-media", async () => {
-    if (pendingMediaResolution) {
-      await pendingMediaResolution;
+  ipcMain.handle("player:get-media", async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const state = win ? playerWindows.get(win) : undefined;
+    if (!state) return null;
+    if (state.pendingMediaResolution) {
+      await state.pendingMediaResolution;
     }
-    return currentPlayerMedia;
+    return state.currentMedia;
   });
 
   ipcMain.handle(
@@ -1121,14 +1156,16 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     "player:get-subtitle-content",
-    async (_event, trackId: string): Promise<string | null> => {
+    async (event, trackId: string): Promise<string | null> => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const state = win ? playerWindows.get(win) : undefined;
       const embeddedMatch = /^embedded:(\d+)$/.exec(trackId);
       const sidecarMatch = /^sidecar:(.+)$/.exec(trackId);
       let filePath: string;
       let streamIndex: number | null = null;
 
-      if (embeddedMatch && currentPlayerMedia) {
-        filePath = resolve(currentPlayerMedia.filePath);
+      if (embeddedMatch && state?.currentMedia) {
+        filePath = resolve(state.currentMedia.filePath);
         streamIndex = Number(embeddedMatch[1]);
         if (!allowedMediaPaths.has(filePath)) return null;
       } else if (sidecarMatch) {
@@ -1159,7 +1196,7 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle("player:pick-subtitle", async (event): Promise<PlayerSubtitleTrack | null> => {
-    const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
+    const win = BrowserWindow.fromWebContents(event.sender);
     const dialogOptions: Electron.OpenDialogOptions = {
       title: "Select Subtitle File",
       properties: ["openFile"],
@@ -1183,23 +1220,26 @@ function registerIpcHandlers(): void {
     return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
   });
 
-  ipcMain.handle("player:switch-media", async (_event, media: string | PlayerMediaPayload) => {
-    const seq = ++mediaResolutionSeq;
+  ipcMain.handle("player:switch-media", async (event, media: string | PlayerMediaPayload) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const state = win ? playerWindows.get(win) : undefined;
+    if (!win || !state) return;
+    const seq = ++state.mediaResolutionSeq;
     const resolution = resolvePlayerMediaState(media);
-    pendingMediaResolution = resolution;
+    state.pendingMediaResolution = resolution;
     const nextMedia = await resolution;
-    if (seq !== mediaResolutionSeq) return;
-    currentPlayerMedia = nextMedia;
-    if (playerWindow && !playerWindow.isDestroyed()) {
-      playerWindow.setTitle(
+    if (seq !== state.mediaResolutionSeq) return;
+    state.currentMedia = nextMedia;
+    if (!win.isDestroyed()) {
+      win.setTitle(
         nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
       );
-      playerWindow.webContents.send("player:media-changed", nextMedia);
+      win.webContents.send("player:media-changed", nextMedia);
     }
   });
 
   ipcMain.handle("player:pick-playlist-media", async (event): Promise<MediaPayload[]> => {
-    const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
+    const win = BrowserWindow.fromWebContents(event.sender);
     const options: OpenDialogOptions = {
       title: "Add Media to Playlist",
       properties: ["openFile", "multiSelections"],
@@ -1297,15 +1337,7 @@ function registerIpcHandlers(): void {
       for (const item of saved.medias) {
         allowedMediaPaths.add(resolve(item.filepath));
       }
-      if (playerWindow && !playerWindow.isDestroyed()) {
-        const all = await runtime.runPromise(
-          Effect.gen(function* () {
-            const svc = yield* PlaylistService;
-            return yield* svc.getAll;
-          }),
-        );
-        playerWindow.webContents.send("player:playlists-updated", all);
-      }
+      await broadcastPlaylistsUpdated();
       return saved;
     },
   );
@@ -1317,15 +1349,7 @@ function registerIpcHandlers(): void {
         yield* svc.remove(id);
       }),
     );
-    if (playerWindow && !playerWindow.isDestroyed()) {
-      const all = await runtime.runPromise(
-        Effect.gen(function* () {
-          const svc = yield* PlaylistService;
-          return yield* svc.getAll;
-        }),
-      );
-      playerWindow.webContents.send("player:playlists-updated", all);
-    }
+    await broadcastPlaylistsUpdated();
   });
 
   ipcMain.handle("settings:get", () =>
@@ -1562,20 +1586,31 @@ async function hydrateMainState(): Promise<void> {
 }
 
 app.setName("YTD Studio");
+if (IS_DEV) {
+  app.setPath("sessionData", join(app.getPath("appData"), "YTD Studio Dev"));
+}
 if (process.platform === "win32") {
-  app.setAppUserModelId("com.ytdstudio.app");
+  app.setAppUserModelId(IS_DEV ? "com.ytdstudio.app.dev" : "com.ytdstudio.app");
 }
 
-const gotTheLock = app.requestSingleInstanceLock();
+function hasPlayerFlag(args: string[]): boolean {
+  return args.some((arg) => arg === PLAYER_MODE_FLAG);
+}
+
+const gotTheLock = IS_DEV ? true : app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
   app.quit();
 } else {
   app.on("second-instance", (_event, commandLine) => {
-    const mediaPath =
-      process.platform === "win32" ? getMediaFileFromArgs(commandLine.slice(1)) : null;
+    const args = commandLine.slice(1);
+    const mediaPath = process.platform === "win32" ? getMediaFileFromArgs(args) : null;
     if (mediaPath) {
       createPlayerWindow(mediaPath);
+      return;
+    }
+    if (hasPlayerFlag(args)) {
+      createPlayerWindow();
       return;
     }
     showMainWindow();
@@ -1632,11 +1667,17 @@ if (!gotTheLock) {
     schedulePeriodicYtDlpCheck();
     createTray();
     createTrayWindow();
-    if (!startMinimizedToTray) createWindow();
-
+    const startupArgs = process.argv.slice(1);
     const startupMediaPath =
-      process.platform === "win32" ? getMediaFileFromArgs(process.argv.slice(1)) : null;
-    if (startupMediaPath) createPlayerWindow(startupMediaPath);
+      process.platform === "win32" ? getMediaFileFromArgs(startupArgs) : null;
+    const openPlayerOnly = Boolean(startupMediaPath || hasPlayerFlag(startupArgs));
+
+    if (!startMinimizedToTray && !openPlayerOnly) {
+      createWindow();
+    }
+    if (openPlayerOnly) {
+      createPlayerWindow(startupMediaPath ?? undefined);
+    }
 
     app.on("activate", () => {
       if (!mainWindow || mainWindow.isDestroyed()) {

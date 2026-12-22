@@ -43,10 +43,12 @@ export const CookiesBrowserSchema = Schema.Literals([
   "chromium",
   "edge",
   "firefox",
+  "helium",
   "opera",
   "safari",
   "vivaldi",
   "whale",
+  "zen",
 ]);
 export type CookiesBrowser = typeof CookiesBrowserSchema.Type;
 

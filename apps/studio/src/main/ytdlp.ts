@@ -14,7 +14,7 @@ import { Context, Effect, Layer } from "effect";
 import { MetadataFetchError } from "@ytd/shared";
 import { SettingsService } from "./settings";
 import { processAudioLyrics } from "./lyrics";
-import { env } from "../../env";
+import { resolveCookiesFromBrowserArg } from "./browserCookies";
 
 const execFileAsync = promisify(execFile);
 
@@ -81,8 +81,11 @@ function buildDownloadArgs(
     args.push("--ffmpeg-location", settings.ffmpegPath.trim());
   }
 
-  if (settings.cookiesFromBrowser && settings.cookiesFromBrowser !== "none") {
-    args.push("--cookies-from-browser", settings.cookiesFromBrowser);
+  const cookiesBrowserArg = resolveCookiesFromBrowserArg(
+    settings.cookiesFromBrowser,
+  );
+  if (cookiesBrowserArg) {
+    args.push("--cookies-from-browser", cookiesBrowserArg);
   }
 
   if (!options.downloadPlaylist) {
@@ -187,7 +190,8 @@ function resolveDomainOutputDir(
   if (!configured?.trim()) return options.outputDir;
   const expanded = configured.replace(
     /%([A-Za-z_][A-Za-z0-9_]*)%/g,
-    (_, key: string) => env[key as keyof typeof env] ?? `%${key}%`,
+    // oxlint-disable-next-line no-restricted-properties -- Expand arbitrary OS env vars (e.g. %USERPROFILE%, %LOCALAPPDATA%); t3-env strips undeclared keys.
+    (_, key: string) => process.env[key] ?? `%${key}%`,
   );
   const outputDir = isAbsolute(expanded)
     ? expanded
@@ -308,11 +312,11 @@ export const YtDlpServiceLive = Layer.effect(
           "--skip-download",
         ];
 
-        if (
-          settings.cookiesFromBrowser &&
-          settings.cookiesFromBrowser !== "none"
-        ) {
-          args.push("--cookies-from-browser", settings.cookiesFromBrowser);
+        const cookiesBrowserArg = resolveCookiesFromBrowserArg(
+          settings.cookiesFromBrowser,
+        );
+        if (cookiesBrowserArg) {
+          args.push("--cookies-from-browser", cookiesBrowserArg);
         }
 
         args.push(url);
@@ -429,7 +433,8 @@ export const YtDlpServiceLive = Layer.effect(
           const child = spawn(ytDlpBin, args, {
             windowsHide: true,
             env: {
-              ...env,
+              // oxlint-disable-next-line no-restricted-properties -- Pass full OS env (LOCALAPPDATA, APPDATA, PATH, etc.) so yt-dlp can locate browser cookies and binaries.
+              ...process.env,
               PYTHONUTF8: "1",
               PYTHONIOENCODING: "utf-8",
             },

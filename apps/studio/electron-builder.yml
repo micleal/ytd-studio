@@ -12,6 +12,11 @@ files:
   - resources/**/*
   - "!node_modules/**/*"
   - "!**/*.map"
+extraResources:
+  - from: ../player/build/icon.ico
+    to: player.ico
+  - from: ../player/resources/icon.png
+    to: player.png
 win:
   executableName: YTD Studio
   icon: build/icon.ico
@@ -26,26 +31,62 @@ fileAssociations:
   - ext: mp4
     name: MPEG-4 Video
     description: MPEG-4 video
+    icon: ../player/build/icon.ico
     role: viewer
   - ext: m4v
     name: MPEG-4 Video
     description: MPEG-4 video
+    icon: ../player/build/icon.ico
     role: viewer
   - ext: webm
     name: WebM Video
     description: WebM video
+    icon: ../player/build/icon.ico
     role: viewer
   - ext: mkv
     name: Matroska Video
     description: Matroska video
+    icon: ../player/build/icon.ico
     role: viewer
   - ext: mov
     name: QuickTime Video
     description: QuickTime video
+    icon: ../player/build/icon.ico
     role: viewer
   - ext: avi
     name: AVI Video
     description: AVI video
+    icon: ../player/build/icon.ico
+    role: viewer
+  - ext: mp3
+    name: MP3 Audio
+    description: MP3 audio
+    icon: ../player/build/icon.ico
+    role: viewer
+  - ext: m4a
+    name: MPEG-4 Audio
+    description: MPEG-4 audio
+    icon: ../player/build/icon.ico
+    role: viewer
+  - ext: flac
+    name: FLAC Audio
+    description: FLAC audio
+    icon: ../player/build/icon.ico
+    role: viewer
+  - ext: wav
+    name: WAV Audio
+    description: WAV audio
+    icon: ../player/build/icon.ico
+    role: viewer
+  - ext: opus
+    name: Opus Audio
+    description: Opus audio
+    icon: ../player/build/icon.ico
+    role: viewer
+  - ext: ogg
+    name: Ogg Audio
+    description: Ogg audio
+    icon: ../player/build/icon.ico
     role: viewer
 nsis:
   artifactName: YTD-Studio-Setup-${version}-${arch}.${ext}

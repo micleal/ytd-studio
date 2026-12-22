@@ -22,9 +22,18 @@
   FileOpen $0 "${PROGRESS_FILE}" w
   FileWrite $0 "85|Configurando atalhos e registro do sistema..."
   FileClose $0
+
+  ${if} ${FileExists} "$INSTDIR\YTD Studio.exe"
+    CreateShortCut "$SMPROGRAMS\YTD Player.lnk" "$INSTDIR\YTD Studio.exe" "--player" "$INSTDIR\resources\player.ico" 0
+    WinShell::SetLnkAUMI "$SMPROGRAMS\YTD Player.lnk" "com.ytdplayer.app"
+    CreateShortCut "$DESKTOP\YTD Player.lnk" "$INSTDIR\YTD Studio.exe" "--player" "$INSTDIR\resources\player.ico" 0
+    WinShell::SetLnkAUMI "$DESKTOP\YTD Player.lnk" "com.ytdplayer.app"
+  ${endIf}
 !macroend
 
 !macro customUnInstall
   ; Limpa o arquivo temporário caso exista
   Delete "${PROGRESS_FILE}"
+  Delete "$SMPROGRAMS\YTD Player.lnk"
+  Delete "$DESKTOP\YTD Player.lnk"
 !macroend
