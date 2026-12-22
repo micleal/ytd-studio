@@ -13,8 +13,8 @@ export interface TypographyPreferences {
 const STORAGE_KEY = "app.typography.v1";
 
 export const DEFAULT_TYPOGRAPHY: TypographyPreferences = {
-  sans: null,
-  mono: null,
+  sans: "Inter Variable",
+  mono: "Monaspace Neon Variable",
   sansSize: 16,
   monoSize: 16,
   wordWrap: true,
@@ -52,11 +52,18 @@ function applyFamily(target: FontTarget, family: string | null) {
 
   if (!family) {
     root.style.removeProperty(cssVar);
+    if (target === "sans" && document.body) {
+      document.body.style.removeProperty("font-family");
+    }
     return;
   }
 
   const escaped = family.replaceAll('"', '\\"');
-  root.style.setProperty(cssVar, `"${escaped}", ${FALLBACKS[target]}`);
+  const familyStack = `"${escaped}", ${FALLBACKS[target]}`;
+  root.style.setProperty(cssVar, familyStack);
+  if (target === "sans" && document.body) {
+    document.body.style.fontFamily = familyStack;
+  }
 }
 
 export function useTypographySettings() {
@@ -89,7 +96,7 @@ export function useTypographySettings() {
         window as Window & { queryLocalFonts: () => Promise<LocalFontData[]> }
       ).queryLocalFonts();
       const unique = [...new Set(entries.map((entry) => entry.family))].sort((a, b) =>
-        a.localeCompare(b)
+        a.localeCompare(b),
       );
       setSystemFonts(unique);
     } finally {
@@ -101,16 +108,18 @@ export function useTypographySettings() {
     <K extends keyof TypographyPreferences>(key: K, value: TypographyPreferences[K]) => {
       setPrefs((prev) => ({ ...prev, [key]: value }));
     },
-    []
+    [],
   );
 
   const resetTarget = useCallback((target: FontTarget) => {
     setPrefs((prev) =>
       target === "sans"
         ? { ...prev, sans: null, sansSize: DEFAULT_TYPOGRAPHY.sansSize }
-        : { ...prev, mono: null, monoSize: DEFAULT_TYPOGRAPHY.monoSize }
+        : { ...prev, mono: null, monoSize: DEFAULT_TYPOGRAPHY.monoSize },
     );
   }, []);
 
-  return { prefs, systemFonts, loadingFonts, loadSystemFonts, update, resetTarget };
+  const resetAll = useCallback(() => setPrefs(DEFAULT_TYPOGRAPHY), []);
+
+  return { prefs, systemFonts, loadingFonts, loadSystemFonts, update, resetTarget, resetAll };
 }

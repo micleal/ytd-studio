@@ -223,7 +223,11 @@ export function DownloadCard({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
                         <DropdownMenuItem
-                          onClick={() => window.api.openPath(item.filePath)}
+                          onClick={() => {
+                            if (item.filePath) {
+                              void window.api.openPath(item.filePath);
+                            }
+                          }}
                         >
                           <Play className="size-3" /> MPC BE
                         </DropdownMenuItem>
@@ -234,7 +238,11 @@ export function DownloadCard({
                     variant="outline"
                     size="sm"
                     className="h-7 px-2.5 text-xs"
-                    onClick={() => window.api.showInFolder(item.filePath!)}
+                    onClick={() => {
+                      if (item.filePath) {
+                        void window.api.showInFolder(item.filePath);
+                      }
+                    }}
                   >
                     <FolderOpen className="size-3" />
                   </Button>
@@ -246,7 +254,7 @@ export function DownloadCard({
                   variant="outline"
                   size="sm"
                   className="h-7 px-2.5 text-xs"
-                  onClick={() => window.api.openPath(item.outputDir)}
+                  onClick={() => void window.api.openPath(item.outputDir)}
                 >
                   <FolderOpen className="h-3 w-3 mr-1" />=
                 </Button>

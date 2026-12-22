@@ -20,53 +20,47 @@ interface DownloadLogTerminalProps {
 export function DownloadLogTerminal({ items }: DownloadLogTerminalProps) {
   const copiedText = items
     .map((item, index) =>
-      [
-        `[${String(index + 1).padStart(2, "0")}] ${item.title}`,
-        ...item.logs,
-      ].join("\n"),
+      [`[${String(index + 1).padStart(2, "0")}] ${item.title}`, ...item.logs].join("\n"),
     )
     .join("\n\n");
 
   return (
-    <CodeBlock
-      className="border-slate-800 bg-[#10141b] text-slate-300 shadow-inner"
-      size="sm"
-    >
-      <CodeBlockHeader className="h-8 border-b border-white/10 bg-white/[0.03] p-3">
-        <CodeBlockTitle className="ml-1 text-[10px] uppercase tracking-wide text-slate-400">
+    <CodeBlock className="border-zinc-800/80 bg-[#0b0b0b] text-zinc-300 shadow-inner" size="sm">
+      <CodeBlockHeader className="h-9 border-b border-zinc-800/80 bg-[#141414] p-3">
+        <CodeBlockTitle className="ml-1 text-[10px] uppercase tracking-wide text-zinc-400">
           Download output
         </CodeBlockTitle>
         <CodeBlockActions className="opacity-100">
           <CodeBlockCopyButton
             value={copiedText}
             size="icon-xs"
-            className="text-slate-400 hover:text-slate-100"
+            className="text-zinc-400 hover:text-zinc-100"
             title="Copy logs"
           />
         </CodeBlockActions>
       </CodeBlockHeader>
       <ScrollArea className="max-h-56">
-        <div className="space-y-3 p-3 font-mono text-[11px] leading-relaxed">
+        <div
+          className="space-y-3 p-3 text-[11px] leading-relaxed text-zinc-300"
+          style={{ fontFamily: "var(--font-mono)" }}
+        >
           {items.map((item, index) => (
-            <section key={`${index}-${item.title}`}>
-              <div className="mb-1.5 border-b border-white/10 pb-1 text-[10px] font-medium uppercase tracking-wide text-sky-300">
-                <span className="mr-2 text-slate-500">
-                  [{String(index + 1).padStart(2, "0")}]
-                </span>
+            <section key={`${index}-${item.title}`} style={{ fontFamily: "var(--font-mono)" }}>
+              <div className="mb-1.5 border-b border-zinc-800/80 pb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-200">
+                <span className="mr-2 text-zinc-500">[{String(index + 1).padStart(2, "0")}]</span>
                 {item.title}
               </div>
               {item.logs.length === 0 ? (
-                <div className="italic text-slate-500">Waiting for output…</div>
+                <div className="italic text-zinc-500">Waiting for output…</div>
               ) : (
                 <CodeBlockContent
-                  className="overflow-visible border-0 p-0 text-[11px] leading-relaxed text-slate-300"
+                  className="overflow-visible border-0 bg-transparent p-0 text-[11px] leading-relaxed text-zinc-300"
+                  style={{ fontFamily: "var(--font-mono)" }}
                   wrap
                 >
                   {item.logs.map((line, lineIndex) => (
                     <span key={lineIndex} className="block break-all">
-                      <span className="mr-2 select-none text-emerald-400/80">
-                        ›
-                      </span>
+                      <span className="mr-2 select-none text-emerald-400/80">›</span>
                       {line}
                     </span>
                   ))}

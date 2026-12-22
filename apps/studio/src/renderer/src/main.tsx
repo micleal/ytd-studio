@@ -5,6 +5,7 @@ import { AboutWindow } from "./windows/AboutWindow";
 import { PlayerWindow } from "./windows/PlayerWindow";
 import { SettingsWindow } from "./windows/SettingsWindow";
 import { TrayPopover } from "./components/TrayPopover";
+import { useTypographySettings } from "./hooks/useTypographySettings";
 import "@ytd/ui/globals.css";
 
 if (import.meta.env.DEV) {
@@ -14,6 +15,7 @@ if (import.meta.env.DEV) {
 const windowParam = new URLSearchParams(window.location.search).get("window");
 
 function RootView() {
+  useTypographySettings();
   if (windowParam === "about") return <AboutWindow />;
   if (windowParam === "player") return <PlayerWindow />;
   if (windowParam === "settings") return <SettingsWindow />;

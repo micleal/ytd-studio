@@ -23,7 +23,7 @@ import {
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Toaster, toast } from "@ytd/ui/components/toast";
-import { SettingsDialog } from "@/components/SettingsDialog";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
 import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
 import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
@@ -80,6 +80,16 @@ function isValidHttpUrl(value: string): boolean {
     );
   } catch {
     return false;
+  }
+}
+
+function withoutPlaylistSearchParam(value: string): string {
+  try {
+    const parsed = new URL(value);
+    parsed.searchParams.delete("list");
+    return parsed.toString();
+  } catch {
+    return value;
   }
 }
 
@@ -448,14 +458,17 @@ export default function MainWindow() {
   };
 
   const runAnalyze = useCallback(async (cleanUrl: string) => {
+    const analyzeUrl = downloadPlaylist
+      ? cleanUrl
+      : withoutPlaylistSearchParam(cleanUrl);
     const requestId = ++analyzeRequestIdRef.current;
-    lastAnalyzedUrlRef.current = cleanUrl;
+    lastAnalyzedUrlRef.current = analyzeUrl;
     setAnalyzing(true);
     setAnalyzeError(null);
     setMetadata(null);
 
     try {
-      const info = await window.api.fetchMetadata(cleanUrl);
+      const info = await window.api.fetchMetadata(analyzeUrl);
       if (analyzeRequestIdRef.current !== requestId) return;
       setMetadata(info);
       setSelectedSubtitleTracks((current) =>
@@ -478,7 +491,7 @@ export default function MainWindow() {
         setAnalyzing(false);
       }
     }
-  }, []);
+  }, [downloadPlaylist]);
 
   const handleSelectMetadataHistory = (entry: VideoMetadata) => {
     analyzeRequestIdRef.current += 1;
@@ -1067,7 +1080,12 @@ export default function MainWindow() {
                   sponsorBlock={sponsorBlock}
                   onSponsorBlockChange={setSponsorBlock}
                   downloadPlaylist={downloadPlaylist}
-                  onDownloadPlaylistChange={setDownloadPlaylist}
+                  onDownloadPlaylistChange={(enabled) => {
+                    setDownloadPlaylist(enabled);
+                    if (!enabled) {
+                      setUrl((current) => withoutPlaylistSearchParam(current));
+                    }
+                  }}
                 />
 
                 {/* Destination & Primary Action */}
