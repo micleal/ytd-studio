@@ -56,6 +56,7 @@ export function SubtitleTrack({
 interface SubtitleRendererProps {
   track: PlayerSubtitleTrack | null;
   videoRef: RefObject<HTMLVideoElement | null>;
+  isPictureInPicture: boolean;
   fontSize: number;
   backgroundEnabled: boolean;
   subtitleColor: SubtitleColor;
@@ -66,6 +67,7 @@ interface SubtitleRendererProps {
 export function SubtitleRenderer({
   track,
   videoRef,
+  isPictureInPicture,
   fontSize,
   backgroundEnabled,
   subtitleColor,
@@ -75,7 +77,6 @@ export function SubtitleRenderer({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [cueText, setCueText] = useState("");
   const [bottomOffset, setBottomOffset] = useState(0);
-
   useEffect(() => {
     if (!track || track.format === "pgs") return;
     const video = videoRef.current;
@@ -96,9 +97,16 @@ export function SubtitleRenderer({
         ) ?? tracks[tracks.length - 1];
       if (!activeTrack) return;
 
+      const pictureInPicture = isPictureInPicture;
+
       for (const textTrack of tracks) {
-        // Hidden tracks still load and expose cues without drawing the browser's default style.
-        textTrack.mode = textTrack === activeTrack ? "hidden" : "disabled";
+        // Native rendering is needed because PiP only displays the video element.
+        textTrack.mode =
+          textTrack === activeTrack
+            ? pictureInPicture
+              ? "showing"
+              : "hidden"
+            : "disabled";
       }
 
       const updateCue = () => {
@@ -135,7 +143,7 @@ export function SubtitleRenderer({
       video.removeEventListener("loadedmetadata", updatePosition);
       window.removeEventListener("resize", updatePosition);
     };
-  }, [track, videoRef]);
+  }, [isPictureInPicture, track, videoRef]);
 
   useEffect(() => {
     if (!track || track.format !== "pgs") return;
@@ -171,7 +179,7 @@ export function SubtitleRenderer({
     );
   }
 
-  return track && cueText ? (
+  return track && cueText && !isPictureInPicture ? (
     <div
       className={`pointer-events-none absolute z-20 max-w-[90%] -translate-x-1/2 rounded-lg text-center leading-tight font-bold ${backgroundEnabled ? "bg-black/75 px-3 py-1.5 shadow-sm" : "bg-transparent px-0 py-0"}`}
       style={{

@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import {
   Check,
+  Clapperboard,
   Loader2,
   MicVocal,
   Music,
@@ -51,6 +52,7 @@ interface PlayerAudioViewProps {
   onToggleLyrics?: () => void;
   onSeekTo?: (time: number) => void;
   seekBar: ReactNode;
+  renderMediaElement?: boolean;
   onAudioElementChange: (element: HTMLAudioElement | null) => void;
   onPlay: () => void;
   onPause: () => void;
@@ -80,6 +82,7 @@ interface PlayerAudioViewProps {
   onCycleLoopMode: () => void;
   onToggleShuffle: () => void;
   onSelectPlaybackRate: (rate: number) => void;
+  onToggleVideoMode?: () => void;
 }
 
 export function PlayerAudioView({
@@ -106,6 +109,7 @@ export function PlayerAudioView({
   onToggleLyrics,
   onSeekTo,
   seekBar,
+  renderMediaElement = true,
   onAudioElementChange,
   onPlay,
   onPause,
@@ -135,39 +139,42 @@ export function PlayerAudioView({
   onCycleLoopMode,
   onToggleShuffle,
   onSelectPlaybackRate,
+  onToggleVideoMode,
 }: PlayerAudioViewProps) {
   const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
   return (
-    <div className="flex w-full max-w-lg flex-col items-center gap-6 px-6">
-      <audio
-        key={media.mediaUrl}
-        ref={onAudioElementChange}
-        src={media.mediaUrl}
-        autoPlay
-        onPlay={onPlay}
-        onPause={onPause}
-        onWaiting={onWaiting}
-        onPlaying={onPlaying}
-        onCanPlay={onCanPlay}
-        onLoadedMetadata={(e) => {
-          e.currentTarget.volume = volume;
-          e.currentTarget.muted = isMuted;
-          e.currentTarget.playbackRate = playbackRate;
-          onLoadedMetadata(e.currentTarget.duration || 0);
-        }}
-        onTimeUpdate={(e) => {
-          if (!isDraggingSeek) {
-            onTimeUpdate(e.currentTarget.currentTime);
-          }
-        }}
-        onProgress={(e) => {
-          const { buffered } = e.currentTarget;
-          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
-        }}
-        onEnded={onEnded}
-        onError={onError}
-      />
+    <div className="relative flex w-full max-w-lg flex-col items-center gap-6 px-6">
+      {renderMediaElement && (
+        <audio
+          key={media.mediaUrl}
+          ref={onAudioElementChange}
+          src={media.mediaUrl}
+          autoPlay
+          onPlay={onPlay}
+          onPause={onPause}
+          onWaiting={onWaiting}
+          onPlaying={onPlaying}
+          onCanPlay={onCanPlay}
+          onLoadedMetadata={(e) => {
+            e.currentTarget.volume = volume;
+            e.currentTarget.muted = isMuted;
+            e.currentTarget.playbackRate = playbackRate;
+            onLoadedMetadata(e.currentTarget.duration || 0);
+          }}
+          onTimeUpdate={(e) => {
+            if (!isDraggingSeek) {
+              onTimeUpdate(e.currentTarget.currentTime);
+            }
+          }}
+          onProgress={(e) => {
+            const { buffered } = e.currentTarget;
+            onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
+          }}
+          onEnded={onEnded}
+          onError={onError}
+        />
+      )}
 
       <div className="w-full rounded-2xl border bg-card/80 p-6 shadow-xl backdrop-blur">
         <div className="flex flex-col items-center gap-4 text-center">
@@ -182,7 +189,11 @@ export function PlayerAudioView({
           ) : (
             <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-lg">
               {media.thumbnail ? (
-                <img src={media.thumbnail} alt={media.title} className="h-full w-full object-cover" />
+                <img
+                  src={media.thumbnail}
+                  alt={media.title}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <Music className="h-14 w-14 text-muted-foreground" />
               )}
@@ -229,7 +240,7 @@ export function PlayerAudioView({
                 step={0.01}
                 value={effectiveVolume}
                 onChange={(e) => onVolumeChange(Number(e.target.value))}
-                className="h-1 w-20 cursor-pointer accent-primary"
+                className="h-1 w-12 cursor-pointer accent-primary"
               />
             </div>
 
@@ -298,6 +309,19 @@ export function PlayerAudioView({
             </div>
 
             <div className="flex items-center gap-1">
+              {onToggleVideoMode && media.mode === "video" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  onClick={onToggleVideoMode}
+                  title="Switch to video mode"
+                  aria-label="Switch to video mode"
+                >
+                  <Clapperboard className="h-4 w-4" />
+                </Button>
+              )}
               {lyrics && onToggleLyrics && (
                 <Button
                   type="button"

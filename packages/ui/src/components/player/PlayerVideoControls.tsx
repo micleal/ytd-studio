@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import {
   Check,
+  AudioLines,
   Gauge,
   Loader2,
   Maximize,
@@ -85,6 +86,8 @@ interface PlayerVideoControlsProps {
   onSubtitleColorChange: (color: SubtitleColor) => void;
   onSelectPlaybackRate: (rate: number) => void;
   onTogglePictureInPicture: () => void;
+  musicOnly: boolean;
+  onToggleMusicOnly: () => void;
 }
 
 export function PlayerVideoControls({
@@ -142,9 +145,10 @@ export function PlayerVideoControls({
   onSubtitleColorChange,
   onSelectPlaybackRate,
   onTogglePictureInPicture,
+  musicOnly,
+  onToggleMusicOnly,
 }: PlayerVideoControlsProps) {
-  const VolumeIcon =
-    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
+  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
   return (
     <>
@@ -163,12 +167,8 @@ export function PlayerVideoControls({
           }`}
         >
           <div className="min-w-0 pr-4">
-            <p className="truncate text-sm font-medium text-white drop-shadow">
-              {media.title}
-            </p>
-            {media.uploader && (
-              <p className="truncate text-xs text-white/70">{media.uploader}</p>
-            )}
+            <p className="truncate text-sm font-medium text-white drop-shadow">{media.title}</p>
+            {media.uploader && <p className="truncate text-xs text-white/70">{media.uploader}</p>}
           </div>
           <button
             type="button"
@@ -210,9 +210,7 @@ export function PlayerVideoControls({
         onMouseEnter={onControlsMouseEnter}
         onMouseLeave={onControlsMouseLeave}
         className={`absolute inset-x-0 bottom-0 z-30 bg-linear-to-t from-black/90 via-black/55 to-transparent px-4 pt-10 pb-3 transition-opacity duration-200 ${
-          showHud
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
+          showHud ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
         {/* Seek Progress Track */}
@@ -306,10 +304,7 @@ export function PlayerVideoControls({
             {/* Time Display */}
             <span className="ml-2 font-mono text-xs text-white/90 tabular-nums">
               {formatPlayerTime(displayedTime)}
-              <span className="text-white/50">
-                {" "}
-                / {formatPlayerTime(duration)}
-              </span>
+              <span className="text-white/50"> / {formatPlayerTime(duration)}</span>
             </span>
           </div>
 
@@ -373,9 +368,7 @@ export function PlayerVideoControls({
 
               {activeMenu === "speed" && (
                 <div className="absolute right-0 bottom-full z-40 mb-2.5 w-32 rounded-xl border border-white/15 bg-zinc-950/95 p-1 text-white shadow-2xl backdrop-blur-md">
-                  <div className="px-2.5 py-1 text-[11px] font-semibold text-white/60">
-                    Speed
-                  </div>
+                  <div className="px-2.5 py-1 text-[11px] font-semibold text-white/60">Speed</div>
                   {PLAYBACK_RATES.map((rate) => (
                     <button
                       key={rate}
@@ -384,9 +377,7 @@ export function PlayerVideoControls({
                       className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-white/90 transition-colors hover:bg-white/10"
                     >
                       <span className="font-mono">{rate}x</span>
-                      {playbackRate === rate && (
-                        <Check className="h-3.5 w-3.5 text-primary" />
-                      )}
+                      {playbackRate === rate && <Check className="h-3.5 w-3.5 text-primary" />}
                     </button>
                   ))}
                 </div>
@@ -406,14 +397,22 @@ export function PlayerVideoControls({
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={onToggleMusicOnly}
+              aria-label={musicOnly ? "Switch to video mode" : "Switch to music only mode"}
+              title={musicOnly ? "Switch to video mode" : "Music only"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <AudioLines className="h-4 w-4" />
+            </button>
+
             {/* Fullscreen */}
             <button
               type="button"
               onClick={onToggleFullscreen}
               aria-label={isPlayerFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              title={
-                isPlayerFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
-              }
+              title={isPlayerFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
             >
               {isPlayerFullscreen ? (

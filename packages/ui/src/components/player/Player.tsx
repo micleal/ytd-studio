@@ -1,15 +1,13 @@
-import { useRef, type SyntheticEvent } from "react";
-import type {
-  PlayerMediaState,
-  PlayerSubtitleTrack,
-  SubtitleColor,
-} from "@ytd/shared";
+import { useEffect, useRef, type SyntheticEvent } from "react";
+import type { PlayerMediaState, PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
 import { SubtitleRenderer, SubtitleTrack } from "./Subtitles";
 
 interface PlayerProps {
   media: PlayerMediaState;
   src?: string;
   activeSubtitleTrack: PlayerSubtitleTrack | null;
+  isPictureInPicture: boolean;
+  onPictureInPictureChange: (isPictureInPicture: boolean) => void;
   volume: number;
   muted: boolean;
   playbackRate: number;
@@ -18,6 +16,7 @@ interface PlayerProps {
   subtitleColor: SubtitleColor;
   subtitleControlsVisible: boolean;
   isDraggingSeek: boolean;
+  hidden?: boolean;
   getSubtitleContent: (trackId: string) => Promise<string | null>;
   onElementChange: (element: HTMLVideoElement | null) => void;
   onPlay: () => void;
@@ -39,6 +38,8 @@ export function Player({
   media,
   src,
   activeSubtitleTrack,
+  isPictureInPicture,
+  onPictureInPictureChange,
   volume,
   muted,
   playbackRate,
@@ -47,6 +48,7 @@ export function Player({
   subtitleColor,
   subtitleControlsVisible,
   isDraggingSeek,
+  hidden = false,
   getSubtitleContent,
   onElementChange,
   onPlay,
@@ -75,6 +77,19 @@ export function Player({
 
   const videoSrc = src ?? media.mediaUrl;
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onEnter = () => onPictureInPictureChange(true);
+    const onLeave = () => onPictureInPictureChange(false);
+    video.addEventListener("enterpictureinpicture", onEnter);
+    video.addEventListener("leavepictureinpicture", onLeave);
+    return () => {
+      video.removeEventListener("enterpictureinpicture", onEnter);
+      video.removeEventListener("leavepictureinpicture", onLeave);
+    };
+  }, [onPictureInPictureChange, videoSrc]);
+
   return (
     <>
       <video
@@ -87,7 +102,7 @@ export function Player({
         autoPlay
         playsInline
         poster={media.thumbnail ?? undefined}
-        className="pointer-events-none relative z-20 h-full w-full bg-black object-contain outline-none"
+        className={`pointer-events-none ${hidden ? "absolute inset-0 z-0 h-full w-full opacity-0" : "relative z-20 h-full w-full"} bg-black object-contain outline-none`}
         onPlay={onPlay}
         onPause={onPause}
         onWaiting={onWaiting}
@@ -101,21 +116,17 @@ export function Player({
         }}
         onProgress={(event) => {
           const { buffered } = event.currentTarget;
-          onProgress(
-            buffered.length > 0 ? buffered.end(buffered.length - 1) : null,
-          );
+          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
         }}
         onEnded={onEnded}
         onError={onError}
       >
-        <SubtitleTrack
-          track={activeSubtitleTrack}
-          getSubtitleContent={getSubtitleContent}
-        />
+        <SubtitleTrack track={activeSubtitleTrack} getSubtitleContent={getSubtitleContent} />
       </video>
       <SubtitleRenderer
         track={activeSubtitleTrack}
         videoRef={videoRef}
+        isPictureInPicture={isPictureInPicture}
         fontSize={subtitleFontSize}
         backgroundEnabled={subtitleBackgroundEnabled}
         subtitleColor={subtitleColor}
