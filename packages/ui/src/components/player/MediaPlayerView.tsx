@@ -18,7 +18,7 @@ import {
   type SubtitleColor,
   type TaskbarProgressMode,
 } from "@ytd/shared";
-import { Player } from "./Player";
+import { PlayerVideoView } from "./PlayerVideoView";
 import { PlayerAudioView } from "./PlayerAudioView";
 import { PlayerEmptyState } from "./PlayerEmptyState";
 import { PlayerErrorState } from "./PlayerErrorState";
@@ -1326,7 +1326,7 @@ export function MediaPlayerView({
                 onSelectPlaybackRate={handleSelectPlaybackRate}
               />
             )}
-            <Player
+            <PlayerVideoView
               media={media}
               src={activeVideoSrc}
               activeSubtitleTrack={activeSubtitleTrack}

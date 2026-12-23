@@ -16,7 +16,7 @@ export * from "./components/select";
 export * from "./components/switch";
 export * from "./components/tabs";
 export * from "./components/player/MediaPlayerView";
-export * from "./components/player/Player";
+export * from "./components/player/PlayerVideoView";
 export * from "./components/player/PlayerAudioView";
 export * from "./components/player/PlayerEmptyState";
 export * from "./components/player/PlayerErrorState";

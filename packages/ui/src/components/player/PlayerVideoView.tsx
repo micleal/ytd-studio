@@ -34,7 +34,7 @@ interface PlayerProps {
   onSubtitleError: () => void;
 }
 
-export function Player({
+export function PlayerVideoView({
   media,
   src,
   activeSubtitleTrack,
