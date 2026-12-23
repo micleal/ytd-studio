@@ -1053,11 +1053,12 @@ export function MediaPlayerView({
       } else if (
         media &&
         /^[0-9]$/.test(event.key) &&
-        Number.isFinite(media?.duration)
+        Number.isFinite(duration) &&
+        duration > 0
       ) {
-        if (!media.duration) return;
-        const seekToPercentage = media.duration * (Number(event.key) * 0.1);
+        const seekToPercentage = duration * (Number(event.key) * 0.1);
         seekToTime(seekToPercentage);
+        bumpControlsVisibility();
       }
     };
 
@@ -1069,11 +1070,13 @@ export function MediaPlayerView({
     activeMenu,
     api,
     bumpControlsVisibility,
+    duration,
     hasNextTrack,
     hasPreviousTrack,
-    media?.mode,
+    media,
     playAdjacentTrack,
     seekBy,
+    seekToTime,
     toggleFullscreen,
     toggleMute,
     togglePlayPause,
