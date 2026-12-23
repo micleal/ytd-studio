@@ -7,3 +7,4 @@ dist/
 apps/studio/tests/downloaded/
 .cache/
 *.tsbuildinfo
+apps/installer/resources/Setup.exe

@@ -112,7 +112,7 @@ Please do not disclose vulnerabilities in public issues. Report them using the p
 
 ## License
 
-App package manifests currently declare MIT, but the repository does not include a root `LICENSE` file. Check the applicable source and third-party dependency licenses before redistributing. The license statement in package metadata alone is not a substitute for the missing repository license text.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full text. Third-party dependencies and bundled tools may have separate licenses; review those terms before redistribution.
 
 ## Contributing
 
