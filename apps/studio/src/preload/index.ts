@@ -222,6 +222,7 @@ const api = {
   selectDirectory: (): Promise<string | null> => ipcRenderer.invoke("system:select-directory"),
   openPath: (targetPath: string): Promise<void> =>
     ipcRenderer.invoke("system:open-path", targetPath),
+  openStudio: (): Promise<void> => ipcRenderer.invoke("system:open-studio"),
   showInFolder: (filePath: string): Promise<void> =>
     ipcRenderer.invoke("system:show-in-folder", filePath),
   readClipboard: (): Promise<string> => ipcRenderer.invoke("system:read-clipboard"),

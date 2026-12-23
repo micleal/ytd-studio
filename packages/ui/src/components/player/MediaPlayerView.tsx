@@ -735,6 +735,10 @@ export function MediaPlayerView({
     return currentPlaylistIndex > 0;
   }, [activePlaylist, currentPlaylistIndex, loopMode, shuffleEnabled]);
 
+  const handleOpenStudio = useCallback(async () => {
+    await api.openStudio()
+  }, []);
+
   const hasNextTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;
     if (loopMode === "all" || shuffleEnabled)
@@ -1198,6 +1202,7 @@ export function MediaPlayerView({
         isWindowFullScreen={isWindowFullScreen}
         isMaximized={isMaximized}
         onOpenMedia={() => void handleOpenMedia()}
+        onOpenStudio={() => void handleOpenStudio()}
         onShowInFolder={(filePath) => void api.showInFolder(filePath)}
         onOpenExternal={(filePath) => void api.openPath(filePath)}
         onMinimize={() => void api.minimizeWindow()}
