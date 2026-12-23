@@ -6,3 +6,4 @@ dist/
 *.log
 apps/studio/tests/downloaded/
 .cache/
+*.tsbuildinfo
