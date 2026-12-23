@@ -10,12 +10,16 @@ export default defineConfig({
       BUILD_VITE_VERSION: JSON.stringify(viteVersion),
     },
     build: {
-      externalizeDeps: { exclude: ["@ytd/shared", "effect"] },
+      externalizeDeps: {
+        exclude: ["@ytd/shared", "effect", "@t3-oss/env-core", "zod"],
+      },
     },
   },
   preload: {
     build: {
-      externalizeDeps: { exclude: ["@ytd/shared", "effect"] },
+      externalizeDeps: {
+        exclude: ["@ytd/shared", "effect", "@t3-oss/env-core", "zod"],
+      },
     },
   },
   renderer: {

@@ -1,3 +1,352 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import CodeMirror, { EditorView } from "@uiw/react-codemirror";
+import { StreamLanguage } from "@codemirror/language";
+import { Plus, Save, Trash2, X } from "lucide-react";
+import { Button } from "@ytd/ui/components/button";
+import { Input } from "@ytd/ui/components/input";
+import { Label } from "@ytd/ui/components/label";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
+
+interface SubtitleDraft {
+  name: string;
+  language: string;
+  content: string;
+  source?: "sidecar" | "embedded";
+  streamIndex?: number;
+  editable?: boolean;
+}
+const emptySubtitle = (): SubtitleDraft => ({
+  name: "subtitle.srt",
+  language: "en",
+  content: "1\n00:00:00,000 --> 00:00:02,000\n",
+});
+
+const subtitleLanguage = StreamLanguage.define({
+  startState: () => ({}),
+  token(stream) {
+    if (!stream.sol()) {
+      stream.skipToEnd();
+      return null;
+    }
+    if (stream.match(/^\s*(?:WEBVTT|NOTE\b).*$/i)) return "keyword";
+    if (stream.match(/^\s*\d+\s*$/)) return "number";
+    if (
+      stream.match(/^\s*(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s+-->\s+(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}.*$/)
+    )
+      return "atom";
+    if (stream.match(/^\s*\[(?:Script Info|V4\+? Styles|Events)\]\s*$/i)) return "keyword";
+    if (stream.match(/^\s*(?:Dialogue|Comment|Format|Style):/i)) return "propertyName";
+    stream.skipToEnd();
+    return null;
+  },
+});
+
+export function MetadataWindow() {
+  const [filePath, setFilePath] = useState(
+    () => new URLSearchParams(window.location.search).get("file") ?? "",
+  );
+  const [tags, setTags] = useState<Record<string, string>>({});
+  const [subtitles, setSubtitles] = useState<SubtitleDraft[]>([]);
+  const [embedSubtitles, setEmbedSubtitles] = useState(false);
+  const [selectedSubtitle, setSelectedSubtitle] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
+
+  const load = useCallback(async (path: string) => {
+    if (!path) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await window.api.getEditableMetadata(path);
+      setTags(result.tags);
+      setSubtitles(result.subtitles);
+      setSelectedSubtitle(0);
+      setEmbedSubtitles(result.subtitles.some((track) => track.source === "embedded"));
+      setSaved(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not read this media file.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    document.title = "Metadata Editor";
+    void load(filePath);
+    return window.api.onMetadataEditorFileChanged((path) => {
+      setFilePath(path);
+      void load(path);
+    });
+  }, [filePath, load]);
+
+  const updateSubtitle = (patch: Partial<SubtitleDraft>) =>
+    setSubtitles((current) =>
+      current.map((subtitle, index) =>
+        index === selectedSubtitle ? { ...subtitle, ...patch } : subtitle,
+      ),
+    );
+  const editorExtensions = useMemo(() => [subtitleLanguage, EditorView.lineWrapping], []);
+  const activeSubtitle = subtitles[selectedSubtitle];
+  const lineCount = activeSubtitle?.content.split("\n").length ?? 0;
+
+  useEffect(() => {
+    const observer = new MutationObserver(() =>
+      setIsDark(document.documentElement.classList.contains("dark")),
+    );
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await window.api.saveEditableMetadata(filePath, tags, subtitles, embedSubtitles);
+      setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save metadata.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <div className="app-drag relative flex h-9 shrink-0 items-center justify-between border-b bg-background/95">
+        <span className="pointer-events-none absolute inset-x-0 truncate text-center text-xs font-medium text-muted-foreground">
+          Metadata Editor
+        </span>
+        <span className="ml-3 text-xs text-muted-foreground">YTD Studio</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="app-no-drag ml-auto h-9 w-11 rounded-none"
+          onClick={() => void window.api.closeWindow()}
+          aria-label="Close"
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-5 p-5">
+          <div>
+            <h1 className="text-base font-semibold">Edit media metadata</h1>
+            <p className="mt-1 break-all text-xs text-muted-foreground">{filePath}</p>
+          </div>
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold">Tags</h2>
+                <p className="text-xs text-muted-foreground">
+                  Edit any FFmpeg/yt-dlp metadata tag. Empty values remove a tag.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setTags((current) => ({
+                    ...current,
+                    [`custom_${Object.keys(current).length + 1}`]: "",
+                  }))
+                }
+              >
+                <Plus className="mr-1 size-3" /> Add tag
+              </Button>
+            </div>
+            {Object.entries(tags).map(([key, value], index) => (
+              <div
+                className="grid grid-cols-[minmax(120px,0.8fr)_minmax(160px,2fr)_32px] gap-2"
+                key={`${key}-${index}`}
+              >
+                <Input
+                  aria-label="Metadata tag name"
+                  placeholder="Tag name"
+                  value={key}
+                  onChange={(event) => {
+                    const next = { ...tags };
+                    delete next[key];
+                    next[event.target.value] = value;
+                    setTags(next);
+                  }}
+                />
+                <Input
+                  aria-label={`${key || "Metadata"} value`}
+                  placeholder="Value (blank removes tag)"
+                  value={value}
+                  onChange={(event) =>
+                    setTags((current) => ({ ...current, [key]: event.target.value }))
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Remove metadata tag"
+                  onClick={() =>
+                    setTags((current) => {
+                      const next = { ...current };
+                      delete next[key];
+                      return next;
+                    })
+                  }
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+            {Object.keys(tags).length === 0 && (
+              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                No embedded tags found. Add tags to set title, artist, album, genre, date, and more.
+              </p>
+            )}
+          </section>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold">Subtitles</h2>
+                <p className="text-xs text-muted-foreground">
+                  Edit embedded subtitle streams and create or edit SRT, VTT, ASS, SSA, and LRC
+                  sidecar files.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSubtitles((current) => [...current, emptySubtitle()]);
+                  setSelectedSubtitle(subtitles.length);
+                }}
+              >
+                <Plus className="mr-1 size-3" /> New
+              </Button>
+            </div>
+            {subtitles.length > 0 && (
+              <div className="grid grid-cols-[150px_minmax(0,1fr)] gap-3">
+                <div className="space-y-1">
+                  {subtitles.map((subtitle, index) => (
+                    <Button
+                      key={`${subtitle.name}-${index}`}
+                      variant={index === selectedSubtitle ? "secondary" : "ghost"}
+                      className="w-full justify-start truncate text-xs"
+                      onClick={() => setSelectedSubtitle(index)}
+                    >
+                      <span className="mr-1 rounded bg-muted px-1 text-[9px]">
+                        {subtitle.source === "embedded" ? "IN FILE" : "SIDE"}
+                      </span>
+                      {subtitle.name || `Subtitle ${index + 1}`}
+                    </Button>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  {subtitles[selectedSubtitle] && (
+                    <>
+                      <div className="grid grid-cols-[1fr_100px_32px] gap-2">
+                        <div>
+                          <Label className="text-xs">Filename</Label>
+                          <Input
+                            value={subtitles[selectedSubtitle].name}
+                            onChange={(event) => updateSubtitle({ name: event.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Language</Label>
+                          <Input
+                            value={subtitles[selectedSubtitle].language}
+                            onChange={(event) => updateSubtitle({ language: event.target.value })}
+                          />
+                        </div>
+                        <Button
+                          className="mt-5"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Remove subtitle"
+                          onClick={() => {
+                            setSubtitles((current) =>
+                              current.filter((_, index) => index !== selectedSubtitle),
+                            );
+                            setSelectedSubtitle(Math.max(0, selectedSubtitle - 1));
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                      {subtitles[selectedSubtitle].editable === false && (
+                        <p className="rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">
+                          This is an image based subtitle. Its contents cannot be edited as text,
+                          but it can be kept or removed.
+                        </p>
+                      )}
+                      <ScrollArea className="max-h-[52vh] min-h-80 rounded-md border bg-background">
+                        <CodeMirror
+                          value={subtitles[selectedSubtitle].content}
+                          onChange={(value) => updateSubtitle({ content: value })}
+                          extensions={editorExtensions}
+                          basicSetup={{
+                            highlightActiveLine: true,
+                            highlightActiveLineGutter: true,
+                            foldGutter: false,
+                          }}
+                          theme={isDark ? "dark" : "light"}
+                          height={`${Math.max(320, lineCount * 20)}px`}
+                          readOnly={subtitles[selectedSubtitle].editable === false}
+                          onFocus={() => setEditorFocused(true)}
+                          onBlur={() => setEditorFocused(false)}
+                          aria-label="Subtitle code editor"
+                        />
+                      </ScrollArea>
+                      <div className="flex h-7 items-center justify-between border-t px-2.5 text-[10px] text-muted-foreground">
+                        <span>
+                          {subtitles[selectedSubtitle].name.toLowerCase().endsWith(".vtt")
+                            ? "WEBVTT"
+                            : subtitles[selectedSubtitle].name.toLowerCase().match(/\.(ass|ssa)$/)
+                              ? "ASS/SSA"
+                              : "SRT"}
+                        </span>
+                        <span>
+                          {editorFocused ? "Editor focused · " : ""}
+                          {lineCount} lines · {subtitles[selectedSubtitle].content.length} chars
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            {subtitles.length === 0 && (
+              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                No subtitle files beside this media. Create a track to add one.
+              </p>
+            )}
+            <label className="flex cursor-pointer items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={embedSubtitles}
+                onChange={(event) => setEmbedSubtitles(event.target.checked)}
+              />{" "}
+              Embed these subtitles into the media file when saving
+            </label>
+          </section>
+          {error && (
+            <p role="alert" className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      </ScrollArea>
+      <div className="flex shrink-0 items-center justify-between border-t px-5 py-3">
+        <span className="text-xs text-muted-foreground">
+          {busy ? "Working…" : saved ? "Saved" : "Changes save to the media file"}
+        </span>
+        <Button onClick={() => void save()} disabled={busy || !filePath}>
+          <Save className="mr-2 size-4" />
+          Save changes
+        </Button>
+      </div>
+    </div>
+  );
+}
 import { useState } from "react";
 
 //TODO: Build a Metadata Editor

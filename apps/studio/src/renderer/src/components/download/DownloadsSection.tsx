@@ -7,7 +7,13 @@ import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
 import { DownloadCard } from "@/components/download/DownloadCard";
 import { DownloadQueueCard } from "./DownloadQueueCard";
 
-type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
+type DownloadTab =
+  | "all"
+  | "downloading"
+  | "completed"
+  | "cancelled"
+  | "error"
+  | "hidden";
 type DownloadQueueBatch = {
   id: string;
   items: DownloadItem[];
@@ -21,6 +27,7 @@ const DOWNLOAD_TABS: ReadonlyArray<{ value: DownloadTab; label: string }> = [
   { value: "completed", label: "Completed" },
   { value: "cancelled", label: "Cancelled" },
   { value: "error", label: "Failed" },
+  { value: "hidden", label: "Hidden" },
 ];
 
 const toggleInSet = (

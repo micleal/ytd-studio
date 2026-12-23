@@ -3,7 +3,13 @@ import { Check } from "lucide-react";
 import { Badge } from "@ytd/ui/components/badge";
 import { cn } from "@ytd/ui/lib/utils";
 
-export type InstallerStep = "welcome" | "options" | "installing" | "complete" | "error";
+export type InstallerStep =
+  | "welcome"
+  | "options"
+  | "confirm-close"
+  | "installing"
+  | "complete"
+  | "error";
 
 const STEPS: ReadonlyArray<{ id: InstallerStep; label: string }> = [
   { id: "welcome", label: "Welcome" },
@@ -15,6 +21,7 @@ const STEPS: ReadonlyArray<{ id: InstallerStep; label: string }> = [
 const STEP_ORDER: Record<InstallerStep, number> = {
   welcome: 0,
   options: 1,
+  "confirm-close": 1,
   installing: 2,
   error: 2,
   complete: 3,

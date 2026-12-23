@@ -20,18 +20,8 @@ const InstallerServiceLive = makeInstallerServiceLive(getResourcesDir);
 const AppLayer = Layer.mergeAll(InstallerServiceLive);
 const runtime = ManagedRuntime.make(AppLayer);
 
-const config = await runtime.runPromise(
-  Effect.gen(function* () {
-    const svc = yield* InstallerService;
-    return yield* svc.getConfig;
-  }),
-);
-
 const IS_DEV = !app.isPackaged;
-const APP_INSTALLER = config.productName;
-export const APP_TITLE = IS_DEV
-  ? `YTD ${APP_INSTALLER} installer}`
-  : `YTD ${APP_INSTALLER} installer} [DEV]`;
+let appTitle = IS_DEV ? "YTD Installer [DEV]" : "YTD Installer";
 
 let installerWindow: BrowserWindow | null = null;
 
@@ -82,7 +72,7 @@ async function createInstallerWindow(): Promise<void> {
     titleBarStyle: "hidden",
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: `Instalador ${APP_TITLE}`,
+    title: appTitle,
     ...(iconPath
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
@@ -102,6 +92,20 @@ async function createInstallerWindow(): Promise<void> {
 
   installerWindow.on("closed", () => {
     installerWindow = null;
+  });
+
+  installerWindow.webContents.on("render-process-gone", (_event, details) => {
+    dialog.showErrorBox(
+      "Installer UI Stopped",
+      `The installer renderer exited unexpectedly.\nReason: ${details.reason}\nExit code: ${details.exitCode}`,
+    );
+  });
+
+  installerWindow.webContents.on("did-fail-load", (_event, code, desc) => {
+    dialog.showErrorBox(
+      "Installer Load Error",
+      `Failed to load installer UI (${code}): ${desc}`,
+    );
   });
 
   installerWindow.webContents.setWindowOpenHandler((details) => {
@@ -156,6 +160,14 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle("installer:is-app-running", () =>
+    runtime.runPromise(InstallerService.use((svc) => svc.isAppRunning)),
+  );
+
+  ipcMain.handle("installer:close-app", () =>
+    runtime.runPromise(InstallerService.use((svc) => svc.closeRunningApp)),
+  );
+
   ipcMain.handle(
     "installer:start",
     async (event, options: InstallOptions): Promise<void> => {
@@ -182,7 +194,7 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle("app:get-title", (_event) => {
-    return APP_TITLE;
+    return appTitle;
   });
 }
 
@@ -195,7 +207,16 @@ if (!gotTheLock) {
     void createInstallerWindow();
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
+    const config = await runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* InstallerService;
+        return yield* svc.getConfig;
+      }),
+    );
+    appTitle = IS_DEV
+      ? `${config.productName} Installer [DEV]`
+      : `${config.productName} Installer`;
     registerIpcHandlers();
     void createInstallerWindow();
   });

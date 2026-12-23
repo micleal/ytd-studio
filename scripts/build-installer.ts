@@ -200,10 +200,12 @@ try {
     JSON.stringify(appConfigPayload, null, 2),
   );
 
-  // Roda o electron-vite build + electron-builder --win do apps/installer com as flags dinâmicas
+  // Compila o apps/installer antes de empacotar com electron-builder
+  run("pnpm run build", installerAppDir);
+
   const builderFlags = [
     `--config.appId="${targetApp.appId}"`,
-    `--config.productName="Instalador ${targetApp.productName}"`,
+    `--config.productName="${targetApp.productName}"`,
     `--config.extraMetadata.version="${targetApp.version}"`,
     `--config.win.icon="${targetApp.iconPath}"`,
     `--config.directories.output="${installerOutputDir}"`,

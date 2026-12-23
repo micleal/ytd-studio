@@ -29,7 +29,9 @@
     "with-env": "dotenv -e ../../../.env --"
   },
   "dependencies": {
+    "@codemirror/language": "^6.13.1",
     "@t3-oss/env-core": "^0.13.11",
+    "@uiw/react-codemirror": "^4.25.15",
     "@ytd/shared": "workspace:*",
     "@ytd/ui": "workspace:*",
     "effect": "catalog:",

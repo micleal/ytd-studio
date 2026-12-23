@@ -6,6 +6,10 @@ const api = {
   getInitData: (): Promise<InstallerInitData> => ipcRenderer.invoke("installer:get-init-data"),
   pickDirectory: (currentPath: string): Promise<string | null> =>
     ipcRenderer.invoke("installer:pick-directory", currentPath),
+  isAppRunning: (): Promise<boolean> =>
+    ipcRenderer.invoke("installer:is-app-running"),
+  closeRunningApp: (): Promise<void> =>
+    ipcRenderer.invoke("installer:close-app"),
   start: (options: InstallOptions): Promise<void> =>
     ipcRenderer.invoke("installer:start", options),
   launchApp: (installDir: string): Promise<void> =>

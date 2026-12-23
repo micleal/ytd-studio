@@ -36,6 +36,8 @@ export interface InstallerServiceShape {
     { readonly currentUser: string; readonly allUsers: string },
     InstallerError
   >;
+  readonly isAppRunning: Effect.Effect<boolean, InstallerError>;
+  readonly closeRunningApp: Effect.Effect<void, InstallerError>;
   readonly runInstall: (
     options: InstallOptions,
     onProgress: (progress: InstallProgress) => void,
@@ -75,10 +77,64 @@ export const makeInstallerServiceLive = (getResourcesDir: () => string) =>
         };
       }),
 
+      isAppRunning: Effect.gen(function* () {
+        const config = yield* readConfig;
+        const targetName = config.executableName.toLowerCase();
+        return yield* Effect.callback<boolean>((resume) => {
+          const child = spawn("tasklist", [
+            "/FI",
+            `IMAGENAME eq ${config.executableName}`,
+            "/FO",
+            "CSV",
+            "/NH",
+          ]);
+          let output = "";
+          child.stdout.on("data", (chunk: Buffer) => {
+            output += chunk.toString();
+          });
+          child.on("close", () => {
+            const isRunning = output
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter((line) => line.startsWith('"'))
+              .some((line) => {
+                const cols = line.split('","').map((c) => c.replace(/^"|"$/g, ""));
+                const imageName = (cols[0] ?? "").toLowerCase();
+                const pid = Number(cols[1]);
+                return imageName === targetName && pid !== process.pid;
+              });
+            resume(Effect.succeed(isRunning));
+          });
+          child.on("error", () => {
+            resume(Effect.succeed(false));
+          });
+        });
+      }),
+
+      closeRunningApp: Effect.gen(function* () {
+        const config = yield* readConfig;
+        return yield* Effect.callback<void>((resume) => {
+          const child = spawn("taskkill", [
+            "/FI",
+            `IMAGENAME eq ${config.executableName}`,
+            "/FI",
+            `PID ne ${process.pid}`,
+            "/T",
+            "/F",
+          ]);
+          child.on("close", () => {
+            resume(Effect.void);
+          });
+          child.on("error", () => {
+            resume(Effect.void);
+          });
+        });
+      }),
+
       runInstall: (options, onProgress) =>
         Effect.gen(function* () {
           const setupPath = join(getResourcesDir(), "Setup.exe");
-          const statusFile = join(tmpdir(), "meuapp-install-status.txt");
+          const statusFile = join(tmpdir(), "ytd-player-install-status.txt");
 
           if (!existsSync(setupPath)) {
             return yield* Effect.fail(
@@ -97,7 +153,13 @@ export const makeInstallerServiceLive = (getResourcesDir: () => string) =>
             Effect.sync(() => {
               if (!existsSync(statusFile)) return null;
               try {
-                const content = readFileSync(statusFile, "utf8").trim();
+                const raw = readFileSync(statusFile);
+                let content: string;
+                try {
+                  content = new TextDecoder("utf-8", { fatal: true }).decode(raw).trim();
+                } catch {
+                  content = new TextDecoder("windows-1252").decode(raw).trim();
+                }
                 if (!content || content === lastContent) return null;
                 lastContent = content;
                 const [pctStr, message] = content.split("|");

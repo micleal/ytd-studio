@@ -62,8 +62,37 @@ export interface DownloadQueueProgress {
   items: DownloadItem[];
 }
 
+export interface EditableSubtitlePayload {
+  name: string;
+  language: string;
+  content: string;
+  source?: "sidecar" | "embedded";
+  streamIndex?: number;
+  editable?: boolean;
+}
+
 const api = {
   getAboutInfo: (): Promise<AboutInfo> => ipcRenderer.invoke("app:get-about-info"),
+  openMetadataEditor: (filePath: string): Promise<void> =>
+    ipcRenderer.invoke("metadata-editor:open", filePath),
+  getEditableMetadata: (
+    filePath: string,
+  ): Promise<{
+    tags: Record<string, string>;
+    subtitles: EditableSubtitlePayload[];
+  }> => ipcRenderer.invoke("metadata-editor:get", filePath),
+  saveEditableMetadata: (
+    filePath: string,
+    tags: Record<string, string>,
+    subtitles: EditableSubtitlePayload[],
+    embedSubtitles: boolean,
+  ): Promise<void> =>
+    ipcRenderer.invoke("metadata-editor:save", filePath, tags, subtitles, embedSubtitles),
+  onMetadataEditorFileChanged: (callback: (filePath: string) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, filePath: string) => callback(filePath);
+    ipcRenderer.on("metadata-editor:file-changed", listener);
+    return () => ipcRenderer.removeListener("metadata-editor:file-changed", listener);
+  },
   getWindowState: (): Promise<WindowState> => ipcRenderer.invoke("window:get-state"),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke("window:toggle-maximize"),

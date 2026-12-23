@@ -14,6 +14,7 @@ import { WelcomeStep } from "./components/WelcomeStep";
 import { OptionsStep } from "./components/OptionsStep";
 import { ProgressStep } from "./components/ProgressStep";
 import { CompleteStep } from "./components/CompleteStep";
+import { CloseAppStep } from "./components/CloseAppStep";
 import { ErrorStep } from "./components/ErrorStep";
 
 export default function App() {
@@ -27,24 +28,66 @@ export default function App() {
     percent: 0,
     message: "Preparing installation...",
   });
+  const [hasRealProgress, setHasRealProgress] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    void Promise.all([window.api.getAppTitle(), window.api.getInitData()]).then(
-      ([appTitle, initData]) => {
-        setTitle(appTitle);
+    void window.api
+      .getAppTitle()
+      .then(setTitle)
+      .catch(() => {
+        // Keep default title
+      });
+
+    void window.api
+      .getInitData()
+      .then((initData) => {
         setConfig(initData.config);
         setDefaultPaths(initData.defaultPaths);
         setInstallDir(initData.defaultPaths.currentUser);
-      },
-    );
+      })
+      .catch((err: unknown) => {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Failed to initialize installer data.";
+        setErrorMessage(message);
+        setStep("error");
+      });
 
     const unsubscribe = window.api.onProgress((nextProgress) => {
+      setHasRealProgress(true);
       setProgress(nextProgress);
     });
 
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (step !== "installing" || hasRealProgress) return;
+
+    const stages: ReadonlyArray<{ percent: number; message: string }> = [
+      { percent: 12, message: "Preparing installation..." },
+      { percent: 28, message: "Extracting package files..." },
+      { percent: 48, message: "Installing application files..." },
+      { percent: 68, message: "Configuring shortcuts and registry..." },
+      { percent: 84, message: "Finalizing setup..." },
+      { percent: 92, message: "Almost done..." },
+    ];
+
+    let index = 0;
+    const timer = window.setInterval(() => {
+      const stage = stages[index];
+      if (!stage) {
+        window.clearInterval(timer);
+        return;
+      }
+      setProgress(stage);
+      index += 1;
+    }, 1200);
+
+    return () => window.clearInterval(timer);
+  }, [step, hasRealProgress]);
 
   const handleScopeChange = (nextAllUsers: boolean) => {
     setAllUsers(nextAllUsers);
@@ -62,10 +105,11 @@ export default function App() {
     }
   };
 
-  const handleInstall = async () => {
+  const runInstallProcess = async () => {
     setStep("installing");
     setErrorMessage("");
-    setProgress({ percent: 0, message: "Starting installer..." });
+    setHasRealProgress(false);
+    setProgress({ percent: 5, message: "Starting installer..." });
 
     try {
       await window.api.start({ installDir, allUsers });
@@ -77,6 +121,20 @@ export default function App() {
       setErrorMessage(message);
       setStep("error");
     }
+  };
+
+  const handleInstall = async () => {
+    const running = await window.api.isAppRunning().catch(() => false);
+    if (running) {
+      setStep("confirm-close");
+      return;
+    }
+    await runInstallProcess();
+  };
+
+  const handleCloseAndInstall = async () => {
+    await window.api.closeRunningApp();
+    await runInstallProcess();
   };
 
   const handleLaunch = () => {
@@ -99,7 +157,15 @@ export default function App() {
         onClose={handleClose}
       />
 
-      {!config ? (
+      {!config && step === "error" ? (
+        <main className="flex-1 overflow-hidden p-6">
+          <ErrorStep
+            errorMessage={errorMessage}
+            onRetry={() => window.location.reload()}
+            onClose={handleClose}
+          />
+        </main>
+      ) : !config ? (
         <div className="flex flex-1 items-center justify-center">
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
         </div>
@@ -130,6 +196,14 @@ export default function App() {
                 onBrowse={() => void handleBrowse()}
                 onBack={() => setStep("welcome")}
                 onInstall={() => void handleInstall()}
+              />
+            )}
+
+            {step === "confirm-close" && (
+              <CloseAppStep
+                productName={config.productName}
+                onCloseAndInstall={() => void handleCloseAndInstall()}
+                onBack={() => setStep("options")}
               />
             )}
 

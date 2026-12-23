@@ -4,6 +4,7 @@ import App from "./App";
 import { AboutWindow } from "./windows/AboutWindow";
 import { PlayerWindow } from "./windows/PlayerWindow";
 import { SettingsWindow } from "./windows/SettingsWindow";
+import { MetadataWindow } from "./windows/MetadataWindow";
 import { TrayPopover } from "./components/TrayPopover";
 import { useTypographySettings } from "./hooks/useTypographySettings";
 import "@ytd/ui/globals.css";
@@ -19,6 +20,7 @@ function RootView() {
   if (windowParam === "about") return <AboutWindow />;
   if (windowParam === "player") return <PlayerWindow />;
   if (windowParam === "settings") return <SettingsWindow />;
+  if (windowParam === "metadata") return <MetadataWindow />;
   if (windowParam === "tray") return <TrayPopover />;
   return <App />;
 }

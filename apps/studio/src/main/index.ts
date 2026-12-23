@@ -57,6 +57,7 @@ import {
 } from "./saved-queue";
 import { TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
+import { metadataEditorTitle, readEditableMetadata, saveEditableMetadata } from "./metadata-editor";
 
 import { env } from "../../env";
 
@@ -99,6 +100,8 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow: BrowserWindow | null = null;
 let aboutWindow: BrowserWindow | null = null;
 let settingsWindow: BrowserWindow | null = null;
+let metadataWindow: BrowserWindow | null = null;
+let metadataFilePath: string | null = null;
 interface PlayerWindowState {
   currentMedia: PlayerMediaState | null;
   pendingMediaResolution: Promise<PlayerMediaState> | null;
@@ -265,7 +268,14 @@ function broadcastTrayDownloads(): void {
 }
 
 function broadcastSettingsChanged(settings: AppSettings): void {
-  for (const win of [mainWindow, aboutWindow, settingsWindow, trayWindow, ...playerWindows.keys()]) {
+  for (const win of [
+    mainWindow,
+    aboutWindow,
+    settingsWindow,
+    metadataWindow,
+    trayWindow,
+    ...playerWindows.keys(),
+  ]) {
     if (win && !win.isDestroyed()) {
       win.webContents.send("settings:changed", settings);
     }
@@ -734,6 +744,57 @@ function createSettingsWindow(): void {
   }
 }
 
+function openMetadataWindow(filePath: string): void {
+  if (!existsSync(resolve(filePath))) return;
+  if (metadataWindow && !metadataWindow.isDestroyed()) {
+    metadataFilePath = resolve(filePath);
+    if (metadataWindow.isMinimized()) metadataWindow.restore();
+    metadataWindow.setTitle(metadataEditorTitle(metadataFilePath));
+    metadataWindow.webContents.send("metadata-editor:file-changed", metadataFilePath);
+    metadataWindow.show();
+    metadataWindow.focus();
+    return;
+  }
+  metadataFilePath = resolve(filePath);
+  metadataWindow = new BrowserWindow({
+    width: 760,
+    height: 760,
+    minWidth: 580,
+    minHeight: 560,
+    show: false,
+    titleBarStyle: "hidden",
+    autoHideMenuBar: true,
+    backgroundColor: "#09090b",
+    title: metadataEditorTitle(metadataFilePath),
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
+      sandbox: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  metadataWindow.setMenuBarVisibility(false);
+  metadataWindow.on("ready-to-show", () => metadataWindow?.show());
+  metadataWindow.on("closed", () => {
+    metadataWindow = null;
+    metadataFilePath = null;
+  });
+  metadataWindow.webContents.setWindowOpenHandler((details) => {
+    shell.openExternal(details.url);
+    return { action: "deny" };
+  });
+  if (env.ELECTRON_RENDERER_URL) {
+    const editorUrl = new URL(env.ELECTRON_RENDERER_URL);
+    editorUrl.searchParams.set("window", "metadata");
+    editorUrl.searchParams.set("file", metadataFilePath);
+    metadataWindow.loadURL(editorUrl.toString());
+  } else {
+    metadataWindow.loadFile(join(__dirname, "../renderer/index.html"), {
+      query: { window: "metadata", file: metadataFilePath },
+    });
+  }
+}
+
 function openSettingsWindow(): void {
   hideTrayWindow();
   createSettingsWindow();
@@ -832,9 +893,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       if (seq === state.mediaResolutionSeq) {
         state.currentMedia = resolved;
         if (!win.isDestroyed()) {
-          win.setTitle(
-            resolved.title ? `${resolved.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
-          );
+          win.setTitle(resolved.title ? `${resolved.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
         }
       }
       return resolved;
@@ -935,6 +994,34 @@ function startDownloadFromMain(payload: StartDownloadPayload): Promise<boolean> 
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.handle("metadata-editor:open", (_event, filePath: string) =>
+    openMetadataWindow(filePath),
+  );
+  ipcMain.handle("metadata-editor:get", async (_event, filePath: string) => {
+    if (!metadataFilePath || resolve(filePath) !== metadataFilePath)
+      throw new Error("Metadata editor file does not match the active window.");
+    return readEditableMetadata(metadataFilePath, await getConfiguredFfmpegBin());
+  });
+  ipcMain.handle(
+    "metadata-editor:save",
+    async (
+      _event,
+      filePath: string,
+      tags: Record<string, string>,
+      subtitles: { name: string; language: string; content: string }[],
+      embedSubtitles: boolean,
+    ) => {
+      if (!metadataFilePath || resolve(filePath) !== metadataFilePath)
+        throw new Error("Metadata editor file does not match the active window.");
+      await saveEditableMetadata(
+        metadataFilePath,
+        await getConfiguredFfmpegBin(),
+        tags,
+        subtitles,
+        embedSubtitles,
+      );
+    },
+  );
   ipcMain.handle("app:get-about-info", () => ({
     name: app.getName(),
     appVersion: app.getVersion(),
@@ -1231,9 +1318,7 @@ function registerIpcHandlers(): void {
     if (seq !== state.mediaResolutionSeq) return;
     state.currentMedia = nextMedia;
     if (!win.isDestroyed()) {
-      win.setTitle(
-        nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
-      );
+      win.setTitle(nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
       win.webContents.send("player:media-changed", nextMedia);
     }
   });
