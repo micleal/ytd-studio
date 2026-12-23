@@ -11,6 +11,7 @@
     "./globals.css": "./src/styles/globals.css",
     "./globals.dev.css": "./src/styles/globals.dev.css",
     "./lib/*": "./src/lib/*.ts",
+    "./hooks/*": "./src/hooks/*.ts",
     "./components/*": "./src/components/*.tsx",
     "./components/player/*": "./src/components/player/*.tsx"
   },

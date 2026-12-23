@@ -9,6 +9,7 @@ import type {
   DownloadItem,
   DownloadMode,
   DownloadOptions,
+  PlayerMediaPlaylist,
   VideoFormat,
   VideoMetadata,
   VideoQuality,
@@ -93,6 +94,14 @@ function withoutPlaylistSearchParam(value: string): string {
   }
 }
 
+function hasPlaylistSearchParam(value: string): boolean {
+  try {
+    return Boolean(new URL(value).searchParams.get("list"));
+  } catch {
+    return false;
+  }
+}
+
 function defaultSubtitleSelection(
   tracks: VideoMetadata["subtitleTracks"],
   current: string[] = [],
@@ -170,6 +179,8 @@ export default function MainWindow() {
 
   // Downloads list
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const downloadsRef = useRef(downloads);
+  downloadsRef.current = downloads;
   const [downloadBatches, setDownloadBatches] = useState<DownloadBatch[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   const [downloadTab, setDownloadTab] = useState<DownloadTab>("all");
@@ -191,6 +202,7 @@ export default function MainWindow() {
   const skipAutoAnalyzeUrlRef = useRef<string | null>(null);
   const downloadCompletionWaitersRef = useRef(new Map<string, () => void>());
   const terminalDownloadIdsRef = useRef(new Set<string>());
+  const createdPlaylistIdsRef = useRef(new Set<string>());
   const startupActiveDownloadIdsRef = useRef(new Set<string>());
   const autoResumeStartedRef = useRef(false);
 
@@ -339,6 +351,74 @@ export default function MainWindow() {
         downloadCompletionWaitersRef.current.get(event.id)?.();
         downloadCompletionWaitersRef.current.delete(event.id);
       }
+      if (event.status === "completed") {
+        const completedItem = downloadsRef.current.find(
+          (item) => item.id === event.id,
+        );
+        if (
+          completedItem?.options.downloadPlaylist &&
+          !createdPlaylistIdsRef.current.has(completedItem.id)
+        ) {
+          createdPlaylistIdsRef.current.add(completedItem.id);
+          const fileByIndex = new Map(
+            (event.playlistFiles ?? completedItem.playlistFiles ?? []).map(({ index, path }) => [
+              index,
+              path,
+            ]),
+          );
+          const singlePlaylistEntryPath =
+            completedItem.playlistEntries?.length === 1
+              ? event.filePath ?? completedItem.filePath ?? undefined
+              : undefined;
+          const medias = (completedItem.playlistEntries ?? []).flatMap(
+            (video, index) => {
+              const filepath =
+                fileByIndex.get(index + 1) ??
+                (index === 0 ? singlePlaylistEntryPath : undefined);
+              return filepath
+                ? [
+                    {
+                      filepath,
+                      title: video.title,
+                      author: video.uploader,
+                      uploader: video.uploader,
+                      thumbnail: video.thumbnail,
+                      mode: completedItem.options.mode,
+                      originalUrl: video.url,
+                    },
+                  ]
+                : [];
+            },
+          );
+          if (medias.length > 0) {
+            const playlist: PlayerMediaPlaylist = {
+              id: `download-${completedItem.id}`,
+              label: completedItem.title,
+              src: completedItem.url,
+              medias,
+            };
+            void window.api.savePlayerMediaPlaylist(playlist).catch((error) => {
+              createdPlaylistIdsRef.current.delete(completedItem.id);
+              toast.add({
+                title: "Playlist could not be added to player",
+                description:
+                  error instanceof Error
+                    ? error.message
+                    : "Failed to save the playlist.",
+                type: "warning",
+              });
+            });
+          } else {
+            createdPlaylistIdsRef.current.delete(completedItem.id);
+            toast.add({
+              title: "Playlist could not be added to player",
+              description:
+                "The download finished, but no downloaded video files could be matched to the playlist items.",
+              type: "warning",
+            });
+          }
+        }
+      }
       setDownloads((prev) =>
         prev.map((item) => {
           if (item.id !== event.id) return item;
@@ -351,6 +431,24 @@ export default function MainWindow() {
           }
           return {
             ...item,
+            playlistEntries: event.playlistEntry
+              ? (() => {
+                  const entries = [...(item.playlistEntries ?? [])];
+                  while (entries.length < event.playlistEntry.index) {
+                    const index = entries.length;
+                    entries.push({
+                      id: `${index + 1}`,
+                      title: `Video ${index + 1}`,
+                      url: item.url,
+                      thumbnail: null,
+                      uploader: "Unknown",
+                    });
+                  }
+                  entries[event.playlistEntry.index - 1] =
+                    event.playlistEntry.video;
+                  return entries;
+                })()
+              : item.playlistEntries,
             status: event.status ?? item.status,
             progress: event.progress ?? item.progress,
             speed: event.speed !== undefined ? event.speed : item.speed,
@@ -359,9 +457,43 @@ export default function MainWindow() {
               event.totalSize !== undefined ? event.totalSize : item.totalSize,
             filePath:
               event.filePath !== undefined ? event.filePath : item.filePath,
+            playlistFiles:
+              event.playlistFiles !== undefined
+                ? event.playlistFiles
+                : item.playlistFiles,
+            playlistProgress: (() => {
+              const nextProgress = event.playlistProgress ?? (event.playlistIndex
+                ? {
+                    index: event.playlistIndex,
+                    status: event.filePath ? "completed" as const : "downloading" as const,
+                    progress: event.filePath ? 100 : item.progress,
+                    speed: event.filePath ? "" : item.speed,
+                    eta: event.filePath ? "" : item.eta,
+                  }
+                : undefined);
+              return nextProgress
+                ? [
+                    ...(item.playlistProgress ?? []).filter(
+                      (progress) => progress.index !== nextProgress.index,
+                    ),
+                    nextProgress,
+                  ]
+                : item.playlistProgress;
+            })(),
+            currentPlaylistIndex:
+              event.currentPlaylistIndex !== undefined
+                ? event.currentPlaylistIndex
+                : item.currentPlaylistIndex,
             error: event.error !== undefined ? event.error : item.error,
             logs: event.logLine
-              ? [...item.logs.slice(-150), event.logLine]
+              ? (() => {
+                  const streamMatch = event.logLine.match(/^\[stream:([^\]]+)\]/);
+                  if (!streamMatch) return [...item.logs.slice(-150), event.logLine];
+                  const streamKey = streamMatch[1];
+                  const existingIndex = item.logs.findIndex((line) => line.startsWith(`[stream:${streamKey}]`));
+                  if (existingIndex < 0) return [...item.logs.slice(-150), event.logLine];
+                  return item.logs.map((line, index) => index === existingIndex ? event.logLine! : line);
+                })()
               : item.logs,
           };
         }),
@@ -457,8 +589,11 @@ export default function MainWindow() {
     setBinaryStatus(status);
   };
 
-  const runAnalyze = useCallback(async (cleanUrl: string) => {
-    const analyzeUrl = downloadPlaylist
+  const runAnalyze = useCallback(async (
+    cleanUrl: string,
+    includePlaylist = downloadPlaylist,
+  ) => {
+    const analyzeUrl = includePlaylist
       ? cleanUrl
       : withoutPlaylistSearchParam(cleanUrl);
     const requestId = ++analyzeRequestIdRef.current;
@@ -640,7 +775,13 @@ export default function MainWindow() {
       id,
       url: cleanUrl,
       title: trimmedFileName || itemMetadata?.title || cleanUrl,
-      thumbnail: itemMetadata?.thumbnail || null,
+      thumbnail:
+        itemMetadata?.isPlaylist
+          ? itemMetadata.playlistEntries?.[0]?.thumbnail ||
+            itemMetadata.thumbnail ||
+            null
+          : itemMetadata?.thumbnail || null,
+      playlistEntries: itemMetadata?.playlistEntries,
       uploader: itemMetadata?.uploader || "Direct URL",
       status: "queued",
       progress: 0,
@@ -730,6 +871,7 @@ export default function MainWindow() {
       ]);
       setDownloads((prev) => [...queue, ...prev]);
       for (const item of queue) {
+        if (terminalDownloadIdsRef.current.has(item.id)) continue;
         const completed = waitForDownloadCompletion(item.id);
         await launchDownload(item, false);
         await completed;
@@ -762,7 +904,8 @@ export default function MainWindow() {
           if (
             item.status === "completed" ||
             item.status === "error" ||
-            item.status === "cancelled"
+            item.status === "cancelled" ||
+            terminalDownloadIdsRef.current.has(item.id)
           ) {
             continue;
           }
@@ -811,6 +954,38 @@ export default function MainWindow() {
       ),
     );
     await window.api.cancelDownload(id);
+  };
+
+  const handleCancelBatch = async (items: DownloadItem[]) => {
+    const activeItems = items.filter((item) =>
+      isActiveDownloadStatus(item.status),
+    );
+    if (activeItems.length === 0) return;
+    const targetIds = new Set(activeItems.map((item) => item.id));
+    for (const id of targetIds) {
+      terminalDownloadIdsRef.current.add(id);
+      downloadCompletionWaitersRef.current.get(id)?.();
+      downloadCompletionWaitersRef.current.delete(id);
+    }
+    setDownloads((prev) =>
+      prev.map((item) =>
+        targetIds.has(item.id) &&
+        item.status !== "completed" &&
+        item.status !== "error" &&
+        item.status !== "cancelled"
+          ? {
+              ...item,
+              status: "cancelled",
+              speed: "",
+              eta: "",
+              logs: [...item.logs, "Cancelled by user."],
+            }
+          : item,
+      ),
+    );
+    await Promise.all(
+      activeItems.map((item) => window.api.cancelDownload(item.id)),
+    );
   };
 
   const retryDownloads = async (items: DownloadItem[]) => {
@@ -939,7 +1114,9 @@ export default function MainWindow() {
   };
 
   const filteredDownloads =
-    downloadTab === "all"
+    downloadTab === "hidden"
+      ? downloads.filter((d) => d.hidden)
+      : downloadTab === "all"
       ? visibleDownloads
       : downloadTab === "downloading"
         ? visibleDownloads.filter((d) => isActiveDownloadStatus(d.status))
@@ -1082,8 +1259,14 @@ export default function MainWindow() {
                   downloadPlaylist={downloadPlaylist}
                   onDownloadPlaylistChange={(enabled) => {
                     setDownloadPlaylist(enabled);
-                    if (!enabled) {
-                      setUrl((current) => withoutPlaylistSearchParam(current));
+                    const cleanUrl = url.trim();
+                    if (
+                      cleanUrl &&
+                      hasPlaylistSearchParam(cleanUrl) &&
+                      binaryStatus?.ytDlpAvailable &&
+                      isValidHttpUrl(cleanUrl)
+                    ) {
+                      void runAnalyze(cleanUrl, enabled);
                     }
                   }}
                 />
@@ -1183,6 +1366,7 @@ export default function MainWindow() {
               setCollapsedBatchItems={setCollapsedBatchItems}
               handleToggleHidden={handleToggleHidden}
               handleCancel={handleCancel}
+              handleCancelBatch={handleCancelBatch}
               handleRetry={handleRetry}
               handleRetryFailed={handleRetryFailed}
               handleRemove={handleRemove}

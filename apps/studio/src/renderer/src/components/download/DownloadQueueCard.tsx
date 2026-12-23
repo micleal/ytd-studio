@@ -5,6 +5,7 @@ import {
   Globe,
   Play,
   RotateCcw,
+  Square,
   Terminal,
 } from "lucide-react";
 import type { DownloadItem } from "@ytd/shared";
@@ -43,6 +44,8 @@ interface DownloadQueueCardProps {
   onToggleLogs: (batchId: string) => void;
   onToggleItemsCollapsed: (batchId: string) => void;
   onToggleHidden: (id: string, hidden: boolean) => void;
+  onCancel: (id: string) => void;
+  onCancelBatch: (items: DownloadItem[]) => void;
   onRetry: (item: DownloadItem) => void;
   onRetryFailed: (items: DownloadItem[]) => void;
 }
@@ -56,6 +59,8 @@ export function DownloadQueueCard({
   onToggleLogs,
   onToggleItemsCollapsed,
   onToggleHidden,
+  onCancel,
+  onCancelBatch,
   onRetry,
   onRetryFailed,
 }: DownloadQueueCardProps) {
@@ -67,8 +72,17 @@ export function DownloadQueueCard({
   );
   const progressValue = Math.round(
     batch.items.reduce(
-      (total, item) =>
-        total + (item.status === "completed" ? 100 : item.progress),
+      (total, item) => total + (item.options.downloadPlaylist
+        ? item.playlistEntries?.length
+          ? item.playlistEntries.reduce((playlistTotal, _video, index) => {
+              const playlistIndex = index + 1;
+              const progress = item.playlistProgress?.find((entry) => entry.index === playlistIndex);
+              const filePath = item.playlistFiles?.some((file) => file.index === playlistIndex);
+              const isCurrent = playlistIndex === (item.currentPlaylistIndex ?? 1);
+              return playlistTotal + (filePath || progress?.status === "completed" ? 100 : progress?.progress ?? (isCurrent ? item.progress : 0));
+            }, 0) / item.playlistEntries.length
+          : item.status === "completed" ? 100 : item.progress
+        : item.status === "completed" ? 100 : item.progress),
       0,
     ) / batch.items.length,
   );
@@ -78,6 +92,9 @@ export function DownloadQueueCard({
       item.status === "error" ||
       item.status === "cancelled",
   ).length;
+  const activeBatchItems = batch.items.filter((item) =>
+    isActiveDownloadStatus(item.status),
+  );
   const failedBatchItems = batch.items.filter(
     (item) => item.status === "error",
   );
@@ -104,6 +121,17 @@ export function DownloadQueueCard({
                 ? `Downloading ${currentIndex + 1} of ${batch.items.length}`
                 : "Queue finished"}
           </Badge>
+          {activeBatchItems.length > 0 && (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => onCancelBatch(activeBatchItems)}
+            >
+              <Square className="mr-1 h-3 w-3" />
+              Stop all
+            </Button>
+          )}
           {failedBatchItems.length > 0 && (
             <Button
               variant="outline"
@@ -166,7 +194,7 @@ export function DownloadQueueCard({
       {!itemsCollapsed && (
         <CardContent className="space-y-2">
           {batch.items.map((item, index) => {
-            if (item.hidden && !showHidden) return null;
+            if (showHidden ? !item.hidden : item.hidden) return null;
             const statusLabel =
               paused &&
               (item.status === "downloading" ||
@@ -198,11 +226,32 @@ export function DownloadQueueCard({
                         ? "default"
                         : "secondary";
 
+            const rows = item.options.downloadPlaylist && item.playlistEntries?.length
+              ? item.playlistEntries.map((video, playlistIndex) => {
+                  const progress = item.playlistProgress?.find((entry) => entry.index === playlistIndex + 1);
+                  const filePath = item.playlistFiles?.find((file) => file.index === playlistIndex + 1)?.path;
+                  const isCurrent = playlistIndex + 1 === (item.currentPlaylistIndex ?? 1);
+                  return {
+                    ...item,
+                    id: `${item.id}:${video.id}`,
+                    url: video.url,
+                    title: video.title,
+                    thumbnail: video.thumbnail,
+                    uploader: video.uploader,
+                    status: progress?.status ?? (filePath ? "completed" as const : isCurrent ? item.status : "queued" as const),
+                    progress: progress?.progress ?? (filePath ? 100 : isCurrent ? item.progress : 0),
+                    speed: isCurrent ? item.speed : progress?.speed ?? "",
+                    eta: isCurrent ? item.eta : progress?.eta ?? "",
+                    filePath: filePath ?? (isCurrent ? item.filePath : null),
+                  };
+                })
+              : [item];
             return (
               <div
                 key={item.id}
-                className="flex items-center gap-2 rounded-md border bg-muted/20 px-2 py-1.5"
+                className="space-y-1 rounded-md border bg-muted/20 p-1.5"
               >
+                <div className="flex items-center gap-2 px-1">
                 <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
                   {index + 1}
                 </span>
@@ -248,6 +297,18 @@ export function DownloadQueueCard({
                 >
                   <Globe />
                 </a>
+                {isActiveDownloadStatus(item.status) && (
+                  <Button
+                    variant="destructive"
+                    size="icon"
+                    className="h-7 w-7 shrink-0"
+                    title="Stop"
+                    aria-label={`Stop ${item.title}`}
+                    onClick={() => onCancel(item.id)}
+                  >
+                    <Square className="h-3 w-3" />
+                  </Button>
+                )}
                 {item.status === "completed" && item.filePath && (
                   <>
                     <Button
@@ -281,6 +342,11 @@ export function DownloadQueueCard({
                       <FolderOpen className="h-3.5 w-3.5" />
                     </Button>
                   </>
+                )}
+                {item.options.downloadPlaylist && (
+                  <Badge variant="secondary" className="shrink-0 text-[10px]">
+                    {rows.filter((row) => row.status === "completed").length}/{rows.length} videos
+                  </Badge>
                 )}
                 {item.status === "completed" && !item.filePath && (
                   <Button
@@ -321,6 +387,22 @@ export function DownloadQueueCard({
                     Hide
                   </Label>
                 </div>
+                </div>
+                {item.options.downloadPlaylist && rows.map((row, playlistIndex) => (
+                  <div key={row.id} className="flex items-center gap-2 rounded border bg-background/50 px-2 py-1.5">
+                    <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">{playlistIndex + 1}</span>
+                    {row.thumbnail && <img src={row.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{row.title}</div>
+                      <div className="truncate text-xs text-muted-foreground">{row.uploader}</div>
+                      {isActiveDownloadStatus(row.status) && <Progress value={row.progress} className="mt-1 h-1" />}
+                    </div>
+                    <Badge variant={row.status === "completed" ? "success" : row.status === "error" ? "destructive" : row.status === "downloading" ? "default" : "secondary"} className="shrink-0 text-[10px]">
+                      {row.status === "downloading" ? `Downloading ${row.progress.toFixed(1)}%` : row.status === "completed" ? "Completed" : row.status === "error" ? "Failed" : row.status === "cancelled" ? "Cancelled" : "Queued"}
+                    </Badge>
+                    <a href={row.url} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-7 px-2.5 text-xs")} target="_blank" rel="noreferrer" aria-label={`Open ${row.title}`}><Globe /></a>
+                  </div>
+                ))}
               </div>
             );
           })}

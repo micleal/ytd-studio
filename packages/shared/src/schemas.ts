@@ -60,6 +60,14 @@ export const BinaryStatusSchema = Schema.Struct({
 });
 export type BinaryStatus = typeof BinaryStatusSchema.Type;
 
+export const PlaylistEntrySchema = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  thumbnail: Schema.NullOr(Schema.String),
+  uploader: Schema.String,
+});
+
 export const VideoMetadataSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -72,6 +80,7 @@ export const VideoMetadataSchema = Schema.Struct({
   extractor: Schema.String,
   isPlaylist: Schema.Boolean,
   playlistCount: Schema.NullOr(Schema.Number),
+  playlistEntries: Schema.optional(Schema.Array(PlaylistEntrySchema)),
   subtitleTracks: Schema.Array(SubtitleTrackSchema),
 });
 export type VideoMetadata = typeof VideoMetadataSchema.Type;
@@ -111,6 +120,28 @@ export const DownloadProgressEventSchema = Schema.Struct({
   eta: Schema.optional(Schema.String),
   totalSize: Schema.optional(Schema.String),
   filePath: Schema.optional(Schema.String),
+  playlistFiles: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ index: Schema.Number, path: Schema.String }),
+    ),
+  ),
+  playlistProgress: Schema.optional(
+    Schema.Struct({
+      index: Schema.Number,
+      status: DownloadStatusSchema,
+      progress: Schema.Number,
+      speed: Schema.String,
+      eta: Schema.String,
+    }),
+  ),
+  playlistIndex: Schema.optional(Schema.Number),
+  currentPlaylistIndex: Schema.optional(Schema.Number),
+  playlistEntry: Schema.optional(
+    Schema.Struct({
+      index: Schema.Number,
+      video: PlaylistEntrySchema,
+    }),
+  ),
   error: Schema.optional(Schema.String),
   logLine: Schema.optional(Schema.String),
 });
@@ -121,6 +152,25 @@ export const DownloadItemSchema = Schema.Struct({
   url: Schema.String,
   title: Schema.String,
   thumbnail: Schema.NullOr(Schema.String),
+  playlistEntries: Schema.optional(Schema.Array(PlaylistEntrySchema)),
+  playlistFiles: Schema.optional(
+    Schema.Array(
+      Schema.Struct({ index: Schema.Number, path: Schema.String }),
+    ),
+  ),
+  playlistProgress: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        index: Schema.Number,
+        status: DownloadStatusSchema,
+        progress: Schema.Number,
+        speed: Schema.String,
+        eta: Schema.String,
+      }),
+    ),
+  ),
+  playlistIndex: Schema.optional(Schema.Number),
+  currentPlaylistIndex: Schema.optional(Schema.Number),
   uploader: Schema.String,
   status: DownloadStatusSchema,
   progress: Schema.Number,

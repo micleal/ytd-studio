@@ -134,6 +134,7 @@ export function SubtitleRenderer({
       const letterbox = (bounds.height - renderedHeight) / 2;
       setBottomOffset(letterbox + renderedHeight * 0.045);
     };
+    
     updatePosition();
     video.addEventListener("loadedmetadata", updatePosition);
     window.addEventListener("resize", updatePosition);

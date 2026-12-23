@@ -27,3 +27,5 @@ export * from "./components/player/PlaylistMenu";
 export * from "./components/player/Subtitles";
 export * from "./components/player/SubtitlesMenu";
 export { cn } from "./lib/utils";
+export { useIsMobile } from "./hooks/use-mobile";
+export { useHighlightedCode } from "./hooks/use-highlighted-code";

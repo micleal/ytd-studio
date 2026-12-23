@@ -5,6 +5,7 @@ import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
 import { DownloadCard } from "@/components/download/DownloadCard";
+import { DownloadPlaylistCard } from "@/components/download/DownloadPlaylistCard";
 import { DownloadQueueCard } from "./DownloadQueueCard";
 
 type DownloadTab =
@@ -61,6 +62,7 @@ interface DownloadsSectionProps {
   setCollapsedBatchItems: Dispatch<SetStateAction<Set<string>>>;
   handleToggleHidden: (id: string, hidden: boolean) => void;
   handleCancel: (id: string) => void;
+  handleCancelBatch: (items: DownloadItem[]) => void;
   handleRetry: (item: DownloadItem) => void;
   handleRetryFailed: (items: DownloadItem[]) => void;
   handleRemove: (id: string) => void;
@@ -86,6 +88,7 @@ export function DownloadsSection({
   setCollapsedBatchItems,
   handleToggleHidden,
   handleCancel,
+  handleCancelBatch,
   handleRetry,
   handleRetryFailed,
   handleRemove,
@@ -166,12 +169,16 @@ export function DownloadsSection({
         value={downloadTab}
         onValueChange={(value) => setDownloadTab(value as DownloadTab)}
       >
-        <TabsList className="grid w-full grid-cols-5 sm:w-auto sm:inline-flex">
-          {DOWNLOAD_TABS.map((tab) => (
+        <TabsList
+          className={`grid w-full ${showHidden ? "grid-cols-6" : "grid-cols-5"} sm:w-auto sm:inline-flex`}
+        >
+          {DOWNLOAD_TABS.filter(
+            (tab) => tab.value !== "hidden" || showHidden,
+          ).map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5">
               <span>{tab.label}</span>
               <span className="text-[11px] text-muted-foreground tabular-nums">
-                {tabCounts[tab.value]}
+                {tab.value === "hidden" ? hiddenCount : tabCounts[tab.value]}
               </span>
             </TabsTrigger>
           ))}
@@ -209,6 +216,60 @@ export function DownloadsSection({
                   toggleInSet(setCollapsedBatchItems, id)
                 }
                 onToggleHidden={handleToggleHidden}
+                onCancel={handleCancel}
+                onCancelBatch={handleCancelBatch}
+                onRetry={handleRetry}
+                onRetryFailed={handleRetryFailed}
+              />
+            ) : entry.item.options.downloadPlaylist ? (
+              <DownloadPlaylistCard
+                key={entry.item.id}
+                playlist={{
+                  id: entry.item.id,
+                  title: entry.item.title,
+                  jobItem: entry.item,
+                  currentItemIndex: Math.max(
+                    0,
+                    (entry.item.currentPlaylistIndex ?? 1) - 1,
+                  ),
+                  items: entry.item.playlistEntries?.map((video, index) => {
+                    const playlistIndex = index + 1;
+                    const progress = entry.item.playlistProgress?.find(
+                      (itemProgress) => itemProgress.index === playlistIndex,
+                    );
+                    const filePath = entry.item.playlistFiles?.find(
+                      (file) => file.index === playlistIndex,
+                    )?.path;
+                    const isCurrent =
+                      playlistIndex === (entry.item.currentPlaylistIndex ?? 1);
+                    return {
+                      ...entry.item,
+                      id: `${entry.item.id}:${video.id}`,
+                      url: video.url,
+                      title: video.title,
+                      thumbnail: video.thumbnail,
+                      uploader: video.uploader,
+                      status: progress?.status ?? (filePath ? "completed" : isCurrent ? entry.item.status : "queued"),
+                      progress: progress?.progress ?? (filePath ? 100 : isCurrent ? entry.item.progress : 0),
+                      speed: isCurrent ? entry.item.speed : progress?.speed ?? "",
+                      eta: isCurrent ? entry.item.eta : progress?.eta ?? "",
+                      filePath: filePath ?? (isCurrent ? entry.item.filePath : null),
+                      error: isCurrent ? entry.item.error : null,
+                      logs: isCurrent ? entry.item.logs : [],
+                      createdAt: entry.item.createdAt + index,
+                    };
+                  }) ?? [entry.item],
+                }}
+                showHidden={showHidden}
+                logsExpanded={expandedBatchLogs.has(entry.item.id)}
+                itemsCollapsed={collapsedBatchItems.has(entry.item.id)}
+                onToggleLogs={(id) => toggleInSet(setExpandedBatchLogs, id)}
+                onToggleItemsCollapsed={(id) =>
+                  toggleInSet(setCollapsedBatchItems, id)
+                }
+                onToggleHidden={handleToggleHidden}
+                onCancel={handleCancel}
+                onCancelPlaylist={handleCancelBatch}
                 onRetry={handleRetry}
                 onRetryFailed={handleRetryFailed}
               />

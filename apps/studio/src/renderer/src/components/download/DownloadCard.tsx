@@ -278,13 +278,14 @@ export function DownloadCard({
             </div>
           </div>
 
-          {showLogs && (
-            <div className="mt-2">
-              <DownloadLogTerminal items={[{ title: item.title, logs: item.logs }]} />
-            </div>
-          )}
         </div>
       </div>
+
+      {showLogs && (
+        <div className="mt-3">
+          <DownloadLogTerminal items={[{ title: item.title, logs: item.logs }]} />
+        </div>
+      )}
     </div>
   );
 }

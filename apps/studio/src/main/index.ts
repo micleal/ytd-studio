@@ -65,7 +65,7 @@ import {
   metadataEditorTitle,
   readEditableMetadata,
   saveEditableMetadata,
-} from "./metadata-editor";
+} from "@ytd/shared/node";
 
 import { env } from "../../env";
 
@@ -504,7 +504,7 @@ function showMainWindow(openSettings = false): void {
     if (openSettings) {
       pendingOpenSettings = true;
     }
-    createWindow();
+    createMainWindow();
     return;
   }
 
@@ -582,7 +582,7 @@ function attachWindowStateListeners(win: BrowserWindow): void {
   win.on("leave-full-screen", emitWindowState);
 }
 
-function createWindow(): void {
+function createMainWindow(): void {
   const iconPath = resolveAppIconPath();
 
   mainWindow = new BrowserWindow({
@@ -906,9 +906,9 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   const iconPath = resolvePlayerIconPath();
 
   const win = new BrowserWindow({
-    width: 960,
-    height: 600,
-    minWidth: 520,
+    width: 1200,
+    height: 800,
+    minWidth: 1100,
     minHeight: 380,
     resizable: true,
     minimizable: true,
@@ -1878,7 +1878,7 @@ if (!gotTheLock) {
     );
 
     if (!startMinimizedToTray && !openPlayerOnly) {
-      createWindow();
+      createMainWindow();
     }
     if (openPlayerOnly) {
       createPlayerWindow(startupMediaPath ?? undefined);
@@ -1886,7 +1886,7 @@ if (!gotTheLock) {
 
     app.on("activate", () => {
       if (!mainWindow || mainWindow.isDestroyed()) {
-        createWindow();
+        createMainWindow();
       } else {
         showMainWindow();
       }
