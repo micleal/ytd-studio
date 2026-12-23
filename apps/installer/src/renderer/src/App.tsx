@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type {
+  DefaultPaths,
   InstallerAppConfig,
   InstallProgress,
-} from "../../main/services/installer";
+} from "../../preload/types";
 import { TitleBar } from "./components/TitleBar";
 import {
   InstallerSidebar,
@@ -14,11 +15,6 @@ import { OptionsStep } from "./components/OptionsStep";
 import { ProgressStep } from "./components/ProgressStep";
 import { CompleteStep } from "./components/CompleteStep";
 import { ErrorStep } from "./components/ErrorStep";
-
-interface DefaultPaths {
-  readonly currentUser: string;
-  readonly allUsers: string;
-}
 
 export default function App() {
   const [title, setTitle] = useState("Installer");

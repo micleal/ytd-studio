@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { InstallOptions, InstallProgress } from "../main/services/installer";
+import type { InstallerInitData, InstallOptions, InstallProgress } from "./types";
 
 const api = {
   getAppTitle: (): Promise<string> => ipcRenderer.invoke("app:get-title"),
-  getInitData: () => ipcRenderer.invoke("installer:get-init-data"),
+  getInitData: (): Promise<InstallerInitData> => ipcRenderer.invoke("installer:get-init-data"),
   pickDirectory: (currentPath: string): Promise<string | null> =>
     ipcRenderer.invoke("installer:pick-directory", currentPath),
   start: (options: InstallOptions): Promise<void> =>
