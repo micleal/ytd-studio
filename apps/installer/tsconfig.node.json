@@ -1,8 +1,0 @@
-{
-  "extends": "@ytd/tsconfig/electron-node.json",
-  "compilerOptions": {
-    "paths": { "@env": ["./src/env.ts"] }
-  },
-  "include": ["electron.vite.config.*", "env.ts", "src/main/**/*", "src/preload/**/*", "src/env.ts"]
-}
-

@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-YTD Studio (and the companion `@ytd/player` and `@ytd/installer` apps in this monorepo) is currently in beta. Security updates are applied to the latest release on the default branch.
+YTD Studio and its companion `@ytd/player` app are currently in beta. Security updates are applied to the latest release on the default branch.
 
 | Version | Supported |
 | ------- | --------- |
@@ -22,7 +22,7 @@ Instead, report them privately using one of the following channels:
 
 To help us reproduce and resolve the issue quickly, please include:
 
-- The affected app or package (`@ytd/studio`, `@ytd/player`, `@ytd/installer`, `@ytd/shared`, or `@ytd/ui`) and version.
+- The affected app or package (`@ytd/studio`, `@ytd/player`, `@ytd/shared`, or `@ytd/ui`) and version.
 - Operating system and version (Windows, macOS, or Linux).
 - Step-by-step reproduction instructions or a minimal proof of concept.
 - Potential impact and any suggested remediation.
@@ -37,9 +37,9 @@ To help us reproduce and resolve the issue quickly, please include:
 
 ### In Scope
 
-- Electron main process, preload scripts, IPC handlers, and custom protocol handlers in `apps/studio`, `apps/player`, and `apps/installer`.
+- Electron main process, preload scripts, IPC handlers, and custom protocol handlers in `apps/studio` and `apps/player`.
 - Shared media, subtitle, playlist, and schema logic in `packages/shared`.
-- Build and packaging configurations (including `scripts/installer.nsh` and `electron-builder.yml`).
+- Build and packaging configurations (`electron-builder.yml`).
 - Renderer-to-main privilege boundaries, command/argument construction for external binaries, and local file access controls.
 
 ### Out of Scope
