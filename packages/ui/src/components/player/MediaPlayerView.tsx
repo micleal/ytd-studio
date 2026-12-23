@@ -65,6 +65,10 @@ export function MediaPlayerView({
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [isBackward, setIsBackward] = useState(false);
+  const [backwardTime, setBackwardTime] = useState(0);
+  const [isForward, setIsForward] = useState(false);
+  const [forwardTime, setForwardTime] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [transcodeStartOffset, setTranscodeStartOffset] = useState(0);
@@ -129,6 +133,7 @@ export function MediaPlayerView({
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const controlsBarRef = useRef<HTMLDivElement | null>(null);
   const hideTimerRef = useRef<number | null>(null);
+  const seekFeedbackTimerRef = useRef<number | null>(null);
   const clickTimeoutRef = useRef<number | null>(null);
   const isHoveringControlsRef = useRef(false);
   const lastSubtitleIdRef = useRef<string | null>(null);
@@ -580,12 +585,50 @@ export function MediaPlayerView({
     [duration, media],
   );
 
+  useEffect(() => {
+    return () => {
+      if (seekFeedbackTimerRef.current !== null) {
+        window.clearTimeout(seekFeedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerSeekFeedback = useCallback((deltaSeconds: number) => {
+    if (deltaSeconds === 0) return;
+
+    if (seekFeedbackTimerRef.current !== null) {
+      window.clearTimeout(seekFeedbackTimerRef.current);
+    }
+
+    const amount = Math.abs(deltaSeconds);
+    if (deltaSeconds < 0) {
+      setIsForward(false);
+      setForwardTime(0);
+      setIsBackward(true);
+      setBackwardTime((prev) => prev + amount);
+    } else {
+      setIsBackward(false);
+      setBackwardTime(0);
+      setIsForward(true);
+      setForwardTime((prev) => prev + amount);
+    }
+
+    seekFeedbackTimerRef.current = window.setTimeout(() => {
+      setIsBackward(false);
+      setBackwardTime(0);
+      setIsForward(false);
+      setForwardTime(0);
+      seekFeedbackTimerRef.current = null;
+    }, 650);
+  }, []);
+
   const seekBy = useCallback(
     (deltaSeconds: number) => {
       seekToTime(currentTime + deltaSeconds);
+      triggerSeekFeedback(deltaSeconds);
       bumpControlsVisibility();
     },
-    [bumpControlsVisibility, currentTime, seekToTime],
+    [bumpControlsVisibility, currentTime, seekToTime, triggerSeekFeedback],
   );
 
   const toggleMute = useCallback(() => {
@@ -1391,6 +1434,10 @@ export function MediaPlayerView({
                 showHud={showHud}
                 isBuffering={isBuffering}
                 isPlaying={isPlaying}
+                isBackward={isBackward}
+                backwardTime={backwardTime}
+                isForward={isForward}
+                forwardTime={forwardTime}
                 displayedTime={displayedTime}
                 duration={duration}
                 isMuted={isMuted}

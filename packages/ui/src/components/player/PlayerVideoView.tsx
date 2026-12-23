@@ -1,5 +1,10 @@
+// oxlint-disable jsx-a11y/media-has-caption
 import { useEffect, useRef, type SyntheticEvent } from "react";
-import type { PlayerMediaState, PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
+import type {
+  PlayerMediaState,
+  PlayerSubtitleTrack,
+  SubtitleColor,
+} from "@ytd/shared";
 import { SubtitleRenderer, SubtitleTrack } from "./Subtitles";
 
 interface PlayerProps {
@@ -116,12 +121,17 @@ export function PlayerVideoView({
         }}
         onProgress={(event) => {
           const { buffered } = event.currentTarget;
-          onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
+          onProgress(
+            buffered.length > 0 ? buffered.end(buffered.length - 1) : null,
+          );
         }}
         onEnded={onEnded}
         onError={onError}
       >
-        <SubtitleTrack track={activeSubtitleTrack} getSubtitleContent={getSubtitleContent} />
+        <SubtitleTrack
+          track={activeSubtitleTrack}
+          getSubtitleContent={getSubtitleContent}
+        />
       </video>
       <SubtitleRenderer
         track={activeSubtitleTrack}

@@ -16,6 +16,10 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  RotateCcwClock,
+  RotateCwClock,
+  Minus,
+  Plus,
 } from "lucide-react";
 import {
   PLAYBACK_RATES,
@@ -30,6 +34,7 @@ import {
 import { PlaylistMenu } from "./PlaylistMenu";
 import { SubtitlesMenu } from "./SubtitlesMenu";
 import { Badge } from "../badge";
+import { Button } from "../button";
 
 interface PlayerVideoControlsProps {
   media: PlayerMediaState;
@@ -38,6 +43,10 @@ interface PlayerVideoControlsProps {
   showHud: boolean;
   isBuffering: boolean;
   isPlaying: boolean;
+  isBackward: boolean;
+  backwardTime: number;
+  isForward: boolean;
+  forwardTime: number;
   displayedTime: number;
   duration: number;
   isMuted: boolean;
@@ -97,6 +106,10 @@ export function PlayerVideoControls({
   showHud,
   isBuffering,
   isPlaying,
+  isBackward,
+  backwardTime,
+  isForward,
+  forwardTime,
   displayedTime,
   duration,
   isMuted,
@@ -148,7 +161,8 @@ export function PlayerVideoControls({
   musicOnly,
   onToggleMusicOnly,
 }: PlayerVideoControlsProps) {
-  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
+  const VolumeIcon =
+    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
   return (
     <>
@@ -167,8 +181,12 @@ export function PlayerVideoControls({
           }`}
         >
           <div className="min-w-0 pr-4">
-            <p className="truncate text-sm font-medium text-white drop-shadow">{media.title}</p>
-            {media.uploader && <p className="truncate text-xs text-white/70">{media.uploader}</p>}
+            <p className="truncate text-sm font-medium text-white drop-shadow">
+              {media.title}
+            </p>
+            {media.uploader && (
+              <p className="truncate text-xs text-white/70">{media.uploader}</p>
+            )}
           </div>
           <button
             type="button"
@@ -185,22 +203,46 @@ export function PlayerVideoControls({
       {(isBuffering || !isPlaying) && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           {isBuffering ? (
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
-              <Loader2 className="h-7 w-7 animate-spin" />
+            <div className="flex size-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+              <Loader2 className="size-8 animate-spin" />
             </div>
           ) : (
-            <button
+            <Button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onTogglePlayPause();
               }}
               aria-label="Play video"
-              className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white shadow-2xl ring-1 ring-white/20 backdrop-blur-md transition-transform hover:scale-105 hover:bg-black/75"
+              className="pointer-events-auto flex size-16 items-center justify-center rounded-full bg-black/55 text-white shadow-2xl ring-1 ring-white/20 backdrop-blur-md transition-transform hover:scale-105 hover:bg-black/75"
             >
-              <Play className="ml-1 h-7 w-7 fill-current" />
-            </button>
+              <Play className="size-7 fill-current" />
+            </Button>
           )}
+        </div>
+      )}
+
+      {isBackward && backwardTime > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <div className="flex size-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+            <RotateCcw className="absolute size-12 animate-spin [animation-direction:reverse]" />
+            <span className="flex items-center justify-center text-sm">
+              <Minus className="size-2.5" />
+              {backwardTime}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {isForward && forwardTime > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <div className="flex size-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+            <RotateCw className="absolute size-12 animate-spin" />
+            <span className="flex items-center justify-center text-sm">
+              <Plus className="size-2.5" />
+              {forwardTime}
+            </span>
+          </div>
         </div>
       )}
 
@@ -210,7 +252,9 @@ export function PlayerVideoControls({
         onMouseEnter={onControlsMouseEnter}
         onMouseLeave={onControlsMouseLeave}
         className={`absolute inset-x-0 bottom-0 z-30 bg-linear-to-t from-black/90 via-black/55 to-transparent px-4 pt-10 pb-3 transition-opacity duration-200 ${
-          showHud ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+          showHud
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
         }`}
       >
         {/* Seek Progress Track */}
@@ -304,7 +348,10 @@ export function PlayerVideoControls({
             {/* Time Display */}
             <span className="ml-2 font-mono text-xs text-white/90 tabular-nums">
               {formatPlayerTime(displayedTime)}
-              <span className="text-white/50"> / {formatPlayerTime(duration)}</span>
+              <span className="text-white/50">
+                {" "}
+                / {formatPlayerTime(duration)}
+              </span>
             </span>
           </div>
 
@@ -368,7 +415,9 @@ export function PlayerVideoControls({
 
               {activeMenu === "speed" && (
                 <div className="absolute right-0 bottom-full z-40 mb-2.5 w-32 rounded-xl border border-white/15 bg-zinc-950/95 p-1 text-white shadow-2xl backdrop-blur-md">
-                  <div className="px-2.5 py-1 text-[11px] font-semibold text-white/60">Speed</div>
+                  <div className="px-2.5 py-1 text-[11px] font-semibold text-white/60">
+                    Speed
+                  </div>
                   {PLAYBACK_RATES.map((rate) => (
                     <button
                       key={rate}
@@ -377,7 +426,9 @@ export function PlayerVideoControls({
                       className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-white/90 transition-colors hover:bg-white/10"
                     >
                       <span className="font-mono">{rate}x</span>
-                      {playbackRate === rate && <Check className="h-3.5 w-3.5 text-primary" />}
+                      {playbackRate === rate && (
+                        <Check className="h-3.5 w-3.5 text-primary" />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -400,7 +451,9 @@ export function PlayerVideoControls({
             <button
               type="button"
               onClick={onToggleMusicOnly}
-              aria-label={musicOnly ? "Switch to video mode" : "Switch to music only mode"}
+              aria-label={
+                musicOnly ? "Switch to video mode" : "Switch to music only mode"
+              }
               title={musicOnly ? "Switch to video mode" : "Music only"}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
             >
@@ -412,7 +465,9 @@ export function PlayerVideoControls({
               type="button"
               onClick={onToggleFullscreen}
               aria-label={isPlayerFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              title={isPlayerFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"}
+              title={
+                isPlayerFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
+              }
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/15 hover:text-white"
             >
               {isPlayerFullscreen ? (
