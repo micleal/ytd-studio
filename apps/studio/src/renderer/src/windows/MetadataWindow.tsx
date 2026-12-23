@@ -31,11 +31,15 @@ const subtitleLanguage = StreamLanguage.define({
     if (stream.match(/^\s*(?:WEBVTT|NOTE\b).*$/i)) return "keyword";
     if (stream.match(/^\s*\d+\s*$/)) return "number";
     if (
-      stream.match(/^\s*(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s+-->\s+(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}.*$/)
+      stream.match(
+        /^\s*(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s+-->\s+(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}.*$/,
+      )
     )
       return "atom";
-    if (stream.match(/^\s*\[(?:Script Info|V4\+? Styles|Events)\]\s*$/i)) return "keyword";
-    if (stream.match(/^\s*(?:Dialogue|Comment|Format|Style):/i)) return "propertyName";
+    if (stream.match(/^\s*\[(?:Script Info|V4\+? Styles|Events)\]\s*$/i))
+      return "keyword";
+    if (stream.match(/^\s*(?:Dialogue|Comment|Format|Style):/i))
+      return "propertyName";
     stream.skipToEnd();
     return null;
   },
@@ -53,7 +57,9 @@ export function MetadataWindow() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [editorFocused, setEditorFocused] = useState(false);
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const [isDark, setIsDark] = useState(() =>
+    document.documentElement.classList.contains("dark"),
+  );
 
   const load = useCallback(async (path: string) => {
     if (!path) return;
@@ -64,10 +70,16 @@ export function MetadataWindow() {
       setTags(result.tags);
       setSubtitles(result.subtitles);
       setSelectedSubtitle(0);
-      setEmbedSubtitles(result.subtitles.some((track) => track.source === "embedded"));
+      setEmbedSubtitles(
+        result.subtitles.some((track) => track.source === "embedded"),
+      );
       setSaved(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not read this media file.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not read this media file.",
+      );
     } finally {
       setBusy(false);
     }
@@ -88,7 +100,10 @@ export function MetadataWindow() {
         index === selectedSubtitle ? { ...subtitle, ...patch } : subtitle,
       ),
     );
-  const editorExtensions = useMemo(() => [subtitleLanguage, EditorView.lineWrapping], []);
+  const editorExtensions = useMemo(
+    () => [subtitleLanguage, EditorView.lineWrapping],
+    [],
+  );
   const activeSubtitle = subtitles[selectedSubtitle];
   const lineCount = activeSubtitle?.content.split("\n").length ?? 0;
 
@@ -96,17 +111,27 @@ export function MetadataWindow() {
     const observer = new MutationObserver(() =>
       setIsDark(document.documentElement.classList.contains("dark")),
     );
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
     return () => observer.disconnect();
   }, []);
   const save = async () => {
     setBusy(true);
     setError("");
     try {
-      await window.api.saveEditableMetadata(filePath, tags, subtitles, embedSubtitles);
+      await window.api.saveEditableMetadata(
+        filePath,
+        tags,
+        subtitles,
+        embedSubtitles,
+      );
       setSaved(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save metadata.");
+      setError(
+        cause instanceof Error ? cause.message : "Could not save metadata.",
+      );
     } finally {
       setBusy(false);
     }
@@ -133,14 +158,17 @@ export function MetadataWindow() {
         <div className="space-y-5 p-5">
           <div>
             <h1 className="text-base font-semibold">Edit media metadata</h1>
-            <p className="mt-1 break-all text-xs text-muted-foreground">{filePath}</p>
+            <p className="mt-1 break-all text-xs text-muted-foreground">
+              {filePath}
+            </p>
           </div>
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold">Tags</h2>
                 <p className="text-xs text-muted-foreground">
-                  Edit any FFmpeg/yt-dlp metadata tag. Empty values remove a tag.
+                  Edit any FFmpeg/yt-dlp metadata tag. Empty values remove a
+                  tag.
                 </p>
               </div>
               <Button
@@ -177,7 +205,10 @@ export function MetadataWindow() {
                   placeholder="Value (blank removes tag)"
                   value={value}
                   onChange={(event) =>
-                    setTags((current) => ({ ...current, [key]: event.target.value }))
+                    setTags((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
                   }
                 />
                 <Button
@@ -198,7 +229,8 @@ export function MetadataWindow() {
             ))}
             {Object.keys(tags).length === 0 && (
               <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                No embedded tags found. Add tags to set title, artist, album, genre, date, and more.
+                No embedded tags found. Add tags to set title, artist, album,
+                genre, date, and more.
               </p>
             )}
           </section>
@@ -207,8 +239,8 @@ export function MetadataWindow() {
               <div>
                 <h2 className="text-sm font-semibold">Subtitles</h2>
                 <p className="text-xs text-muted-foreground">
-                  Edit embedded subtitle streams and create or edit SRT, VTT, ASS, SSA, and LRC
-                  sidecar files.
+                  Edit embedded subtitle streams and create or edit SRT, VTT,
+                  ASS, SSA, and LRC sidecar files.
                 </p>
               </div>
               <Button
@@ -228,7 +260,9 @@ export function MetadataWindow() {
                   {subtitles.map((subtitle, index) => (
                     <Button
                       key={`${subtitle.name}-${index}`}
-                      variant={index === selectedSubtitle ? "secondary" : "ghost"}
+                      variant={
+                        index === selectedSubtitle ? "secondary" : "ghost"
+                      }
                       className="w-full justify-start truncate text-xs"
                       onClick={() => setSelectedSubtitle(index)}
                     >
@@ -247,14 +281,18 @@ export function MetadataWindow() {
                           <Label className="text-xs">Filename</Label>
                           <Input
                             value={subtitles[selectedSubtitle].name}
-                            onChange={(event) => updateSubtitle({ name: event.target.value })}
+                            onChange={(event) =>
+                              updateSubtitle({ name: event.target.value })
+                            }
                           />
                         </div>
                         <div>
                           <Label className="text-xs">Language</Label>
                           <Input
                             value={subtitles[selectedSubtitle].language}
-                            onChange={(event) => updateSubtitle({ language: event.target.value })}
+                            onChange={(event) =>
+                              updateSubtitle({ language: event.target.value })
+                            }
                           />
                         </div>
                         <Button
@@ -264,9 +302,13 @@ export function MetadataWindow() {
                           aria-label="Remove subtitle"
                           onClick={() => {
                             setSubtitles((current) =>
-                              current.filter((_, index) => index !== selectedSubtitle),
+                              current.filter(
+                                (_, index) => index !== selectedSubtitle,
+                              ),
                             );
-                            setSelectedSubtitle(Math.max(0, selectedSubtitle - 1));
+                            setSelectedSubtitle(
+                              Math.max(0, selectedSubtitle - 1),
+                            );
                           }}
                         >
                           <Trash2 className="size-4" />
@@ -274,14 +316,16 @@ export function MetadataWindow() {
                       </div>
                       {subtitles[selectedSubtitle].editable === false && (
                         <p className="rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">
-                          This is an image based subtitle. Its contents cannot be edited as text,
-                          but it can be kept or removed.
+                          This is an image based subtitle. Its contents cannot
+                          be edited as text, but it can be kept or removed.
                         </p>
                       )}
                       <ScrollArea className="max-h-[52vh] min-h-80 rounded-md border bg-background">
                         <CodeMirror
                           value={subtitles[selectedSubtitle].content}
-                          onChange={(value) => updateSubtitle({ content: value })}
+                          onChange={(value) =>
+                            updateSubtitle({ content: value })
+                          }
                           extensions={editorExtensions}
                           basicSetup={{
                             highlightActiveLine: true,
@@ -290,7 +334,9 @@ export function MetadataWindow() {
                           }}
                           theme={isDark ? "dark" : "light"}
                           height={`${Math.max(320, lineCount * 20)}px`}
-                          readOnly={subtitles[selectedSubtitle].editable === false}
+                          readOnly={
+                            subtitles[selectedSubtitle].editable === false
+                          }
                           onFocus={() => setEditorFocused(true)}
                           onBlur={() => setEditorFocused(false)}
                           aria-label="Subtitle code editor"
@@ -298,15 +344,20 @@ export function MetadataWindow() {
                       </ScrollArea>
                       <div className="flex h-7 items-center justify-between border-t px-2.5 text-[10px] text-muted-foreground">
                         <span>
-                          {subtitles[selectedSubtitle].name.toLowerCase().endsWith(".vtt")
+                          {subtitles[selectedSubtitle].name
+                            .toLowerCase()
+                            .endsWith(".vtt")
                             ? "WEBVTT"
-                            : subtitles[selectedSubtitle].name.toLowerCase().match(/\.(ass|ssa)$/)
+                            : subtitles[selectedSubtitle].name
+                                  .toLowerCase()
+                                  .match(/\.(ass|ssa)$/)
                               ? "ASS/SSA"
                               : "SRT"}
                         </span>
                         <span>
                           {editorFocused ? "Editor focused · " : ""}
-                          {lineCount} lines · {subtitles[selectedSubtitle].content.length} chars
+                          {lineCount} lines ·{" "}
+                          {subtitles[selectedSubtitle].content.length} chars
                         </span>
                       </div>
                     </>
@@ -329,7 +380,10 @@ export function MetadataWindow() {
             </label>
           </section>
           {error && (
-            <p role="alert" className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 p-2 text-xs text-destructive"
+            >
               {error}
             </p>
           )}
@@ -337,26 +391,17 @@ export function MetadataWindow() {
       </ScrollArea>
       <div className="flex shrink-0 items-center justify-between border-t px-5 py-3">
         <span className="text-xs text-muted-foreground">
-          {busy ? "Working…" : saved ? "Saved" : "Changes save to the media file"}
+          {busy
+            ? "Working…"
+            : saved
+              ? "Saved"
+              : "Changes save to the media file"}
         </span>
         <Button onClick={() => void save()} disabled={busy || !filePath}>
           <Save className="mr-2 size-4" />
           Save changes
         </Button>
       </div>
-    </div>
-  );
-}
-import { useState } from "react";
-
-//TODO: Build a Metadata Editor
-//TODO: Load the item metadata to show and edit
-export function MetadataWindow() {
-  const [_item, _setItem] = useState();
-
-  return (
-    <div>
-      <div></div>
     </div>
   );
 }
