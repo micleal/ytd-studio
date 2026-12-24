@@ -65,3 +65,4 @@ YTD Studio is a minimal, user-friendly desktop GUI for downloading videos from m
 - Match the style of the surrounding code when editing existing files.
 - Do not edit shared configs in `tooling/` unless the task asks for it.
 - Remember quality choices made during the task, such as established patterns, naming, formatting, accessibility, and error-handling decisions. Apply them consistently in later edits and related tasks instead of making the user repeat them.
+- After code changes in a package, run its lint and typecheck (skip for docs-only edits). Fix failures before reporting done, or note blockers if you can't.
