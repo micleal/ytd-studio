@@ -196,7 +196,8 @@ function resolveDomainOutputDir(
   } catch {
     // Keep the configured general output folder for malformed or local URLs.
   }
-  if (!configured?.trim()) return options.outputDir;
+  const baseOutputDir = options.outputDir.trim() || settings.outputDir;
+  if (!configured?.trim()) return baseOutputDir;
   const expanded = configured.replace(
     /%([A-Za-z_][A-Za-z0-9_]*)%/g,
     // oxlint-disable-next-line no-restricted-properties -- Expand arbitrary OS env vars (e.g. %USERPROFILE%, %LOCALAPPDATA%); t3-env strips undeclared keys.
@@ -204,7 +205,7 @@ function resolveDomainOutputDir(
   );
   const outputDir = isAbsolute(expanded)
     ? expanded
-    : resolve(options.outputDir, expanded);
+    : resolve(baseOutputDir, expanded);
   mkdirSync(outputDir, { recursive: true });
   return outputDir;
 }

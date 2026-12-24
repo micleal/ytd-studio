@@ -43,6 +43,7 @@ export function TrayPopover() {
   const [savedQueue, setSavedQueue] = useState<DownloadItem[]>([]);
   const [tab, setTab] = useState<TrayTab>("all");
   const [theme, setTheme] = useState<AppSettings["theme"]>("dark");
+  const [serverRunning, setServerRunning] = useState<boolean | null>(null);
 
   useEffect(() => {
     document.title = "YTD Studio";
@@ -53,8 +54,10 @@ export function TrayPopover() {
         window.api.getSettings(),
         window.api.getSavedQueue(),
       ]);
+      const serverStatus = await window.api.getRemoteServerStatus();
       setDownloads(items);
       setSavedQueue(queue);
+      setServerRunning(serverStatus.running);
       setTheme(settings.theme);
       applyThemeMode(settings.theme);
     };
@@ -70,11 +73,13 @@ export function TrayPopover() {
       applyThemeMode(nextSettings.theme);
     });
     const unsubscribeQueue = window.api.onSavedQueueUpdated(setSavedQueue);
+    const unsubscribeServer = window.api.onRemoteServerStatus((status) => setServerRunning(status.running));
 
     return () => {
       unsubscribeDownloads();
       unsubscribeSettings();
       unsubscribeQueue();
+      unsubscribeServer();
     };
   }, []);
 
@@ -192,6 +197,10 @@ export function TrayPopover() {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
+          <Badge variant={serverRunning ? "secondary" : "destructive"} className="h-5 px-1.5 text-[10px]">
+            <span className={`mr-1 size-1.5 rounded-full ${serverRunning ? "bg-emerald-500" : "bg-current"}`} />
+            Server {serverRunning === null ? "…" : serverRunning ? "online" : "offline"}
+          </Badge>
           {counts.downloading > 0 ? (
             <Badge variant="default" className="h-5 px-1.5 text-[10px]">
               {counts.downloading} downloading

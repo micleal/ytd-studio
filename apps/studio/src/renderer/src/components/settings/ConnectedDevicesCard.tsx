@@ -11,15 +11,21 @@ function seenLabel(lastSeenAt: number): string {
 
 export function ConnectedDevicesCard() {
   const [devices, setDevices] = useState<RemoteDevice[]>([]);
+  const [revoking, setRevoking] = useState(false);
+
+  const refresh = async () => {
+    const current = await window.api.getRemoteDevices().catch(() => []);
+    setDevices(current);
+  };
 
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
+    const refreshDevices = async () => {
       const current = await window.api.getRemoteDevices().catch(() => []);
       if (active) setDevices(current);
     };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 3000);
+    void refreshDevices();
+    const timer = window.setInterval(() => void refreshDevices(), 3000);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -41,9 +47,28 @@ export function ConnectedDevicesCard() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => void window.api.getRemoteDevices().then(setDevices)}
+          onClick={() => void refresh()}
         >
           Refresh
+        </Button>
+      </div>
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          disabled={revoking || devices.length === 0}
+          onClick={async () => {
+            setRevoking(true);
+            try {
+              await window.api.revokeAllRemoteDevices();
+              await refresh();
+            } finally {
+              setRevoking(false);
+            }
+          }}
+        >
+          Revoke all devices
         </Button>
       </div>
       {devices.length ? (
@@ -63,6 +88,23 @@ export function ConnectedDevicesCard() {
                 )}
                 {device.connected ? "Connected" : seenLabel(device.lastSeenAt)}
               </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={revoking}
+                onClick={async () => {
+                  setRevoking(true);
+                  try {
+                    await window.api.revokeRemoteDevice(device.id);
+                    await refresh();
+                  } finally {
+                    setRevoking(false);
+                  }
+                }}
+              >
+                Revoke
+              </Button>
             </li>
           ))}
         </ul>

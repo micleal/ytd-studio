@@ -37,3 +37,8 @@ export class InvalidUrlError extends Data.TaggedError("InvalidUrlError")<{
   input: unknown;
   issues: string;
 }> {}
+
+export class RemoteServerError extends Data.TaggedError("RemoteServerError")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}

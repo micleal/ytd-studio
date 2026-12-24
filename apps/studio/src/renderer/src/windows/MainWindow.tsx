@@ -496,11 +496,16 @@ export default function MainWindow() {
       );
     });
 
+    const unsubscribeStarted = window.api.onDownloadStarted((item) => {
+      setDownloads((prev) => (prev.some((d) => d.id === item.id) ? prev : [item, ...prev]));
+    });
+
     return () => {
       unsubscribe();
       unsubscribeOpenSettings();
       unsubscribeSettingsChanged();
       unsubscribeReset();
+      unsubscribeStarted();
     };
   }, []);
 

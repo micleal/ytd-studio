@@ -473,6 +473,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.98.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5

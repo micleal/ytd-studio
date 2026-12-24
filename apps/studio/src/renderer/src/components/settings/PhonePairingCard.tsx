@@ -7,13 +7,30 @@ type PairingInfo = { host: string; port: number; token: string };
 
 export function PhonePairingCard() {
   const [pairing, setPairing] = useState<PairingInfo | null>(null);
+  const [serverRunning, setServerRunning] = useState<boolean | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    void window.api
-      .getRemotePairing()
-      .then(setPairing)
-      .catch(() => setPairing(null));
+    const refresh = async () => {
+      const status = await window.api.getRemoteServerStatus();
+      setServerRunning(status.running);
+      if (!status.running) {
+        setPairing(null);
+        return;
+      }
+      try {
+        setPairing(await window.api.getRemotePairing());
+      } catch {
+        setPairing(null);
+      }
+    };
+    void refresh();
+    const unsubscribe = window.api.onRemoteServerStatus((status) => {
+      setServerRunning(status.running);
+      if (!status.running) setPairing(null);
+      else void refresh();
+    });
+    return unsubscribe;
   }, []);
 
   const payload = pairing
@@ -43,6 +60,11 @@ export function PhonePairingCard() {
           Connect your phone
         </h3>
       </div>
+      <p className="text-xs text-muted-foreground" role="status">
+        Remote server: <span className={serverRunning ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}>
+          {serverRunning === null ? "Checking…" : serverRunning ? "Running" : "Unavailable"}
+        </span>
+      </p>
       {pairing ? (
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           <QrCode value={payload} size={156} level="M" margin={1} className="bg-white p-3" />

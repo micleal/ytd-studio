@@ -2,6 +2,19 @@
 module.exports = {
   content: ["./App.tsx", "./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
-  theme: { extend: { colors: { ink: "#10120f", panel: "#1b1e19", lime: "#cbf36a", muted: "#9a9d93" } } },
+  theme: {
+    extend: {
+      colors: {
+        ink: "#0a0a0a",
+        panel: "#171717",
+        surface: "#262626",
+        border: "#2e2e2e",
+        primary: "#c81d25",
+        brand: "#fb3748",
+        foreground: "#fafafa",
+        muted: "#a3a3a3",
+      },
+    },
+  },
   plugins: [],
 };

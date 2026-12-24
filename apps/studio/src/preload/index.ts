@@ -54,7 +54,8 @@ export interface AboutInfo {
   name: string;
   appVersion: string;
   electronVersion: string;
-  viteVersion: string;
+  chromiumVersion: string;
+  v8Version: string
 }
 
 export interface DownloadQueueProgress {
@@ -72,6 +73,13 @@ export interface EditableSubtitlePayload {
 }
 
 const api = {
+  getRemoteServerStatus: (): Promise<{ running: boolean; host?: string; port?: number }> =>
+    ipcRenderer.invoke("remote:get-status"),
+  onRemoteServerStatus: (callback: (status: { running: boolean; host?: string; port?: number }) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: { running: boolean; host?: string; port?: number }) => callback(status);
+    ipcRenderer.on("remote:status-updated", listener);
+    return () => ipcRenderer.removeListener("remote:status-updated", listener);
+  },
   getRemoteDevices: (): Promise<
     Array<{
       id: string;
@@ -82,6 +90,8 @@ const api = {
       connected: boolean;
     }>
   > => ipcRenderer.invoke("remote:get-devices"),
+  revokeRemoteDevice: (id: string): Promise<boolean> => ipcRenderer.invoke("remote:revoke-device", id),
+  revokeAllRemoteDevices: (): Promise<void> => ipcRenderer.invoke("remote:revoke-all-devices"),
   getRemotePairing: (): Promise<{ host: string; port: number; token: string }> =>
     ipcRenderer.invoke("remote:get-pairing"),
   getAboutInfo: (): Promise<AboutInfo> => ipcRenderer.invoke("app:get-about-info"),
@@ -249,6 +259,16 @@ const api = {
   clearFinishedDownloads: (): Promise<void> => ipcRenderer.invoke("downloads:clear-finished"),
   setDownloadHidden: (id: string, hidden: boolean): Promise<void> =>
     ipcRenderer.invoke("downloads:set-hidden", id, hidden),
+  onDownloadStarted: (callback: (item: DownloadItem) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, item: DownloadItem) => {
+      callback(item);
+    };
+    ipcRenderer.on("downloads:started", listener);
+    return () => {
+      ipcRenderer.removeListener("downloads:started", listener);
+    };
+  },
+
   onDownloadReset: (callback: (id: string) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, id: string) => {
       callback(id);

@@ -3,10 +3,12 @@ import { createServer } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { extname } from "node:path";
 import { networkInterfaces } from "node:os";
-import type { Server } from "node:http";
-import type { DownloadItem, StartDownloadPayload } from "@ytd/shared";
+import { RemoteServerError } from "@ytd/shared";
+import { env } from "../../env";
+import type { Server, ServerResponse } from "node:http";
+import type { DownloadItem, PlayerSubtitleTrack, StartDownloadPayload, VideoMetadata } from "@ytd/shared";
 
-const PORT = Number(process.env.YTD_REMOTE_PORT ?? 47831);
+const PORT = env.YTD_REMOTE_PORT;
 const TOKEN_BYTES = 24;
 
 function getLanAddress(): string {
@@ -36,8 +38,11 @@ function getLanAddress(): string {
 
 export type RemoteServerHandlers = {
   getDownloads: () => DownloadItem[];
+  fetchMetadata: (url: string) => Promise<VideoMetadata>;
   startDownload: (payload: StartDownloadPayload) => Promise<boolean>;
   cancelDownload: (id: string) => Promise<boolean>;
+  getSubtitleTracks: (filePath: string) => Promise<PlayerSubtitleTrack[]>;
+  getSubtitleContent: (filePath: string, trackId: string) => Promise<string | null>;
 };
 
 export interface RemoteDevice {
@@ -57,7 +62,7 @@ function isAuthorized(header: string | undefined, token: string): boolean {
 }
 
 function sendJson(
-  response: import("node:http").ServerResponse,
+  response: ServerResponse,
   status: number,
   value: unknown,
 ): void {
@@ -89,7 +94,7 @@ function mimeType(path: string): string {
 function serveMedia(
   path: string,
   range: string | undefined,
-  response: import("node:http").ServerResponse,
+  response: ServerResponse,
 ): void {
   if (!existsSync(path)) return sendJson(response, 404, { error: "Media file not found" });
   const size = statSync(path).size;
@@ -123,13 +128,16 @@ function serveMedia(
 export function startRemoteServer(
   handlers: RemoteServerHandlers,
   tokenPath: string,
-): {
+  useNextPortOnConflict: boolean,
+): Promise<{
   server: Server;
   token: string;
   host: string;
   port: number;
   getConnectedDevices: () => RemoteDevice[];
-} {
+  revokeDevice: (id: string) => boolean;
+  revokeAllDevices: () => void;
+}> {
   const host = getLanAddress();
   let token = randomBytes(TOKEN_BYTES).toString("hex");
   try {
@@ -138,10 +146,8 @@ export function startRemoteServer(
   } catch {
     // First launch creates a new pairing token.
   }
-  writeFileSync(tokenPath, `${JSON.stringify({ host, port: PORT, token }, null, 2)}\n`, {
-    mode: 0o600,
-  });
   const devices = new Map<string, Omit<RemoteDevice, "connected">>();
+  const revokedDevices = new Set<string>();
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     if (url.pathname === "/api/health" && request.method === "GET") {
@@ -159,6 +165,9 @@ export function startRemoteServer(
     const id =
       (Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : deviceIdHeader)?.slice(0, 128) ||
       `${address}:${userAgent}`;
+    if (revokedDevices.has(id)) {
+      return sendJson(response, 403, { error: "This device has been revoked. Scan the current pairing code to reconnect." });
+    }
     const deviceNameHeader = request.headers["x-ytd-device-name"];
     const name =
       (Array.isArray(deviceNameHeader) ? deviceNameHeader[0] : deviceNameHeader)
@@ -173,6 +182,14 @@ export function startRemoteServer(
       devices.delete(oldestId);
     }
     try {
+      if (url.pathname === "/api/metadata" && request.method === "GET") {
+        const targetUrl = url.searchParams.get("url")?.trim() ?? "";
+        if (!/^https?:\/\//i.test(targetUrl)) {
+          return sendJson(response, 400, { error: "Expected an http(s) url query parameter" });
+        }
+        const metadata = await handlers.fetchMetadata(targetUrl);
+        return sendJson(response, 200, metadata);
+      }
       if (url.pathname === "/api/downloads" && request.method === "GET") {
         const downloads = handlers
           .getDownloads()
@@ -210,6 +227,16 @@ export function startRemoteServer(
             error: "Expected id, http(s) url, and download options",
           });
         }
+        if (!payload.title || !payload.thumbnail) {
+          try {
+            const metadata = await handlers.fetchMetadata(payload.url);
+            payload.title = payload.title || metadata.title;
+            payload.thumbnail = payload.thumbnail ?? metadata.thumbnail;
+            payload.uploader = payload.uploader || metadata.uploader;
+          } catch {
+            // Fall back to starting the download without metadata if fetching fails.
+          }
+        }
         const started = await handlers.startDownload(payload);
         return sendJson(response, started ? 202 : 409, { started });
       }
@@ -228,6 +255,21 @@ export function startRemoteServer(
           return sendJson(response, 404, { error: "Completed media not found" });
         return serveMedia(item.filePath, request.headers.range, response);
       }
+      const subtitleTracksMatch = url.pathname.match(/^\/api\/media\/([^/]+)\/subtitles$/);
+      if (subtitleTracksMatch && request.method === "GET") {
+        const item = handlers.getDownloads().find((entry) => entry.id === decodeURIComponent(subtitleTracksMatch[1] ?? ""));
+        if (!item?.filePath || item.status !== "completed") return sendJson(response, 404, { error: "Completed media not found" });
+        return sendJson(response, 200, { tracks: await handlers.getSubtitleTracks(item.filePath) });
+      }
+      const subtitleContentMatch = url.pathname.match(/^\/api\/media\/([^/]+)\/subtitles\/([^/]+)$/);
+      if (subtitleContentMatch && request.method === "GET") {
+        const item = handlers.getDownloads().find((entry) => entry.id === decodeURIComponent(subtitleContentMatch[1] ?? ""));
+        if (!item?.filePath || item.status !== "completed") return sendJson(response, 404, { error: "Completed media not found" });
+        const content = await handlers.getSubtitleContent(item.filePath, decodeURIComponent(subtitleContentMatch[2] ?? ""));
+        if (content === null) return sendJson(response, 404, { error: "Subtitle track not found" });
+        response.writeHead(200, { "content-type": "text/vtt; charset=utf-8", "cache-control": "no-store" });
+        return response.end(content);
+      }
       return sendJson(response, 404, { error: "Route not found" });
     } catch (error) {
       return sendJson(response, 400, {
@@ -235,17 +277,83 @@ export function startRemoteServer(
       });
     }
   });
-  server.listen(PORT, "0.0.0.0");
-  return {
-    server,
-    token,
-    host,
-    port: PORT,
-    getConnectedDevices: () => {
-      const now = Date.now();
-      return [...devices.values()]
-        .sort((left, right) => right.lastSeenAt - left.lastSeenAt)
-        .map((device) => ({ ...device, connected: now - device.lastSeenAt < 15_000 }));
-    },
+  type StartedRemoteServer = {
+    server: Server;
+    token: string;
+    host: string;
+    port: number;
+    getConnectedDevices: () => RemoteDevice[];
+    revokeDevice: (id: string) => boolean;
+    revokeAllDevices: () => void;
   };
+  return new Promise<StartedRemoteServer>((resolve, reject) => {
+        const listen = (port: number) => {
+          const onError = (cause: NodeJS.ErrnoException) => {
+            server.off("listening", onListening);
+            if (useNextPortOnConflict && cause.code === "EADDRINUSE") {
+              listen(port + 1);
+              return;
+            }
+            reject(
+              new RemoteServerError({
+                message: `Could not start the remote server on port ${port}.`,
+                cause,
+              }),
+            );
+          };
+          const onListening = () => {
+            server.off("error", onError);
+            const address = server.address();
+            const activePort = typeof address === "object" && address ? address.port : port;
+            try {
+              writeFileSync(
+                tokenPath,
+                `${JSON.stringify({ host, port: activePort, token }, null, 2)}\n`,
+                { mode: 0o600 },
+              );
+            } catch (cause) {
+              server.close();
+              reject(
+                new RemoteServerError({
+                  message: "Could not save remote server pairing information.",
+                  cause,
+                }),
+              );
+              return;
+            }
+            resolve({
+            server,
+            token,
+            host,
+            port: activePort,
+            revokeDevice: (id) => {
+              if (!devices.has(id)) return false;
+              devices.delete(id);
+              revokedDevices.add(id);
+              return true;
+            },
+            revokeAllDevices: () => {
+              for (const id of devices.keys()) revokedDevices.add(id);
+              devices.clear();
+              token = randomBytes(TOKEN_BYTES).toString("hex");
+              writeFileSync(
+                tokenPath,
+                `${JSON.stringify({ host, port: activePort, token }, null, 2)}\n`,
+                { mode: 0o600 },
+              );
+            },
+            getConnectedDevices: () => {
+              const now = Date.now();
+              return [...devices.values()]
+                .sort((left, right) => right.lastSeenAt - left.lastSeenAt)
+                .map((device) => ({ ...device, connected: now - device.lastSeenAt < 15_000 }));
+            },
+            });
+          };
+          server.once("error", onError);
+          server.once("listening", onListening);
+          server.listen(port, "0.0.0.0");
+        };
+        listen(PORT);
+  });
 }
