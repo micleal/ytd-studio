@@ -4,7 +4,7 @@ YTD Studio is a minimal, user-friendly desktop GUI for downloading videos from m
 
 ## Project Overview
 
-- **Type:** Monorepo. Every app is an Electron app built with `electron-vite`.
+- **Type:** Monorepo. Mostly apps is an Electron app built with `electron-vite`, the android app UI is React Native.
 - **Main app:** `apps/studio`
 - **Shared configs:**
   - `tooling/typescript`: shared `tsconfig` bases (`base.json`, `compiled-package.json`, `react.json`, `nextjs.json`)
