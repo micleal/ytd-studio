@@ -17,5 +17,8 @@
     "lib": "@ytd/ui/lib",
     "hooks": "@ytd/ui/hooks"
   },
-  "iconLibrary": "lucide"
+  "iconLibrary": "lucide",
+  "registries": {
+    "@qrdx": "https://qrdx.dev/r/{name}.json"
+  }
 }

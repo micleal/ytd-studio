@@ -30,6 +30,7 @@
     "cn": "^0.5.2",
     "libpgs": "^0.9.0",
     "lucide-react": "^1.91.0",
+    "qrdx": "^0.0.70",
     "recharts": "3.8.0",
     "shiki": "^4.6.1",
     "tailwind-merge": "^3.3.0"

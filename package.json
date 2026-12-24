@@ -4,10 +4,12 @@
   "scripts": {
     "dev": "turbo run dev",
     "dev:player": "turbo run dev --filter=@ytd/player",
+    "dev:android": "pnpm --filter @ytd/android start",
     "dev:studio": "turbo run dev --filter=@ytd/studio",
     "build": "turbo run build",
     "build:studio": "turbo run build --filter=@ytd/studio",
     "build:player": "turbo run build --filter=@ytd/player",
+    "build:android": "turbo run build --filter=@ytd/android",
     "package": "turbo run package",
     "package:dir": "turbo run package:dir",
     "package:win": "turbo run package:win",

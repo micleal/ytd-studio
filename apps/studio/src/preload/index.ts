@@ -72,6 +72,18 @@ export interface EditableSubtitlePayload {
 }
 
 const api = {
+  getRemoteDevices: (): Promise<
+    Array<{
+      id: string;
+      name: string;
+      address: string;
+      userAgent: string;
+      lastSeenAt: number;
+      connected: boolean;
+    }>
+  > => ipcRenderer.invoke("remote:get-devices"),
+  getRemotePairing: (): Promise<{ host: string; port: number; token: string }> =>
+    ipcRenderer.invoke("remote:get-pairing"),
   getAboutInfo: (): Promise<AboutInfo> => ipcRenderer.invoke("app:get-about-info"),
   openMetadataEditor: (filePath: string): Promise<void> =>
     ipcRenderer.invoke("metadata-editor:open", filePath),

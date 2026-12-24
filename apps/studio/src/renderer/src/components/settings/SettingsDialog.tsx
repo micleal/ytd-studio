@@ -1,6 +1,19 @@
 import type { ComboboxOption } from "@ytd/ui/components/combobox";
 import { useEffect, useRef, useState } from "react";
-import { FolderOpen, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2, X } from "lucide-react";
+import {
+  FolderOpen,
+  RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+  Plus,
+  Trash2,
+  X,
+  Download,
+  Settings2,
+  Palette,
+  Smartphone,
+  SlidersHorizontal,
+} from "lucide-react";
 import type {
   AppSettings,
   BinaryStatus,
@@ -30,6 +43,8 @@ import {
 } from "@ytd/ui/components/select";
 import { TypographySettings } from "./TypographSettings";
 import { SettingsResetButton } from "./SettingsResetButton";
+import { PhonePairingCard } from "./PhonePairingCard";
+import { ConnectedDevicesCard } from "./ConnectedDevicesCard";
 
 const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
   { value: "none", label: "None (do not use browser cookies)" },
@@ -73,7 +88,7 @@ export function SettingsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[85vh] overflow-hidden p-0 sm:max-w-3xl"
+        className="max-h-[90vh] overflow-hidden p-0 sm:max-w-5xl"
         showCloseButton={false}
       >
         <DialogHeader className="flex-row items-center justify-between border-b px-6 py-4">
@@ -90,19 +105,15 @@ export function SettingsDialog({
             </DialogClose>
           </div>
         </DialogHeader>
-        <ScrollArea className="max-h-[calc(85vh-4rem)]">
-          <div className="p-6 pt-4">
-            {open && (
-              <SettingsForm
-                key={resetVersion}
-                settings={settings}
-                binaryStatus={binaryStatus}
-                onSave={onSave}
-                onRecheckBinaries={onRecheckBinaries}
-              />
-            )}
-          </div>
-        </ScrollArea>
+        {open && (
+          <SettingsForm
+            key={resetVersion}
+            settings={settings}
+            binaryStatus={binaryStatus}
+            onSave={onSave}
+            onRecheckBinaries={onRecheckBinaries}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -121,6 +132,9 @@ export function SettingsForm({
   onSave,
   onRecheckBinaries,
 }: SettingsFormProps) {
+  const [section, setSection] = useState<
+    "general" | "downloads" | "tools" | "appearance" | "behavior" | "devices"
+  >("general");
   const [outputDir, setOutputDir] = useState(settings.outputDir);
   const [domainFolders, setDomainFolders] = useState(
     Object.entries(settings.domainDownloadDirs).map(([domain, folder]) => ({
@@ -219,295 +233,348 @@ export function SettingsForm({
   };
 
   return (
-    <>
-      <div className="space-y-4 py-2">
-        <div className="space-y-2">
-          <Label htmlFor="output-dir">Default Download Folder</Label>
-          <div className="flex gap-2">
-            <Input
-              id="output-dir"
-              value={outputDir}
-              onChange={(e) => setOutputDir(e.target.value)}
-              placeholder="C:\Users\...\Downloads"
-            />
-            <Button type="button" variant="outline" size="icon" onClick={handleBrowse}>
-              <FolderOpen className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label>Domain Download Folders</Label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setDomainFolders((current) => [...current, { domain: "", folder: "" }])
-              }
-            >
-              <Plus className="mr-1 h-4 w-4" /> Add Domain
-            </Button>
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            Choose a folder for any domain. Downloads from domains without a rule use the default
-            download folder.
-          </p>
-          {domainFolders.map((entry, index) => (
-            <div key={index} className="space-y-2 rounded-lg border p-3">
-              <div className="flex gap-2">
-                <Input
-                  aria-label="Domain"
-                  value={entry.domain}
-                  onChange={(event) =>
-                    setDomainFolders((current) =>
-                      current.map((item, i) =>
-                        i === index ? { ...item, domain: event.target.value } : item,
-                      ),
-                    )
-                  }
-                  placeholder="youtube.com"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remove domain folder"
-                  onClick={() =>
-                    setDomainFolders((current) => current.filter((_, i) => i !== index))
-                  }
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  aria-label="Download folder"
-                  value={entry.folder}
-                  readOnly
-                  placeholder="Choose a folder"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label="Choose folder"
-                  onClick={() => void handleBrowseDomainFolder(index)}
-                >
-                  <FolderOpen className="h-4 w-4" />
-                </Button>
-              </div>
+    <div className="flex h-[calc(85vh-8rem)] min-h-[25rem] flex-col md:flex-row">
+      <nav
+        aria-label="Settings sections"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b p-2 md:w-48 md:flex-col md:overflow-visible md:border-b-0 md:border-r"
+      >
+        {(
+          [
+            ["general", "General", Settings2],
+            ["downloads", "Downloads", Download],
+            ["tools", "Tools", SlidersHorizontal],
+            ["appearance", "Appearance", Palette],
+            ["behavior", "Window", Settings2],
+            ["devices", "Devices", Smartphone],
+          ] as const
+        ).map(([id, label, Icon]) => (
+          <Button
+            key={id}
+            type="button"
+            variant={section === id ? "secondary" : "ghost"}
+            className="justify-start"
+            onClick={() => setSection(id)}
+          >
+            <Icon className="mr-2 size-4" />
+            {label}
+          </Button>
+        ))}
+      </nav>
+      <ScrollArea className="min-h-0 min-w-0 flex-1">
+        <div className="space-y-4 p-4 md:p-6">
+          {section === "devices" && (
+            <div className="space-y-4">
+              <PhonePairingCard />
+              <ConnectedDevicesCard />
             </div>
-          ))}
-        </div>
+          )}
+          {section === "downloads" && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="output-dir">Default Download Folder</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="output-dir"
+                    value={outputDir}
+                    onChange={(e) => setOutputDir(e.target.value)}
+                    placeholder="C:\Users\...\Downloads"
+                  />
+                  <Button type="button" variant="outline" size="icon" onClick={handleBrowse}>
+                    <FolderOpen className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="ytdlp-path">yt-dlp Executable</Label>
-          <Input
-            id="ytdlp-path"
-            value={ytDlpPath}
-            onChange={(e) => setYtDlpPath(e.target.value)}
-            placeholder="yt-dlp"
-          />
-        </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label>Domain Download Folders</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setDomainFolders((current) => [...current, { domain: "", folder: "" }])
+                    }
+                  >
+                    <Plus className="mr-1 h-4 w-4" /> Add Domain
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Choose a folder for any domain. Downloads from domains without a rule use the
+                  default download folder.
+                </p>
+                {domainFolders.map((entry, index) => (
+                  <div key={index} className="space-y-2 rounded-lg border p-3">
+                    <div className="flex gap-2">
+                      <Input
+                        aria-label="Domain"
+                        value={entry.domain}
+                        onChange={(event) =>
+                          setDomainFolders((current) =>
+                            current.map((item, i) =>
+                              i === index ? { ...item, domain: event.target.value } : item,
+                            ),
+                          )
+                        }
+                        placeholder="youtube.com"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove domain folder"
+                        onClick={() =>
+                          setDomainFolders((current) => current.filter((_, i) => i !== index))
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        aria-label="Download folder"
+                        value={entry.folder}
+                        readOnly
+                        placeholder="Choose a folder"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Choose folder"
+                        onClick={() => void handleBrowseDomainFolder(index)}
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {section === "tools" && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="ytdlp-path">yt-dlp Executable</Label>
+                <Input
+                  id="ytdlp-path"
+                  value={ytDlpPath}
+                  onChange={(e) => setYtDlpPath(e.target.value)}
+                  placeholder="yt-dlp"
+                />
+              </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="ytdlp-check-interval">yt-dlp Check Interval</Label>
-          <Select
-            value={ytDlpCheckInterval}
-            onValueChange={(value) => setYtDlpCheckInterval(value as YtDlpCheckInterval)}
-          >
-            <SelectTrigger id="ytdlp-check-interval">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="daily">Every day</SelectItem>
-              <SelectItem value="weekly">Every 7 days</SelectItem>
-              <SelectItem value="monthly">Every month</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+              <div className="space-y-2">
+                <Label htmlFor="ytdlp-check-interval">yt-dlp Check Interval</Label>
+                <Select
+                  value={ytDlpCheckInterval}
+                  onValueChange={(value) => setYtDlpCheckInterval(value as YtDlpCheckInterval)}
+                >
+                  <SelectTrigger id="ytdlp-check-interval">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="daily">Every day</SelectItem>
+                    <SelectItem value="weekly">Every 7 days</SelectItem>
+                    <SelectItem value="monthly">Every month</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="ffmpeg-path">FFmpeg Executable</Label>
-          <Input
-            id="ffmpeg-path"
-            value={ffmpegPath}
-            onChange={(e) => setFfmpegPath(e.target.value)}
-            placeholder="ffmpeg"
-          />
-        </div>
+              <div className="space-y-2">
+                <Label htmlFor="ffmpeg-path">FFmpeg Executable</Label>
+                <Input
+                  id="ffmpeg-path"
+                  value={ffmpegPath}
+                  onChange={(e) => setFfmpegPath(e.target.value)}
+                  placeholder="ffmpeg"
+                />
+              </div>
 
-        <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-foreground">Dependency Status</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={handleRecheck}
-              disabled={checking}
-            >
-              <RefreshCw className={`h-3 w-3 mr-1 ${checking ? "animate-spin" : ""}`} />
-              Re-check
-            </Button>
-          </div>
-          <div className="flex items-center gap-2">
-            {binaryStatus?.ytDlpAvailable ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-            ) : (
-              <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
-            )}
-            <span className="text-muted-foreground">
-              yt-dlp:{" "}
-              <span className="text-foreground font-mono">
-                {binaryStatus?.ytDlpAvailable ? binaryStatus.ytDlpVersion : "Not found"}
-              </span>
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {binaryStatus?.ffmpegAvailable ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-            ) : (
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-            )}
-            <span className="text-muted-foreground">
-              FFmpeg:{" "}
-              <span className="text-foreground font-mono">
-                {binaryStatus?.ffmpegAvailable
-                  ? binaryStatus.ffmpegVersion
-                  : "Not found (needed for merging/audio)"}
-              </span>
-            </span>
-          </div>
-        </div>
+              <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-foreground">Dependency Status</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={handleRecheck}
+                    disabled={checking}
+                  >
+                    <RefreshCw className={`h-3 w-3 mr-1 ${checking ? "animate-spin" : ""}`} />
+                    Re-check
+                  </Button>
+                </div>
+                <div className="flex items-center gap-2">
+                  {binaryStatus?.ytDlpAvailable ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
+                  )}
+                  <span className="text-muted-foreground">
+                    yt-dlp:{" "}
+                    <span className="text-foreground font-mono">
+                      {binaryStatus?.ytDlpAvailable ? binaryStatus.ytDlpVersion : "Not found"}
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {binaryStatus?.ffmpegAvailable ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                  )}
+                  <span className="text-muted-foreground">
+                    FFmpeg:{" "}
+                    <span className="text-foreground font-mono">
+                      {binaryStatus?.ffmpegAvailable
+                        ? binaryStatus.ffmpegVersion
+                        : "Not found (needed for merging/audio)"}
+                    </span>
+                  </span>
+                </div>
+              </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="cookies-browser">Browser Cookies</Label>
-          <Combobox
-            id="cookies-browser"
-            options={BROWSER_COOKIE_OPTIONS}
-            value={cookiesFromBrowser}
-            onValueChange={(v) => setCookiesFromBrowser(v as CookiesBrowser)}
-            placeholder="Select a browser..."
-            searchPlaceholder="Search browser..."
-            emptyText="No matching browser."
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Passes <code className="font-mono">--cookies-from-browser</code> to yt-dlp for
-            age-restricted or login-protected videos.
-          </p>
-        </div>
+              <div className="space-y-2">
+                <Label htmlFor="cookies-browser">Browser Cookies</Label>
+                <Combobox
+                  id="cookies-browser"
+                  options={BROWSER_COOKIE_OPTIONS}
+                  value={cookiesFromBrowser}
+                  onValueChange={(v) => setCookiesFromBrowser(v as CookiesBrowser)}
+                  placeholder="Select a browser..."
+                  searchPlaceholder="Search browser..."
+                  emptyText="No matching browser."
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Passes <code className="font-mono">--cookies-from-browser</code> to yt-dlp for
+                  age-restricted or login-protected videos.
+                </p>
+              </div>
+            </>
+          )}
 
-        <div className="space-y-2">
-          <Label>Theme</Label>
-          <Select
-            items={THEME_ITEMS}
-            value={theme}
-            onValueChange={(v) => {
-              if (v) setTheme(v as ThemeMode);
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(THEME_ITEMS).map(([val, label]) => (
-                <SelectItem key={val} value={val}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+          {section === "appearance" && (
+            <>
+              <div className="space-y-2">
+                <Label>Theme</Label>
+                <Select
+                  items={THEME_ITEMS}
+                  value={theme}
+                  onValueChange={(v) => {
+                    if (v) setTheme(v as ThemeMode);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(THEME_ITEMS).map(([val, label]) => (
+                      <SelectItem key={val} value={val}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-        <div className="space-y-2">
-          <Label>Fonts</Label>
-          <TypographySettings />
-        </div>
+              <div className="space-y-2">
+                <Label>Fonts</Label>
+                <TypographySettings />
+              </div>
+            </>
+          )}
 
-        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
-          <div className="space-y-0.5">
-            <Label htmlFor="auto-analyze-url" className="cursor-pointer">
-              Auto-Analyze URLs
-            </Label>
-            <p className="text-[11px] text-muted-foreground">
-              Automatically fetch video metadata when a valid URL is entered or pasted.
-            </p>
-          </div>
-          <Switch
-            id="auto-analyze-url"
-            checked={autoAnalyzeUrl}
-            onCheckedChange={setAutoAnalyzeUrl}
-          />
-        </div>
+          {section === "general" && (
+            <>
+              <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="auto-analyze-url" className="cursor-pointer">
+                    Auto-Analyze URLs
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Automatically fetch video metadata when a valid URL is entered or pasted.
+                  </p>
+                </div>
+                <Switch
+                  id="auto-analyze-url"
+                  checked={autoAnalyzeUrl}
+                  onCheckedChange={setAutoAnalyzeUrl}
+                />
+              </div>
 
-        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
-          <div className="space-y-0.5">
-            <Label htmlFor="save-download-history" className="cursor-pointer">
-              Save Download History
-            </Label>
-            <p className="text-[11px] text-muted-foreground">
-              Keep finished downloads in the list across app restarts.
-            </p>
-          </div>
-          <Switch
-            id="save-download-history"
-            checked={saveDownloadHistory}
-            onCheckedChange={setSaveDownloadHistory}
-          />
-        </div>
+              <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="save-download-history" className="cursor-pointer">
+                    Save Download History
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Keep finished downloads in the list across app restarts.
+                  </p>
+                </div>
+                <Switch
+                  id="save-download-history"
+                  checked={saveDownloadHistory}
+                  onCheckedChange={setSaveDownloadHistory}
+                />
+              </div>
+            </>
+          )}
 
-        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
-          <div className="space-y-0.5">
-            <Label htmlFor="launch-at-startup" className="cursor-pointer">
-              Launch at Windows startup
-            </Label>
-            <p className="text-[11px] text-muted-foreground">
-              Start YTD Studio when you sign in to Windows.
-            </p>
-          </div>
-          <Switch
-            id="launch-at-startup"
-            checked={launchAtStartup}
-            onCheckedChange={setLaunchAtStartup}
-          />
-        </div>
+          {section === "behavior" && (
+            <>
+              <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="launch-at-startup" className="cursor-pointer">
+                    Launch at Windows startup
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Start YTD Studio when you sign in to Windows.
+                  </p>
+                </div>
+                <Switch
+                  id="launch-at-startup"
+                  checked={launchAtStartup}
+                  onCheckedChange={setLaunchAtStartup}
+                />
+              </div>
 
-        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
-          <div className="space-y-0.5">
-            <Label htmlFor="start-minimized-to-tray" className="cursor-pointer">
-              Start minimized to tray
-            </Label>
-            <p className="text-[11px] text-muted-foreground">
-              Start the app in the system tray without showing the main window.
-            </p>
-          </div>
-          <Switch
-            id="start-minimized-to-tray"
-            checked={startMinimizedToTray}
-            onCheckedChange={setStartMinimizedToTray}
-          />
-        </div>
+              <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="start-minimized-to-tray" className="cursor-pointer">
+                    Start minimized to tray
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Start the app in the system tray without showing the main window.
+                  </p>
+                </div>
+                <Switch
+                  id="start-minimized-to-tray"
+                  checked={startMinimizedToTray}
+                  onCheckedChange={setStartMinimizedToTray}
+                />
+              </div>
 
-        <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
-          <div className="space-y-0.5">
-            <Label htmlFor="close-to-taskbar" className="cursor-pointer">
-              Close the app to the taskbar
-            </Label>
-            <p className="text-[11px] text-muted-foreground">
-              Keep the app running in the system tray when closing the main window.
-            </p>
-          </div>
-          <Switch
-            id="close-to-taskbar"
-            checked={closeToTaskbar}
-            onCheckedChange={setCloseToTaskbar}
-          />
+              <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-3.5 py-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="close-to-taskbar" className="cursor-pointer">
+                    Close the app to the taskbar
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Keep the app running in the system tray when closing the main window.
+                  </p>
+                </div>
+                <Switch
+                  id="close-to-taskbar"
+                  checked={closeToTaskbar}
+                  onCheckedChange={setCloseToTaskbar}
+                />
+              </div>
+            </>
+          )}
         </div>
-      </div>
-    </>
+      </ScrollArea>
+    </div>
   );
 }

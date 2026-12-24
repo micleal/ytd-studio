@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "YTD Studio Remote",
+    "slug": "ytd-studio-remote",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "dev.micleal.ytdstudio.remote",
+      "permissions": ["CAMERA", "INTERNET"],
+      "usesCleartextTraffic": true
+    },
+    "plugins": [["expo-camera", { "cameraPermission": "Allow YTD Studio Remote to scan your Studio pairing QR code." }]],
+    "experiments": { "typedRoutes": false }
+  }
+}

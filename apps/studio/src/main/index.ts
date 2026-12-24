@@ -48,11 +48,7 @@ import {
 } from "@ytd/shared/node";
 import { HistoryService, HistoryServiceLive } from "./history";
 import { readLyricsForAudio } from "./lyrics";
-import {
-  getDefaultSettings,
-  SettingsService,
-  SettingsServiceLive,
-} from "./settings";
+import { getDefaultSettings, SettingsService, SettingsServiceLive } from "./settings";
 import {
   loadQueueProgress,
   loadSavedQueue,
@@ -60,12 +56,9 @@ import {
   saveSavedQueue,
 } from "./saved-queue";
 import { TrayDownloadsStore } from "./tray-store";
+import { startRemoteServer } from "./remote-server";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
-import {
-  metadataEditorTitle,
-  readEditableMetadata,
-  saveEditableMetadata,
-} from "@ytd/shared/node";
+import { metadataEditorTitle, readEditableMetadata, saveEditableMetadata } from "@ytd/shared/node";
 
 import { env } from "../../env";
 
@@ -127,6 +120,7 @@ let pendingOpenSettings = false;
 let lastTrayBlurAt = 0;
 let lastTrayTooltip = "";
 let lastMainProgressKey = "";
+let remoteServer: ReturnType<typeof startRemoteServer> | null = null;
 
 const allowedMediaPaths = new Set<string>();
 const allowedSubtitlePaths = new Set<string>();
@@ -170,12 +164,7 @@ function tintDevIcon(image: Electron.NativeImage): Electron.NativeImage {
     const red = bitmap[i + 2];
     const alphaByte = bitmap[i + 3];
 
-    if (
-      blue === undefined ||
-      green === undefined ||
-      red === undefined ||
-      alphaByte === undefined
-    ) {
+    if (blue === undefined || green === undefined || red === undefined || alphaByte === undefined) {
       continue;
     }
 
@@ -250,19 +239,14 @@ function updateMainWindowTaskbarProgress(): void {
 
   if (active.length > 0) {
     const hasDownloading = active.some((item) => item.status === "downloading");
-    const hasPostProcessing = active.some(
-      (item) => item.status === "post-processing",
-    );
+    const hasPostProcessing = active.some((item) => item.status === "post-processing");
 
     if (hasPostProcessing && !hasDownloading) {
       progress = 2;
       mode = "indeterminate";
     } else {
       const average =
-        active.reduce(
-          (sum, item) => sum + Math.min(100, Math.max(0, item.progress)),
-          0,
-        ) /
+        active.reduce((sum, item) => sum + Math.min(100, Math.max(0, item.progress)), 0) /
         active.length /
         100;
       progress = Math.round(average * 200) / 200;
@@ -390,9 +374,7 @@ function createTrayWindow(): BrowserWindow {
     alwaysOnTop: true,
     backgroundColor: "#09090b",
     title: `${APP_TITLE} Tray`,
-    ...(iconPath
-      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
-      : {}),
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -438,8 +420,7 @@ function createTrayWindow(): BrowserWindow {
 }
 
 function showTrayWindow(): void {
-  const win =
-    trayWindow && !trayWindow.isDestroyed() ? trayWindow : createTrayWindow();
+  const win = trayWindow && !trayWindow.isDestroyed() ? trayWindow : createTrayWindow();
 
   const present = () => {
     if (win.isDestroyed()) return;
@@ -592,15 +573,11 @@ function createMainWindow(): void {
     minHeight: 620,
     show: false,
     titleBarStyle: "hidden",
-    ...(process.platform === "darwin"
-      ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 12, y: 10 } } : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: APP_TITLE,
-    ...(iconPath
-      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
-      : {}),
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -669,15 +646,11 @@ function createAboutWindow(): void {
     show: false,
     ...(mainWindow && !mainWindow.isDestroyed() ? { parent: mainWindow } : {}),
     titleBarStyle: "hidden",
-    ...(process.platform === "darwin"
-      ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 12, y: 10 } } : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: `About ${APP_TITLE}`,
-    ...(iconPath
-      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
-      : {}),
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -734,15 +707,11 @@ function createSettingsWindow(): void {
     maximizable: false,
     show: false,
     titleBarStyle: "hidden",
-    ...(process.platform === "darwin"
-      ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 12, y: 10 } } : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: "Settings",
-    ...(iconPath
-      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
-      : {}),
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -783,10 +752,7 @@ function openMetadataWindow(filePath: string): void {
     metadataFilePath = resolve(filePath);
     if (metadataWindow.isMinimized()) metadataWindow.restore();
     metadataWindow.setTitle(metadataEditorTitle(metadataFilePath));
-    metadataWindow.webContents.send(
-      "metadata-editor:file-changed",
-      metadataFilePath,
-    );
+    metadataWindow.webContents.send("metadata-editor:file-changed", metadataFilePath);
     metadataWindow.show();
     metadataWindow.focus();
     return;
@@ -836,9 +802,7 @@ function openSettingsWindow(): void {
   createSettingsWindow();
 }
 
-function buildPlayerMediaState(
-  input: string | PlayerMediaPayload,
-): PlayerMediaState {
+function buildPlayerMediaState(input: string | PlayerMediaPayload): PlayerMediaState {
   return buildSharedPlayerMediaState(input, allowedMediaPaths, MEDIA_PROTOCOL);
 }
 
@@ -846,12 +810,7 @@ async function resolvePlayerMediaState(
   input: string | PlayerMediaPayload,
 ): Promise<PlayerMediaState> {
   const ffmpegBin = await getConfiguredFfmpegBin();
-  return resolveSharedPlayerMediaState(
-    input,
-    allowedMediaPaths,
-    ffmpegBin,
-    MEDIA_PROTOCOL,
-  );
+  return resolveSharedPlayerMediaState(input, allowedMediaPaths, ffmpegBin, MEDIA_PROTOCOL);
 }
 
 async function getConfiguredFfmpegBin(): Promise<string> {
@@ -915,17 +874,11 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     maximizable: true,
     show: false,
     titleBarStyle: "hidden",
-    ...(process.platform === "darwin"
-      ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 12, y: 10 } } : {}),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
-    title: nextMedia?.title
-      ? `${nextMedia.title} — ${APP_TITLE}`
-      : `${APP_TITLE} Player`,
-    ...(iconPath
-      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
-      : {}),
+    title: nextMedia?.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`,
+    ...(iconPath ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) } : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       sandbox: false,
@@ -938,21 +891,15 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
 
   if (media !== undefined) {
     const seq = ++state.mediaResolutionSeq;
-    state.pendingMediaResolution = resolvePlayerMediaState(media).then(
-      (resolved) => {
-        if (seq === state.mediaResolutionSeq) {
-          state.currentMedia = resolved;
-          if (!win.isDestroyed()) {
-            win.setTitle(
-              resolved.title
-                ? `${resolved.title} — ${APP_TITLE}`
-                : `${APP_TITLE} Player`,
-            );
-          }
+    state.pendingMediaResolution = resolvePlayerMediaState(media).then((resolved) => {
+      if (seq === state.mediaResolutionSeq) {
+        state.currentMedia = resolved;
+        if (!win.isDestroyed()) {
+          win.setTitle(resolved.title ? `${resolved.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
         }
-        return resolved;
-      },
-    );
+      }
+      return resolved;
+    });
   }
 
   if (process.platform === "win32") {
@@ -1031,9 +978,7 @@ function handleProgressEvent(progressEvent: DownloadProgressEvent): void {
   }
 }
 
-function startDownloadFromMain(
-  payload: StartDownloadPayload,
-): Promise<boolean> {
+function startDownloadFromMain(payload: StartDownloadPayload): Promise<boolean> {
   trayStore.upsertStart(payload);
   broadcastTrayDownloads();
 
@@ -1051,16 +996,23 @@ function startDownloadFromMain(
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.handle("remote:get-pairing", () => {
+    if (!remoteServer) throw new Error("Remote server is not running.");
+    return {
+      host: remoteServer.host,
+      port: remoteServer.port,
+      token: remoteServer.token,
+    };
+  });
+  ipcMain.handle("remote:get-devices", () => remoteServer?.getConnectedDevices() ?? []);
+
   ipcMain.handle("metadata-editor:open", (_event, filePath: string) =>
     openMetadataWindow(filePath),
   );
   ipcMain.handle("metadata-editor:get", async (_event, filePath: string) => {
     if (!metadataFilePath || resolve(filePath) !== metadataFilePath)
       throw new Error("Metadata editor file does not match the active window.");
-    return readEditableMetadata(
-      metadataFilePath,
-      await getConfiguredFfmpegBin(),
-    );
+    return readEditableMetadata(metadataFilePath, await getConfiguredFfmpegBin());
   });
   ipcMain.handle(
     "metadata-editor:save",
@@ -1072,9 +1024,7 @@ function registerIpcHandlers(): void {
       embedSubtitles: boolean,
     ) => {
       if (!metadataFilePath || resolve(filePath) !== metadataFilePath)
-        throw new Error(
-          "Metadata editor file does not match the active window.",
-        );
+        throw new Error("Metadata editor file does not match the active window.");
       await saveEditableMetadata(
         metadataFilePath,
         await getConfiguredFfmpegBin(),
@@ -1126,11 +1076,7 @@ function registerIpcHandlers(): void {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (!win || win.isDestroyed()) return;
       const clampedProgress =
-        mode === "none"
-          ? -1
-          : mode === "indeterminate"
-            ? 2
-            : Math.min(1, Math.max(0, progress));
+        mode === "none" ? -1 : mode === "indeterminate" ? 2 : Math.min(1, Math.max(0, progress));
       win.setProgressBar(clampedProgress, { mode });
     },
   );
@@ -1253,12 +1199,9 @@ function registerIpcHandlers(): void {
     }
   });
 
-  ipcMain.handle(
-    "player:start",
-    (_event, media: string | PlayerMediaPayload) => {
-      createPlayerWindow(media);
-    },
-  );
+  ipcMain.handle("player:start", (_event, media: string | PlayerMediaPayload) => {
+    createPlayerWindow(media);
+  });
 
   ipcMain.handle("player:open", () => {
     createPlayerWindow();
@@ -1335,121 +1278,97 @@ function registerIpcHandlers(): void {
 
       try {
         const ffmpegBin = await getConfiguredFfmpegBin();
-        return await extractWebVttContent(
-          filePath,
-          streamIndex,
-          ffmpegBin,
-          subtitleCache,
-        );
+        return await extractWebVttContent(filePath, streamIndex, ffmpegBin, subtitleCache);
       } catch {
         return null;
       }
     },
   );
 
-  ipcMain.handle(
-    "player:get-lyrics",
-    async (_event, filePath: string): Promise<string | null> => {
-      const resolvedPath = resolve(filePath);
-      if (!allowedMediaPaths.has(resolvedPath) || !existsSync(resolvedPath)) {
-        return null;
-      }
-      const ffmpegBin = await getConfiguredFfmpegBin();
-      return readLyricsForAudio(resolvedPath, ffmpegBin);
-    },
-  );
+  ipcMain.handle("player:get-lyrics", async (_event, filePath: string): Promise<string | null> => {
+    const resolvedPath = resolve(filePath);
+    if (!allowedMediaPaths.has(resolvedPath) || !existsSync(resolvedPath)) {
+      return null;
+    }
+    const ffmpegBin = await getConfiguredFfmpegBin();
+    return readLyricsForAudio(resolvedPath, ffmpegBin);
+  });
 
-  ipcMain.handle(
-    "player:pick-subtitle",
-    async (event): Promise<PlayerSubtitleTrack | null> => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      const dialogOptions: Electron.OpenDialogOptions = {
-        title: "Select Subtitle File",
-        properties: ["openFile"],
-        filters: [
-          {
-            name: "Subtitles",
-            extensions: SUBTITLE_DIALOG_EXTENSIONS,
-          },
-        ],
-      };
-      const result = win
-        ? await dialog.showOpenDialog(win, dialogOptions)
-        : await dialog.showOpenDialog(dialogOptions);
-      if (result.canceled || result.filePaths.length === 0) {
-        return null;
-      }
-      const selectedPath = result.filePaths[0];
-      if (!selectedPath) return null;
-      const pickedPath = resolve(selectedPath);
-      allowedSubtitlePaths.add(pickedPath);
-      return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
-    },
-  );
+  ipcMain.handle("player:pick-subtitle", async (event): Promise<PlayerSubtitleTrack | null> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const dialogOptions: Electron.OpenDialogOptions = {
+      title: "Select Subtitle File",
+      properties: ["openFile"],
+      filters: [
+        {
+          name: "Subtitles",
+          extensions: SUBTITLE_DIALOG_EXTENSIONS,
+        },
+      ],
+    };
+    const result = win
+      ? await dialog.showOpenDialog(win, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+    if (result.canceled || result.filePaths.length === 0) {
+      return null;
+    }
+    const selectedPath = result.filePaths[0];
+    if (!selectedPath) return null;
+    const pickedPath = resolve(selectedPath);
+    allowedSubtitlePaths.add(pickedPath);
+    return buildSidecarSubtitleTrack(pickedPath, MEDIA_PROTOCOL);
+  });
 
-  ipcMain.handle(
-    "player:switch-media",
-    async (event, media: string | PlayerMediaPayload) => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      const state = win ? playerWindows.get(win) : undefined;
-      if (!win || !state) return;
-      const seq = ++state.mediaResolutionSeq;
-      const resolution = resolvePlayerMediaState(media);
-      state.pendingMediaResolution = resolution;
-      const nextMedia = await resolution;
-      if (seq !== state.mediaResolutionSeq) return;
-      state.currentMedia = nextMedia;
-      if (!win.isDestroyed()) {
-        win.setTitle(
-          nextMedia.title
-            ? `${nextMedia.title} — ${APP_TITLE}`
-            : `${APP_TITLE} Player`,
-        );
-        win.webContents.send("player:media-changed", nextMedia);
-      }
-    },
-  );
+  ipcMain.handle("player:switch-media", async (event, media: string | PlayerMediaPayload) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const state = win ? playerWindows.get(win) : undefined;
+    if (!win || !state) return;
+    const seq = ++state.mediaResolutionSeq;
+    const resolution = resolvePlayerMediaState(media);
+    state.pendingMediaResolution = resolution;
+    const nextMedia = await resolution;
+    if (seq !== state.mediaResolutionSeq) return;
+    state.currentMedia = nextMedia;
+    if (!win.isDestroyed()) {
+      win.setTitle(nextMedia.title ? `${nextMedia.title} — ${APP_TITLE}` : `${APP_TITLE} Player`);
+      win.webContents.send("player:media-changed", nextMedia);
+    }
+  });
 
-  ipcMain.handle(
-    "player:pick-playlist-media",
-    async (event): Promise<MediaPayload[]> => {
-      const win = BrowserWindow.fromWebContents(event.sender);
-      const options: OpenDialogOptions = {
-        title: "Add Media to Playlist",
-        properties: ["openFile", "multiSelections"],
-        filters: [
-          {
-            name: "Video and audio",
-            extensions: PLAYER_MEDIA_DIALOG_EXTENSIONS,
-          },
-          { name: "All files", extensions: ["*"] },
-        ],
-      };
-      const result = win
-        ? await dialog.showOpenDialog(win, options)
-        : await dialog.showOpenDialog(options);
-      if (result.canceled || result.filePaths.length === 0) {
-        return [];
-      }
-      const ffmpegBin = await getConfiguredFfmpegBin();
-      return Promise.all(
-        result.filePaths.map(async (picked) => {
-          const resolvedPath = resolve(picked);
-          allowedMediaPaths.add(resolvedPath);
-          const embedded = await readEmbeddedMediaMetadata(
-            resolvedPath,
-            ffmpegBin,
-          );
-          return {
-            filepath: resolvedPath,
-            title: embedded.title || basename(resolvedPath),
-            ...(embedded.uploader ? { uploader: embedded.uploader } : {}),
-            mode: resolveMediaMode(resolvedPath),
-          };
-        }),
-      );
-    },
-  );
+  ipcMain.handle("player:pick-playlist-media", async (event): Promise<MediaPayload[]> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options: OpenDialogOptions = {
+      title: "Add Media to Playlist",
+      properties: ["openFile", "multiSelections"],
+      filters: [
+        {
+          name: "Video and audio",
+          extensions: PLAYER_MEDIA_DIALOG_EXTENSIONS,
+        },
+        { name: "All files", extensions: ["*"] },
+      ],
+    };
+    const result = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    if (result.canceled || result.filePaths.length === 0) {
+      return [];
+    }
+    const ffmpegBin = await getConfiguredFfmpegBin();
+    return Promise.all(
+      result.filePaths.map(async (picked) => {
+        const resolvedPath = resolve(picked);
+        allowedMediaPaths.add(resolvedPath);
+        const embedded = await readEmbeddedMediaMetadata(resolvedPath, ffmpegBin);
+        return {
+          filepath: resolvedPath,
+          title: embedded.title || basename(resolvedPath),
+          ...(embedded.uploader ? { uploader: embedded.uploader } : {}),
+          mode: resolveMediaMode(resolvedPath),
+        };
+      }),
+    );
+  });
 
   ipcMain.handle(
     "player:get-media-playlist",
@@ -1473,30 +1392,24 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle(
-    "player:get-playlists",
-    async (): Promise<readonly PlayerMediaPlaylist[]> => {
-      const playlists = await runtime.runPromise(
-        Effect.gen(function* () {
-          const svc = yield* PlaylistService;
-          return yield* svc.getAll;
-        }),
-      );
-      for (const playlist of playlists) {
-        for (const item of playlist.medias) {
-          allowedMediaPaths.add(resolve(item.filepath));
-        }
+  ipcMain.handle("player:get-playlists", async (): Promise<readonly PlayerMediaPlaylist[]> => {
+    const playlists = await runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* PlaylistService;
+        return yield* svc.getAll;
+      }),
+    );
+    for (const playlist of playlists) {
+      for (const item of playlist.medias) {
+        allowedMediaPaths.add(resolve(item.filepath));
       }
-      return playlists;
-    },
-  );
+    }
+    return playlists;
+  });
 
   ipcMain.handle(
     "player:save-media-playlist",
-    async (
-      _event,
-      playlist: PlayerMediaPlaylist,
-    ): Promise<PlayerMediaPlaylist> => {
+    async (_event, playlist: PlayerMediaPlaylist): Promise<PlayerMediaPlaylist> => {
       const saved = await runtime.runPromise(
         Effect.gen(function* () {
           const history = yield* HistoryService;
@@ -1511,9 +1424,7 @@ function registerIpcHandlers(): void {
             ...playlist,
             medias: playlist.medias.map((media) => ({
               ...media,
-              originalUrl:
-                media.originalUrl ??
-                urlByPath.get(normalizeMediaPath(media.filepath)),
+              originalUrl: media.originalUrl ?? urlByPath.get(normalizeMediaPath(media.filepath)),
             })),
           };
           const svc = yield* PlaylistService;
@@ -1528,18 +1439,15 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle(
-    "player:delete-media-playlist",
-    async (_event, id: string): Promise<void> => {
-      await runtime.runPromise(
-        Effect.gen(function* () {
-          const svc = yield* PlaylistService;
-          yield* svc.remove(id);
-        }),
-      );
-      await broadcastPlaylistsUpdated();
-    },
-  );
+  ipcMain.handle("player:delete-media-playlist", async (_event, id: string): Promise<void> => {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* PlaylistService;
+        yield* svc.remove(id);
+      }),
+    );
+    await broadcastPlaylistsUpdated();
+  });
 
   ipcMain.handle("settings:get", () =>
     runtime.runPromise(
@@ -1554,25 +1462,22 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle(
-    "settings:update",
-    async (_event, partial: Partial<AppSettings>) => {
-      const updated = await runtime.runPromise(
-        Effect.gen(function* () {
-          const settings = yield* SettingsService;
-          return yield* settings.update(partial);
-        }),
-      );
-      closeToTaskbar = updated.closeToTaskbar;
-      startMinimizedToTray = updated.startMinimizedToTray;
-      launchAtStartup = updated.launchAtStartup;
-      if (process.platform === "win32") {
-        app.setLoginItemSettings({ openAtLogin: launchAtStartup });
-      }
-      broadcastSettingsChanged(updated);
-      return updated;
-    },
-  );
+  ipcMain.handle("settings:update", async (_event, partial: Partial<AppSettings>) => {
+    const updated = await runtime.runPromise(
+      Effect.gen(function* () {
+        const settings = yield* SettingsService;
+        return yield* settings.update(partial);
+      }),
+    );
+    closeToTaskbar = updated.closeToTaskbar;
+    startMinimizedToTray = updated.startMinimizedToTray;
+    launchAtStartup = updated.launchAtStartup;
+    if (process.platform === "win32") {
+      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+    }
+    broadcastSettingsChanged(updated);
+    return updated;
+  });
 
   ipcMain.handle("settings:reset", async () => {
     const updated = await runtime.runPromise(
@@ -1641,8 +1546,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle("download-queue-progress:get", () => loadQueueProgress());
   ipcMain.handle(
     "download-queue-progress:save",
-    (_event, snapshot: Parameters<typeof saveQueueProgress>[0]) =>
-      saveQueueProgress(snapshot),
+    (_event, snapshot: Parameters<typeof saveQueueProgress>[0]) => saveQueueProgress(snapshot),
   );
 
   ipcMain.handle("system:check-binaries", () =>
@@ -1689,9 +1593,8 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle(
-    "ytdlp:start-download",
-    (_event, payload: StartDownloadPayload) => startDownloadFromMain(payload),
+  ipcMain.handle("ytdlp:start-download", (_event, payload: StartDownloadPayload) =>
+    startDownloadFromMain(payload),
   );
 
   ipcMain.handle("ytdlp:cancel-download", async (_event, id: string) => {
@@ -1745,13 +1648,10 @@ function registerIpcHandlers(): void {
     broadcastTrayDownloads();
   });
 
-  ipcMain.handle(
-    "downloads:set-hidden",
-    (_event, id: string, hidden: boolean) => {
-      trayStore.setHidden(id, hidden);
-      broadcastTrayDownloads();
-    },
-  );
+  ipcMain.handle("downloads:set-hidden", (_event, id: string, hidden: boolean) => {
+    trayStore.setHidden(id, hidden);
+    broadcastTrayDownloads();
+  });
 }
 
 async function hydrateMainState(): Promise<void> {
@@ -1805,8 +1705,7 @@ if (!gotTheLock) {
 } else {
   app.on("second-instance", (_event, commandLine) => {
     const args = commandLine.slice(1);
-    const mediaPath =
-      process.platform === "win32" ? getMediaFileFromArgs(args) : null;
+    const mediaPath = process.platform === "win32" ? getMediaFileFromArgs(args) : null;
     if (mediaPath) {
       createPlayerWindow(mediaPath);
       return;
@@ -1830,8 +1729,7 @@ if (!gotTheLock) {
         const settingsService = yield* SettingsService;
         const ytdlp = yield* YtDlpService;
         const settings = yield* settingsService.get;
-        const intervalMs =
-          YT_DLP_CHECK_INTERVAL_MS[settings.ytDlpCheckInterval];
+        const intervalMs = YT_DLP_CHECK_INTERVAL_MS[settings.ytDlpCheckInterval];
         const lastCheck = settings.lastYtDlpCheckAt;
 
         if (lastCheck !== null && Date.now() - lastCheck < intervalMs) {
@@ -1867,15 +1765,30 @@ if (!gotTheLock) {
     registerMediaProtocol();
     registerIpcHandlers();
     await hydrateMainState();
+    remoteServer = startRemoteServer(
+      {
+        getDownloads: () => trayStore.getAll(),
+        startDownload: startDownloadFromMain,
+        cancelDownload: async (id) => {
+          const cancelled = await runtime.runPromise(
+            Effect.gen(function* () {
+              const ytdlp = yield* YtDlpService;
+              return yield* ytdlp.cancelDownload(id);
+            }),
+          );
+          if (trayStore.markCancelled(id)) broadcastTrayDownloads();
+          return cancelled;
+        },
+      },
+      join(app.getPath("userData"), "remote-control.json"),
+    );
     schedulePeriodicYtDlpCheck();
     createTray();
     createTrayWindow();
     const startupArgs = process.argv.slice(1);
     const startupMediaPath =
       process.platform === "win32" ? getMediaFileFromArgs(startupArgs) : null;
-    const openPlayerOnly = Boolean(
-      startupMediaPath || hasPlayerFlag(startupArgs),
-    );
+    const openPlayerOnly = Boolean(startupMediaPath || hasPlayerFlag(startupArgs));
 
     if (!startMinimizedToTray && !openPlayerOnly) {
       createMainWindow();
@@ -1896,6 +1809,8 @@ if (!gotTheLock) {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  remoteServer?.server.close();
+  remoteServer = null;
   if (tray) {
     tray.destroy();
     tray = null;
