@@ -41,6 +41,7 @@ export function getDefaultSettings(): AppSettings {
     subtitleFontSize: 16,
     subtitleBackgroundEnabled: true,
     subtitleColor: "white",
+    volume: 1,
   };
 }
 
@@ -157,6 +158,10 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         parsed.subtitleColor,
         defaults.subtitleColor,
       ),
+      volume:
+        typeof parsed.volume === "number" && Number.isFinite(parsed.volume)
+          ? Math.min(1, Math.max(0, parsed.volume))
+          : defaults.volume,
     };
     return merged;
   } catch (error) {

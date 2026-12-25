@@ -33,6 +33,7 @@ export interface PlayerPreferences {
   subtitleFontSize: number;
   subtitleBackgroundEnabled: boolean;
   subtitleColor: SubtitleColor;
+  volume: number;
 }
 
 export interface PlayerWindowApi {

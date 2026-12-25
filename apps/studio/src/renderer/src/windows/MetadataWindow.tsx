@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CodeMirror, { EditorView } from "@uiw/react-codemirror";
 import { StreamLanguage } from "@codemirror/language";
 import { Plus, Save, Trash2, X } from "lucide-react";
@@ -53,7 +53,9 @@ export function MetadataWindow() {
   const [subtitles, setSubtitles] = useState<SubtitleDraft[]>([]);
   const [embedSubtitles, setEmbedSubtitles] = useState(false);
   const [selectedSubtitle, setSelectedSubtitle] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(() =>
+    Boolean(new URLSearchParams(window.location.search).get("file")),
+  );
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [editorFocused, setEditorFocused] = useState(false);
@@ -61,38 +63,45 @@ export function MetadataWindow() {
     document.documentElement.classList.contains("dark"),
   );
 
-  const load = useCallback(async (path: string) => {
-    if (!path) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await window.api.getEditableMetadata(path);
-      setTags(result.tags);
-      setSubtitles(result.subtitles);
-      setSelectedSubtitle(0);
-      setEmbedSubtitles(
-        result.subtitles.some((track) => track.source === "embedded"),
-      );
-      setSaved(false);
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not read this media file.",
-      );
-    } finally {
-      setBusy(false);
-    }
+  useEffect(() => {
+    document.title = "Metadata Editor";
+    return window.api.onMetadataEditorFileChanged((path) => {
+      setFilePath(path);
+      setBusy(true);
+      setError("");
+    });
   }, []);
 
   useEffect(() => {
-    document.title = "Metadata Editor";
-    void load(filePath);
-    return window.api.onMetadataEditorFileChanged((path) => {
-      setFilePath(path);
-      void load(path);
-    });
-  }, [filePath, load]);
+    if (!filePath) return;
+    let cancelled = false;
+    window.api
+      .getEditableMetadata(filePath)
+      .then((result) => {
+        if (cancelled) return;
+        setTags(result.tags);
+        setSubtitles(result.subtitles);
+        setSelectedSubtitle(0);
+        setEmbedSubtitles(
+          result.subtitles.some((track) => track.source === "embedded"),
+        );
+        setSaved(false);
+      })
+      .catch((cause) => {
+        if (cancelled) return;
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Could not read this media file.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [filePath]);
 
   const updateSubtitle = (patch: Partial<SubtitleDraft>) =>
     setSubtitles((current) =>

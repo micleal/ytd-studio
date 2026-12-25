@@ -196,6 +196,7 @@ export const PlayerSettingsSchema = Schema.Struct({
   subtitleFontSize: Schema.Number,
   subtitleBackgroundEnabled: Schema.Boolean,
   subtitleColor: SubtitleColorSchema,
+  volume: Schema.Number,
 });
 export type PlayerSettings = typeof PlayerSettingsSchema.Type;
 
@@ -220,6 +221,7 @@ export const AppSettingsSchema = Schema.Struct({
   subtitleFontSize: Schema.Number,
   subtitleBackgroundEnabled: Schema.Boolean,
   subtitleColor: SubtitleColorSchema,
+  volume: Schema.Number,
 });
 export type AppSettings = typeof AppSettingsSchema.Type;
 

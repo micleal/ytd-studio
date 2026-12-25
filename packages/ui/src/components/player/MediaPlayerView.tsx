@@ -303,6 +303,7 @@ export function MediaPlayerView({
       setSubtitleFontSize(settings.subtitleFontSize);
       setSubtitleBackgroundEnabled(settings.subtitleBackgroundEnabled);
       setSubtitleColor(settings.subtitleColor);
+      setVolume(Math.min(1, Math.max(0, settings.volume)));
       setSubtitlePreferencesLoaded(true);
       applyThemeMode(settings.theme);
       setPlatform(windowState.platform);
@@ -346,6 +347,7 @@ export function MediaPlayerView({
       setSubtitleFontSize(nextSettings.subtitleFontSize);
       setSubtitleBackgroundEnabled(nextSettings.subtitleBackgroundEnabled);
       setSubtitleColor(nextSettings.subtitleColor);
+      setVolume(Math.min(1, Math.max(0, nextSettings.volume)));
       applyThemeMode(nextSettings.theme);
     });
 
@@ -376,6 +378,7 @@ export function MediaPlayerView({
           subtitleFontSize,
           subtitleBackgroundEnabled,
           subtitleColor,
+          volume,
         })
         .catch(() => undefined);
     }, 250);
@@ -386,6 +389,7 @@ export function MediaPlayerView({
     subtitleColor,
     subtitleFontSize,
     subtitlePreferencesLoaded,
+    volume,
   ]);
 
   useEffect(() => {

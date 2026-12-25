@@ -590,10 +590,9 @@ function attachWindowStateListeners(win: BrowserWindow): void {
   win.on("enter-full-screen", emitWindowState);
   win.on("leave-full-screen", emitWindowState);
 }
+const iconPath = resolveAppIconPath();
 
 function createMainWindow(): void {
-  const iconPath = resolveAppIconPath();
-
   mainWindow = new BrowserWindow({
     width: 1080,
     height: 760,
@@ -734,18 +733,15 @@ function createSettingsWindow(): void {
   const iconPath = resolveAppIconPath();
 
   settingsWindow = new BrowserWindow({
-    width: 520,
+    width: 1024,
     height: 680,
-    minWidth: 420,
-    minHeight: 500,
-    resizable: true,
+    minWidth: 1024,
+    minHeight: 680,
+    resizable: false,
     minimizable: false,
     maximizable: false,
     show: false,
-    titleBarStyle: "hidden",
-    ...(process.platform === "darwin"
-      ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+    frame: false,
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: "Settings",
@@ -810,6 +806,9 @@ function openMetadataWindow(filePath: string): void {
     titleBarStyle: "hidden",
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
+    ...(iconPath
+      ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
+      : {}),
     title: metadataEditorTitle(metadataFilePath),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
