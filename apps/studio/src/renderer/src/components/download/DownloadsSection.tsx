@@ -31,6 +31,72 @@ const DOWNLOAD_TABS: ReadonlyArray<{ value: DownloadTab; label: string }> = [
   { value: "hidden", label: "Hidden" },
 ];
 
+const isActiveDownloadStatus = (status: DownloadItem["status"]) =>
+  status === "queued" ||
+  status === "downloading" ||
+  status === "post-processing";
+
+function buildPlaylistItems(jobItem: DownloadItem): DownloadItem[] {
+  return (
+    jobItem.playlistEntries?.map((video, index) => {
+      const playlistIndex = index + 1;
+      const progress = jobItem.playlistProgress?.find(
+        (itemProgress) => itemProgress.index === playlistIndex,
+      );
+      const filePath = jobItem.playlistFiles?.find(
+        (file) => file.index === playlistIndex,
+      )?.path;
+      const isCurrent =
+        playlistIndex === (jobItem.currentPlaylistIndex ?? 1);
+      return {
+        ...jobItem,
+        id: `${jobItem.id}:${video.id}`,
+        url: video.url,
+        title: video.title,
+        thumbnail: video.thumbnail,
+        uploader: video.uploader,
+        status:
+          progress?.status ??
+          (filePath ? "completed" : isCurrent ? jobItem.status : "queued"),
+        progress:
+          progress?.progress ??
+          (filePath ? 100 : isCurrent ? jobItem.progress : 0),
+        speed: isCurrent ? jobItem.speed : (progress?.speed ?? ""),
+        eta: isCurrent ? jobItem.eta : (progress?.eta ?? ""),
+        filePath: filePath ?? (isCurrent ? jobItem.filePath : null),
+        error: isCurrent ? jobItem.error : null,
+        logs: isCurrent ? jobItem.logs : [],
+        createdAt: jobItem.createdAt + index,
+      };
+    }) ?? [jobItem]
+  );
+}
+
+function filterGroupItemsForTab(
+  items: DownloadItem[],
+  tab: DownloadTab,
+  showHidden: boolean,
+): DownloadItem[] {
+  if (tab === "hidden") {
+    return items.filter((item) => item.hidden);
+  }
+  const visibleItems = showHidden
+    ? items
+    : items.filter((item) => !item.hidden);
+  if (visibleItems.length === 0) return [];
+  if (tab === "all") return visibleItems;
+
+  const hasActive = visibleItems.some((item) =>
+    isActiveDownloadStatus(item.status),
+  );
+  if (tab === "downloading") {
+    return hasActive ? visibleItems : [];
+  }
+  if (hasActive) return [];
+
+  return visibleItems.filter((item) => item.status === tab);
+}
+
 const toggleInSet = (
   setter: Dispatch<SetStateAction<Set<string>>>,
   id: string,
@@ -66,6 +132,7 @@ interface DownloadsSectionProps {
   handleRetry: (item: DownloadItem) => void;
   handleRetryFailed: (items: DownloadItem[]) => void;
   handleRemove: (id: string) => void;
+  handleRemoveBatch: (items: DownloadItem[]) => void;
 }
 
 export function DownloadsSection({
@@ -92,8 +159,46 @@ export function DownloadsSection({
   handleRetry,
   handleRetryFailed,
   handleRemove,
+  handleRemoveBatch,
 }: DownloadsSectionProps) {
   const failedDownloads = downloads.filter((item) => item.status === "error");
+  const showHiddenTab = showHidden && hiddenCount > 0;
+  const batchedIds = new Set(
+    visibleDownloadBatches.flatMap((batch) =>
+      batch.items.map((item) => item.id),
+    ),
+  );
+
+  const filteredBatches = visibleDownloadBatches
+    .map((batch, batchIndex) => ({
+      batch: {
+        ...batch,
+        items: filterGroupItemsForTab(batch.items, downloadTab, showHidden),
+      },
+      batchIndex,
+    }))
+    .filter(({ batch }) => batch.items.length > 0);
+
+  const sourcePlaylistDownloads = (
+    downloadTab === "hidden" ? downloads : visibleDownloads
+  ).filter(
+    (item) => item.options.downloadPlaylist && !batchedIds.has(item.id),
+  );
+
+  const filteredPlaylists = sourcePlaylistDownloads
+    .map((jobItem) => ({
+      jobItem,
+      items: filterGroupItemsForTab(
+        buildPlaylistItems(jobItem),
+        downloadTab,
+        showHidden,
+      ),
+    }))
+    .filter(({ items }) => items.length > 0);
+
+  const filteredSingleDownloads = individualFilteredDownloads.filter(
+    (item) => !item.options.downloadPlaylist,
+  );
 
   const combinedEntries: Array<
     | {
@@ -102,9 +207,15 @@ export function DownloadsSection({
         batchIndex: number;
         startedAt: number;
       }
+    | {
+        kind: "playlist";
+        jobItem: DownloadItem;
+        items: DownloadItem[];
+        startedAt: number;
+      }
     | { kind: "item"; item: DownloadItem; startedAt: number }
   > = [
-    ...visibleDownloadBatches.map((batch, batchIndex) => ({
+    ...filteredBatches.map(({ batch, batchIndex }) => ({
       kind: "batch" as const,
       batch,
       batchIndex,
@@ -113,7 +224,13 @@ export function DownloadsSection({
           ? Math.max(...batch.items.map((item) => item.createdAt))
           : 0,
     })),
-    ...individualFilteredDownloads.map((item) => ({
+    ...filteredPlaylists.map(({ jobItem, items }) => ({
+      kind: "playlist" as const,
+      jobItem,
+      items,
+      startedAt: jobItem.createdAt,
+    })),
+    ...filteredSingleDownloads.map((item) => ({
       kind: "item" as const,
       item,
       startedAt: item.createdAt,
@@ -170,10 +287,10 @@ export function DownloadsSection({
         onValueChange={(value) => setDownloadTab(value as DownloadTab)}
       >
         <TabsList
-          className={`grid w-full ${showHidden ? "grid-cols-6" : "grid-cols-5"} sm:w-auto sm:inline-flex`}
+          className={`grid w-full ${showHiddenTab ? "grid-cols-6" : "grid-cols-5"} sm:w-auto sm:inline-flex`}
         >
           {DOWNLOAD_TABS.filter(
-            (tab) => tab.value !== "hidden" || showHidden,
+            (tab) => tab.value !== "hidden" || showHiddenTab,
           ).map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5">
               <span>{tab.label}</span>
@@ -220,49 +337,25 @@ export function DownloadsSection({
                 onCancelBatch={handleCancelBatch}
                 onRetry={handleRetry}
                 onRetryFailed={handleRetryFailed}
+                onRemove={handleRemove}
+                onRemoveBatch={handleRemoveBatch}
               />
-            ) : entry.item.options.downloadPlaylist ? (
+            ) : entry.kind === "playlist" ? (
               <DownloadPlaylistCard
-                key={entry.item.id}
+                key={entry.jobItem.id}
                 playlist={{
-                  id: entry.item.id,
-                  title: entry.item.title,
-                  jobItem: entry.item,
+                  id: entry.jobItem.id,
+                  title: entry.jobItem.title,
+                  jobItem: entry.jobItem,
                   currentItemIndex: Math.max(
                     0,
-                    (entry.item.currentPlaylistIndex ?? 1) - 1,
+                    (entry.jobItem.currentPlaylistIndex ?? 1) - 1,
                   ),
-                  items: entry.item.playlistEntries?.map((video, index) => {
-                    const playlistIndex = index + 1;
-                    const progress = entry.item.playlistProgress?.find(
-                      (itemProgress) => itemProgress.index === playlistIndex,
-                    );
-                    const filePath = entry.item.playlistFiles?.find(
-                      (file) => file.index === playlistIndex,
-                    )?.path;
-                    const isCurrent =
-                      playlistIndex === (entry.item.currentPlaylistIndex ?? 1);
-                    return {
-                      ...entry.item,
-                      id: `${entry.item.id}:${video.id}`,
-                      url: video.url,
-                      title: video.title,
-                      thumbnail: video.thumbnail,
-                      uploader: video.uploader,
-                      status: progress?.status ?? (filePath ? "completed" : isCurrent ? entry.item.status : "queued"),
-                      progress: progress?.progress ?? (filePath ? 100 : isCurrent ? entry.item.progress : 0),
-                      speed: isCurrent ? entry.item.speed : progress?.speed ?? "",
-                      eta: isCurrent ? entry.item.eta : progress?.eta ?? "",
-                      filePath: filePath ?? (isCurrent ? entry.item.filePath : null),
-                      error: isCurrent ? entry.item.error : null,
-                      logs: isCurrent ? entry.item.logs : [],
-                      createdAt: entry.item.createdAt + index,
-                    };
-                  }) ?? [entry.item],
+                  items: entry.items,
                 }}
                 showHidden={showHidden}
-                logsExpanded={expandedBatchLogs.has(entry.item.id)}
-                itemsCollapsed={collapsedBatchItems.has(entry.item.id)}
+                logsExpanded={expandedBatchLogs.has(entry.jobItem.id)}
+                itemsCollapsed={collapsedBatchItems.has(entry.jobItem.id)}
                 onToggleLogs={(id) => toggleInSet(setExpandedBatchLogs, id)}
                 onToggleItemsCollapsed={(id) =>
                   toggleInSet(setCollapsedBatchItems, id)
@@ -272,6 +365,7 @@ export function DownloadsSection({
                 onCancelPlaylist={handleCancelBatch}
                 onRetry={handleRetry}
                 onRetryFailed={handleRetryFailed}
+                onRemove={handleRemove}
               />
             ) : (
               <DownloadCard

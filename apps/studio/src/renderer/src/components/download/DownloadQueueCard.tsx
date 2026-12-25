@@ -1,12 +1,15 @@
 import {
   ChevronDown,
+  ChevronDownIcon,
   ChevronRight,
+  FilePenLine,
   FolderOpen,
   Globe,
   Play,
   RotateCcw,
   Square,
   Terminal,
+  Trash2,
 } from "lucide-react";
 import type { DownloadItem } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
@@ -21,7 +24,16 @@ import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
 import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
-import { buttonVariants, cn } from "@ytd/ui";
+import {
+  ButtonGroup,
+  ButtonGroupSeparator,
+  buttonVariants,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@ytd/ui";
 
 export type DownloadQueueBatch = {
   id: string;
@@ -48,6 +60,8 @@ interface DownloadQueueCardProps {
   onCancelBatch: (items: DownloadItem[]) => void;
   onRetry: (item: DownloadItem) => void;
   onRetryFailed: (items: DownloadItem[]) => void;
+  onRemove: (id: string) => void;
+  onRemoveBatch: (items: DownloadItem[]) => void;
 }
 
 export function DownloadQueueCard({
@@ -63,6 +77,8 @@ export function DownloadQueueCard({
   onCancelBatch,
   onRetry,
   onRetryFailed,
+  onRemove,
+  onRemoveBatch,
 }: DownloadQueueCardProps) {
   const allItemsHidden = batch.items.every((item) => item.hidden);
   if (allItemsHidden && !showHidden) return null;
@@ -152,6 +168,18 @@ export function DownloadQueueCard({
             <Terminal className="mr-1 h-3.5 w-3.5" />
             {logsExpanded ? "Hide logs" : "Logs"}
           </Button>
+          {activeBatchItems.length === 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              aria-label={`Remove ${label}`}
+              title="Remove queue from history"
+              onClick={() => onRemoveBatch(batch.items)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <div className="flex shrink-0 items-center gap-1.5">
             <Checkbox
               id={`hide-all-queue-${batch.id}`}
@@ -194,7 +222,7 @@ export function DownloadQueueCard({
       {!itemsCollapsed && (
         <CardContent className="space-y-2">
           {batch.items.map((item, index) => {
-            if (showHidden ? !item.hidden : item.hidden) return null;
+            if (!showHidden && item.hidden) return null;
             const statusLabel =
               paused &&
               (item.status === "downloading" ||
@@ -311,23 +339,58 @@ export function DownloadQueueCard({
                 )}
                 {item.status === "completed" && item.filePath && (
                   <>
+                    <ButtonGroup>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-xs"
+                        title="Play"
+                        aria-label={`Play ${item.title}`}
+                        onClick={() =>
+                          void window.api.runPlayer({
+                            filePath: item.filePath!,
+                            title: item.title,
+                            uploader: item.uploader,
+                            thumbnail: item.thumbnail,
+                            mode: item.options.mode,
+                          })
+                        }
+                      >
+                        <Play className="size-3" />
+                      </Button>
+                      <ButtonGroupSeparator />
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={<Button variant="outline" size="sm" />}
+                        >
+                          <ChevronDownIcon />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              if (item.filePath) {
+                                void window.api.openPath(item.filePath);
+                              }
+                            }}
+                          >
+                            <Play className="size-3" /> MPC BE
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </ButtonGroup>
                     <Button
                       variant="outline"
                       size="icon"
                       className="h-7 w-7 shrink-0"
-                      title="Play"
-                      aria-label={`Play ${item.title}`}
-                      onClick={() =>
-                        void window.api.runPlayer({
-                          filePath: item.filePath!,
-                          title: item.title,
-                          uploader: item.uploader,
-                          thumbnail: item.thumbnail,
-                          mode: item.options.mode,
-                        })
-                      }
+                      aria-label={`Edit metadata and subtitles for ${item.title}`}
+                      title="Edit metadata and subtitles"
+                      onClick={() => {
+                        if (item.filePath) {
+                          void window.api.openMetadataEditor(item.filePath);
+                        }
+                      }}
                     >
-                      <Play className="h-3.5 w-3.5" />
+                      <FilePenLine className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       variant="outline"
@@ -370,6 +433,18 @@ export function DownloadQueueCard({
                     onClick={() => onRetry(item)}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+                {!isActiveDownloadStatus(item.status) && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                    onClick={() => onRemove(item.id)}
+                    title="Remove from list"
+                    aria-label={`Remove ${item.title}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 )}
                 <div className="flex shrink-0 items-center gap-1">

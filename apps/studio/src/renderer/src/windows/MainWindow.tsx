@@ -1072,6 +1072,22 @@ export default function MainWindow() {
     void window.api.removeDownload(id);
   };
 
+  const handleRemoveBatch = (items: DownloadItem[]) => {
+    const targetIds = new Set(items.map((item) => item.id));
+    setDownloads((prev) => prev.filter((item) => !targetIds.has(item.id)));
+    setDownloadBatches((prev) =>
+      prev
+        .map((batch) => ({
+          ...batch,
+          itemIds: batch.itemIds.filter((itemId) => !targetIds.has(itemId)),
+        }))
+        .filter((batch) => batch.itemIds.length > 0),
+    );
+    for (const id of targetIds) {
+      void window.api.removeDownload(id);
+    }
+  };
+
   const handleToggleHidden = (id: string, hidden: boolean) => {
     setDownloads((prev) =>
       prev.map((item) => (item.id === id ? { ...item, hidden } : item)),
@@ -1119,6 +1135,12 @@ export default function MainWindow() {
   const hiddenCount =
     downloads.filter((d) => d.hidden).length +
     savedQueue.filter((item) => item.hidden).length;
+
+  useEffect(() => {
+    if (downloadTab === "hidden" && (!showHidden || hiddenCount === 0)) {
+      setDownloadTab("all");
+    }
+  }, [downloadTab, showHidden, hiddenCount]);
   const savedQueueAllHidden =
     savedQueue.length > 0 && savedQueue.every((item) => item.hidden);
   const batchedDownloadIds = new Set(
@@ -1404,6 +1426,7 @@ export default function MainWindow() {
               handleRetry={handleRetry}
               handleRetryFailed={handleRetryFailed}
               handleRemove={handleRemove}
+              handleRemoveBatch={handleRemoveBatch}
             />
           </main>
         </ScrollArea>
