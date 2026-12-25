@@ -163,9 +163,6 @@ export function PlaylistSidebarItem({
         </span>
         <span className="min-w-0 flex-1 truncate">{track.title}</span>
       </SidebarMenuButton>
-      {/* <SidebarMenuAction>
-        <Trash2 className="size-4" />
-      </SidebarMenuAction> */}
     </SidebarMenuItem>
   );
 }
