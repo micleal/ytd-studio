@@ -28,7 +28,7 @@ import { PlayerSeekBar } from "./PlayerSeekBar";
 import { PlayerTitleBar } from "./PlayerTitleBar";
 import { PlayerVideoControls } from "./PlayerVideoControls";
 import { SidebarProvider } from "../sidebar";
-import { PlaylistSidebar } from "./PlaylistSheet";
+import { PlaylistSidebar } from "./PlaylistSidebar";
 
 type ControlMenu = "subtitles" | "speed" | "playlist" | null;
 
@@ -1579,6 +1579,7 @@ export function MediaPlayerView({
             currentMedia={media}
             isPlayerFullscreen={isPlayerFullscreen}
             showHud={showHud}
+            onPlayTrack={playPlaylistItem}
           />
         </div>
       </div>

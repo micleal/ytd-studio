@@ -36,7 +36,7 @@ import { PlaylistMenu } from "./PlaylistMenu";
 import { SubtitlesMenu } from "./SubtitlesMenu";
 import { Badge } from "../badge";
 import { Button } from "../button";
-import { PlaylistSheet } from "./PlaylistSheet";
+import { PlaylistSidebarTrigger } from "./PlaylistSidebar";
 
 interface PlayerVideoControlsProps {
   media: PlayerMediaState;
@@ -197,7 +197,7 @@ export function PlayerVideoControls({
           )}
         </div>
         <div className="flex gap-1">
-          <PlaylistSheet
+          <PlaylistSidebarTrigger
             activePlaylist={activePlaylist}
             currentMedia={media}
             isPlayerFullscreen={isPlayerFullscreen}
