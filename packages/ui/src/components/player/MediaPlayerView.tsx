@@ -1345,6 +1345,9 @@ export function MediaPlayerView({
                   void handleMoveTrackInPlaylist(index, dir)
                 }
                 onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
+                onAddCurrentMediaToPlaylist={(id) =>
+                  void handleAddCurrentMediaToPlaylist(id)
+                }
                 onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
                 onCycleLoopMode={handleCycleLoopMode}
                 onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
@@ -1416,6 +1419,9 @@ export function MediaPlayerView({
                     }
                     onCreatePlaylist={(label) =>
                       void handleCreatePlaylist(label)
+                    }
+                    onAddCurrentMediaToPlaylist={(id) =>
+                      void handleAddCurrentMediaToPlaylist(id)
                     }
                     onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
                     onCycleLoopMode={handleCycleLoopMode}

@@ -631,6 +631,19 @@ function createMainWindow(): void {
     }
   });
 
+  if (IS_DEV) {
+    // Listen for console messages from the renderer (Vite app)
+    mainWindow.webContents.on("console-message", (event) => {
+      const { level, message, sourceId, lineNumber } = event;
+      // Level 3 corresponds to 'error' (0: verbose, 1: info, 2: warning, 3: error)
+      if (level === "error") {
+        console.error(
+          `[Renderer Error] ${message} (${sourceId}:${lineNumber})`,
+        );
+      }
+    });
+  }
+
   mainWindow.on("close", (event) => {
     if (!isQuitting && closeToTaskbar) {
       event.preventDefault();
@@ -991,6 +1004,19 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     shell.openExternal(details.url);
     return { action: "deny" };
   });
+
+  if (IS_DEV) {
+    // Listen for console messages from the renderer (Vite app)
+    win.webContents.on("console-message", (event) => {
+      const { level, message, sourceId, lineNumber } = event;
+      // Level 3 corresponds to 'error' (0: verbose, 1: info, 2: warning, 3: error)
+      if (level === "error") {
+        console.error(
+          `[Renderer Error] ${message} (${sourceId}:${lineNumber})`,
+        );
+      }
+    });
+  }
 
   if (env.ELECTRON_RENDERER_URL) {
     const playerUrl = new URL(env.ELECTRON_RENDERER_URL);
