@@ -21,6 +21,8 @@ import {
   type PlaylistLoopMode,
 } from "@ytd/shared";
 import { ScrollArea } from "../scroll-area";
+import { Button } from "../button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 export type { PlaylistLoopMode };
 
@@ -40,6 +42,7 @@ interface PlaylistMenuProps {
   onRemoveTrack: (filepath: string) => void;
   onMoveTrack: (index: number, direction: -1 | 1) => void;
   onCreatePlaylist: (label: string) => void;
+  onAddCurrentMediaToPlaylist: (id: string) => void;
   onDeletePlaylist: (id: string) => void;
   onCycleLoopMode: () => void;
   onToggleShuffle: () => void;
@@ -141,6 +144,7 @@ export function PlaylistMenu({
   onAddCurrentMedia,
   onRemoveTrack,
   onMoveTrack,
+  onAddCurrentMediaToPlaylist,
   onCreatePlaylist,
   onDeletePlaylist,
   onCycleLoopMode,
@@ -256,49 +260,84 @@ export function PlaylistMenu({
           {/* Saved Playlists Switcher */}
           {showListPicker && (
             <div className="border-b border-white/10 bg-white/5 p-1.5">
-              <div className="max-h-36 space-y-0.5 overflow-y-auto">
-                {playlists.length === 0 ? (
-                  <p className="px-2 py-1.5 text-[11px] text-white/50">
-                    No saved playlists yet.
-                  </p>
-                ) : (
-                  playlists.map((playlist) => {
-                    const selected = activePlaylist?.id === playlist.id;
-                    return (
-                      <div
-                        key={playlist.id}
-                        className="flex items-center justify-between gap-1 rounded-md px-2 py-1 text-xs hover:bg-white/10"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectPlaylist(playlist);
-                            setShowListPicker(false);
-                          }}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              <ScrollArea className="max-h-36">
+                <div className="space-y-0.5 overflow-y-auto">
+                  {playlists.length === 0 ? (
+                    <p className="px-2 py-1.5 text-[11px] text-white/50">
+                      No saved playlists yet.
+                    </p>
+                  ) : (
+                    playlists.map((playlist) => {
+                      const selected = activePlaylist?.id === playlist.id;
+                      return (
+                        <div
+                          key={playlist.id}
+                          className="flex items-center justify-between gap-1 rounded-md px-2 py-1 text-xs hover:bg-white/10"
                         >
-                          <span className="truncate">{playlist.label}</span>
-                          <span className="shrink-0 text-[10px] text-white/45">
-                            {playlist.medias.length}
-                          </span>
-                          {selected && (
-                            <Check className="h-3 w-3 shrink-0 text-primary" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectPlaylist(playlist);
+                              setShowListPicker(false);
+                            }}
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                          >
+                            <span className="truncate">{playlist.label}</span>
+                            <span className="shrink-0 text-[10px] text-white/45">
+                              {playlist.medias.length}
+                            </span>
+                            {selected && (
+                              <Check className="h-3 w-3 shrink-0 text-primary" />
+                            )}
+                          </button>
+                          {currentMedia && (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    type="button"
+                                    onClick={() =>
+                                      onAddCurrentMediaToPlaylist(playlist.id)
+                                    }
+                                    aria-label={`Add current to ${playlist.label}`}
+                                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-white/50 hover:bg-green-500/20 hover:text-green-300"
+                                  />
+                                }
+                              >
+                                <Plus className="size-3" />
+                              </TooltipTrigger>
+                              <TooltipContent align="start" side="bottom">
+                                {`Add current to ${playlist.label}`}
+                              </TooltipContent>
+                            </Tooltip>
                           )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeletePlaylist(playlist.id)}
-                          aria-label={`Delete ${playlist.label}`}
-                          title="Delete playlist"
-                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-white/50 hover:bg-red-500/20 hover:text-red-300"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  type="button"
+                                  onClick={() => onDeletePlaylist(playlist.id)}
+                                  aria-label={`Delete ${playlist.label}`}
+                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-white/50 hover:bg-red-500/20 hover:text-red-300"
+                                />
+                              }
+                            >
+                              <Trash2 className="size-3" />
+                            </TooltipTrigger>
+                            <TooltipContent align="start" side="bottom">
+                              {`Delete ${playlist.label}`}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </ScrollArea>
 
               {creating ? (
                 <div className="mt-1.5 flex items-center gap-1 px-1">

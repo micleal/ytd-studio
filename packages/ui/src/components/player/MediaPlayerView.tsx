@@ -880,34 +880,62 @@ export function MediaPlayerView({
     }
   }, [activePlaylist, api, media, persistIfSaved, playPlaylistItem]);
 
-  const handleAddCurrentMediaToPlaylist = useCallback(async () => {
-    if (!media) return;
-    const currentItem: MediaPayload = {
-      filepath: media.filePath,
-      title: media.title,
-      uploader: media.uploader ?? undefined,
-      thumbnail: media.thumbnail,
-      mode: media.mode,
-    };
-    const baseList = activePlaylist?.medias ?? [];
-    const norm = normalizeMediaPathForCompare(media.filePath);
-    if (
-      baseList.some(
-        (item) => normalizeMediaPathForCompare(item.filepath) === norm,
-      )
-    )
-      return;
+  const handleAddCurrentMediaToPlaylist = useCallback(
+    async (id?: string | null) => {
+      if (!media) return;
+      const currentItem: MediaPayload = {
+        filepath: media.filePath,
+        title: media.title,
+        uploader: media.uploader ?? undefined,
+        thumbnail: media.thumbnail,
+        mode: media.mode,
+      };
 
-    const nextPlaylist: PlayerMediaPlaylist = activePlaylist
-      ? { ...activePlaylist, medias: [...baseList, currentItem] }
-      : {
-          id: "session-queue",
-          label: "Queue",
-          src: "session",
-          medias: [currentItem],
+      if (!id) {
+        console.log(activePlaylist);
+        const baseList = activePlaylist?.medias ?? [];
+        const norm = normalizeMediaPathForCompare(media.filePath);
+        if (
+          baseList.some(
+            (item) => normalizeMediaPathForCompare(item.filepath) === norm,
+          )
+        )
+          return;
+
+        const nextPlaylist: PlayerMediaPlaylist = activePlaylist
+          ? { ...activePlaylist, medias: [...baseList, currentItem] }
+          : {
+              id: "session-queue",
+              label: "Queue",
+              src: "session",
+              medias: [currentItem],
+            };
+        await persistIfSaved(nextPlaylist);
+      } else {
+        const playlistToAdd = playlists.find((p) => p.id === id);
+        if (!playlistToAdd) return;
+
+        const baseList = playlistToAdd?.medias ?? [];
+        const norm = normalizeMediaPathForCompare(media.filePath);
+
+        if (
+          baseList.some(
+            (item) => normalizeMediaPathForCompare(item.filepath) === norm,
+          )
+        )
+          return;
+
+        const nextPlaylist: PlayerMediaPlaylist = playlistToAdd && {
+          ...playlistToAdd,
+          medias: [...baseList, currentItem],
         };
-    await persistIfSaved(nextPlaylist);
-  }, [activePlaylist, media, persistIfSaved]);
+
+        console.log(nextPlaylist);
+        await persistIfSaved(nextPlaylist);
+      }
+    },
+    [activePlaylist, media, persistIfSaved, playlists],
+  );
 
   const handleRemoveTrackFromPlaylist = useCallback(
     async (filepath: string) => {
@@ -1238,299 +1266,307 @@ export function MediaPlayerView({
           } ${!isAudio && !showHud && !hasError ? "cursor-none" : ""}`}
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
-          {!media ? (
-            <PlayerEmptyState
-              onOpenMedia={() => void handleOpenMedia()}
-              playlists={playlists}
-              onSelectPlaylist={handleSelectPlaylist}
-            />
-          ) : hasError ? (
-            <PlayerErrorState
-              media={media}
-              playbackError={playbackError}
-              onOpenExternal={(filePath) => void api.openPath(filePath)}
-              onShowInFolder={(filePath) => void api.showInFolder(filePath)}
-              onClose={() => void api.closeWindow()}
-            />
-          ) : media.mode === "audio" ? (
-            <PlayerAudioView
-              media={media}
-              controlsBarRef={controlsBarRef}
-              isPlaying={isPlaying}
-              isBuffering={isBuffering}
-              displayedTime={displayedTime}
-              duration={duration}
-              volume={volume}
-              isMuted={isMuted}
-              effectiveVolume={effectiveVolume}
-              playbackRate={playbackRate}
-              isDraggingSeek={isDraggingSeek}
-              activeMenu={activeMenu}
-              playlists={playlists}
-              activePlaylist={activePlaylist}
-              loopMode={loopMode}
-              shuffleEnabled={shuffleEnabled}
-              hasPreviousTrack={hasPreviousTrack}
-              hasNextTrack={hasNextTrack}
-              lyrics={audioLyrics}
-              showLyrics={showLyrics}
-              onToggleLyrics={() => setShowLyrics((prev) => !prev)}
-              onSeekTo={seekToTime}
-              seekBar={renderSeekBar(true)}
-              onAudioElementChange={(node) => {
-                mediaRef.current = node;
-              }}
-              onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
-              onWaiting={() => setIsBuffering(true)}
-              onPlaying={() => {
-                setIsBuffering(false);
-                setIsPlaying(true);
-              }}
-              onCanPlay={() => setIsBuffering(false)}
-              onLoadedMetadata={setDuration}
-              onTimeUpdate={setCurrentTime}
-              onProgress={(end) => {
-                if (end !== null) setBufferedEnd(end);
-              }}
-              onEnded={handleMediaEnded}
-              onError={() =>
-                setPlaybackError(
-                  "The built-in player could not decode this audio format.",
-                )
-              }
-              onTogglePlayPause={togglePlayPause}
-              onSeekBy={seekBy}
-              onToggleMute={toggleMute}
-              onVolumeChange={handleVolumeChange}
-              onPlayAdjacentTrack={playAdjacentTrack}
-              onSetActiveMenu={setActiveMenu}
-              onToggleMenu={toggleMenu}
-              onSelectPlaylist={handleSelectPlaylist}
-              onPlayTrack={playPlaylistItem}
-              onAddFiles={() => void handleAddFilesToPlaylist()}
-              onAddCurrentMedia={() => void handleAddCurrentMediaToPlaylist()}
-              onRemoveTrack={(filepath) =>
-                void handleRemoveTrackFromPlaylist(filepath)
-              }
-              onMoveTrack={(index, dir) =>
-                void handleMoveTrackInPlaylist(index, dir)
-              }
-              onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
-              onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
-              onCycleLoopMode={handleCycleLoopMode}
-              onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
-              onSelectPlaybackRate={handleSelectPlaybackRate}
-            />
-          ) : (
-            <>
-              {musicOnly && (
-                <PlayerAudioView
-                  media={
-                    audioCardThumbnail && audioCardThumbnail !== media.thumbnail
-                      ? { ...media, thumbnail: audioCardThumbnail }
-                      : media
-                  }
-                  controlsBarRef={controlsBarRef}
-                  isPlaying={isPlaying}
-                  isBuffering={isBuffering}
-                  displayedTime={displayedTime}
-                  duration={duration}
-                  volume={volume}
-                  isMuted={isMuted}
-                  effectiveVolume={effectiveVolume}
-                  playbackRate={playbackRate}
-                  isDraggingSeek={isDraggingSeek}
-                  activeMenu={activeMenu}
-                  playlists={playlists}
-                  activePlaylist={activePlaylist}
-                  loopMode={loopMode}
-                  shuffleEnabled={shuffleEnabled}
-                  hasPreviousTrack={hasPreviousTrack}
-                  hasNextTrack={hasNextTrack}
-                  lyrics={audioLyrics}
-                  showLyrics={showLyrics}
-                  onToggleLyrics={() => setShowLyrics((prev) => !prev)}
-                  onSeekTo={seekToTime}
-                  seekBar={renderSeekBar(true)}
-                  renderMediaElement={false}
-                  onToggleVideoMode={() => setMusicOnly(false)}
-                  onAudioElementChange={() => undefined}
-                  onPlay={() => undefined}
-                  onPause={() => undefined}
-                  onWaiting={() => undefined}
-                  onPlaying={() => undefined}
-                  onCanPlay={() => undefined}
-                  onLoadedMetadata={() => undefined}
-                  onTimeUpdate={() => undefined}
-                  onProgress={() => undefined}
-                  onEnded={() => undefined}
-                  onError={() => undefined}
-                  onTogglePlayPause={togglePlayPause}
-                  onSeekBy={seekBy}
-                  onToggleMute={toggleMute}
-                  onVolumeChange={handleVolumeChange}
-                  onPlayAdjacentTrack={playAdjacentTrack}
-                  onSetActiveMenu={setActiveMenu}
-                  onToggleMenu={toggleMenu}
-                  onSelectPlaylist={handleSelectPlaylist}
-                  onPlayTrack={playPlaylistItem}
-                  onAddFiles={() => void handleAddFilesToPlaylist()}
-                  onAddCurrentMedia={() =>
-                    void handleAddCurrentMediaToPlaylist()
-                  }
-                  onRemoveTrack={(filepath) =>
-                    void handleRemoveTrackFromPlaylist(filepath)
-                  }
-                  onMoveTrack={(index, dir) =>
-                    void handleMoveTrackInPlaylist(index, dir)
-                  }
-                  onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
-                  onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
-                  onCycleLoopMode={handleCycleLoopMode}
-                  onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
-                  onSelectPlaybackRate={handleSelectPlaybackRate}
-                />
-              )}
-              <PlayerVideoView
+            {!media ? (
+              <PlayerEmptyState
+                onOpenMedia={() => void handleOpenMedia()}
+                playlists={playlists}
+                onSelectPlaylist={handleSelectPlaylist}
+              />
+            ) : hasError ? (
+              <PlayerErrorState
                 media={media}
-                src={activeVideoSrc}
-                activeSubtitleTrack={activeSubtitleTrack}
-                isPictureInPicture={isPictureInPicture}
-                onPictureInPictureChange={setIsPictureInPicture}
+                playbackError={playbackError}
+                onOpenExternal={(filePath) => void api.openPath(filePath)}
+                onShowInFolder={(filePath) => void api.showInFolder(filePath)}
+                onClose={() => void api.closeWindow()}
+              />
+            ) : media.mode === "audio" ? (
+              <PlayerAudioView
+                media={media}
+                controlsBarRef={controlsBarRef}
+                isPlaying={isPlaying}
+                isBuffering={isBuffering}
+                displayedTime={displayedTime}
+                duration={duration}
                 volume={volume}
-                muted={isMuted}
+                isMuted={isMuted}
+                effectiveVolume={effectiveVolume}
                 playbackRate={playbackRate}
-                subtitleFontSize={subtitleFontSize}
-                subtitleBackgroundEnabled={subtitleBackgroundEnabled}
-                subtitleColor={subtitleColor}
-                subtitleControlsVisible={showHud}
                 isDraggingSeek={isDraggingSeek}
-                hidden={musicOnly}
-                getSubtitleContent={api.getPlayerSubtitleContent}
-                onElementChange={(element) => {
-                  mediaRef.current = element;
+                activeMenu={activeMenu}
+                playlists={playlists}
+                activePlaylist={activePlaylist}
+                loopMode={loopMode}
+                shuffleEnabled={shuffleEnabled}
+                hasPreviousTrack={hasPreviousTrack}
+                hasNextTrack={hasNextTrack}
+                lyrics={audioLyrics}
+                showLyrics={showLyrics}
+                onToggleLyrics={() => setShowLyrics((prev) => !prev)}
+                onSeekTo={seekToTime}
+                seekBar={renderSeekBar(true)}
+                onAudioElementChange={(node) => {
+                  mediaRef.current = node;
                 }}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onWaiting={() => setIsBuffering(true)}
-                onSeeking={() => setIsBuffering(true)}
-                onSeeked={() => setIsBuffering(false)}
                 onPlaying={() => {
                   setIsBuffering(false);
                   setIsPlaying(true);
                 }}
                 onCanPlay={() => setIsBuffering(false)}
-                onLoadedMetadata={(video) => {
-                  if (media.transcoded && media.duration) {
-                    setDuration(media.duration);
-                  } else if (Number.isFinite(video.duration)) {
-                    setDuration(video.duration || 0);
-                  }
-                }}
-                onTimeUpdate={(time) =>
-                  setCurrentTime(
-                    media.transcoded ? transcodeStartOffset + time : time,
-                  )
-                }
+                onLoadedMetadata={setDuration}
+                onTimeUpdate={setCurrentTime}
                 onProgress={(end) => {
-                  if (end !== null) {
-                    setBufferedEnd(
-                      media.transcoded ? transcodeStartOffset + end : end,
-                    );
-                  }
+                  if (end !== null) setBufferedEnd(end);
                 }}
                 onEnded={handleMediaEnded}
                 onError={() =>
                   setPlaybackError(
-                    "The built-in player could not decode this video format or codec.",
+                    "The built-in player could not decode this audio format.",
                   )
                 }
-                onSubtitleError={handlePgsSubtitleError}
+                onTogglePlayPause={togglePlayPause}
+                onSeekBy={seekBy}
+                onToggleMute={toggleMute}
+                onVolumeChange={handleVolumeChange}
+                onPlayAdjacentTrack={playAdjacentTrack}
+                onSetActiveMenu={setActiveMenu}
+                onToggleMenu={toggleMenu}
+                onSelectPlaylist={handleSelectPlaylist}
+                onPlayTrack={playPlaylistItem}
+                onAddFiles={() => void handleAddFilesToPlaylist()}
+                onAddCurrentMedia={() => void handleAddCurrentMediaToPlaylist()}
+                onRemoveTrack={(filepath) =>
+                  void handleRemoveTrackFromPlaylist(filepath)
+                }
+                onMoveTrack={(index, dir) =>
+                  void handleMoveTrackInPlaylist(index, dir)
+                }
+                onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
+                onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
+                onCycleLoopMode={handleCycleLoopMode}
+                onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
+                onSelectPlaybackRate={handleSelectPlaybackRate}
               />
-
-              {!musicOnly && (
-                <PlayerVideoControls
+            ) : (
+              <>
+                {musicOnly && (
+                  <PlayerAudioView
+                    media={
+                      audioCardThumbnail &&
+                      audioCardThumbnail !== media.thumbnail
+                        ? { ...media, thumbnail: audioCardThumbnail }
+                        : media
+                    }
+                    controlsBarRef={controlsBarRef}
+                    isPlaying={isPlaying}
+                    isBuffering={isBuffering}
+                    displayedTime={displayedTime}
+                    duration={duration}
+                    volume={volume}
+                    isMuted={isMuted}
+                    effectiveVolume={effectiveVolume}
+                    playbackRate={playbackRate}
+                    isDraggingSeek={isDraggingSeek}
+                    activeMenu={activeMenu}
+                    playlists={playlists}
+                    activePlaylist={activePlaylist}
+                    loopMode={loopMode}
+                    shuffleEnabled={shuffleEnabled}
+                    hasPreviousTrack={hasPreviousTrack}
+                    hasNextTrack={hasNextTrack}
+                    lyrics={audioLyrics}
+                    showLyrics={showLyrics}
+                    onToggleLyrics={() => setShowLyrics((prev) => !prev)}
+                    onSeekTo={seekToTime}
+                    seekBar={renderSeekBar(true)}
+                    renderMediaElement={false}
+                    onToggleVideoMode={() => setMusicOnly(false)}
+                    onAudioElementChange={() => undefined}
+                    onPlay={() => undefined}
+                    onPause={() => undefined}
+                    onWaiting={() => undefined}
+                    onPlaying={() => undefined}
+                    onCanPlay={() => undefined}
+                    onLoadedMetadata={() => undefined}
+                    onTimeUpdate={() => undefined}
+                    onProgress={() => undefined}
+                    onEnded={() => undefined}
+                    onError={() => undefined}
+                    onTogglePlayPause={togglePlayPause}
+                    onSeekBy={seekBy}
+                    onToggleMute={toggleMute}
+                    onVolumeChange={handleVolumeChange}
+                    onPlayAdjacentTrack={playAdjacentTrack}
+                    onSetActiveMenu={setActiveMenu}
+                    onToggleMenu={toggleMenu}
+                    onSelectPlaylist={handleSelectPlaylist}
+                    onPlayTrack={playPlaylistItem}
+                    onAddFiles={() => void handleAddFilesToPlaylist()}
+                    onAddCurrentMedia={() =>
+                      void handleAddCurrentMediaToPlaylist()
+                    }
+                    onRemoveTrack={(filepath) =>
+                      void handleRemoveTrackFromPlaylist(filepath)
+                    }
+                    onMoveTrack={(index, dir) =>
+                      void handleMoveTrackInPlaylist(index, dir)
+                    }
+                    onCreatePlaylist={(label) =>
+                      void handleCreatePlaylist(label)
+                    }
+                    onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
+                    onCycleLoopMode={handleCycleLoopMode}
+                    onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
+                    onSelectPlaybackRate={handleSelectPlaybackRate}
+                  />
+                )}
+                <PlayerVideoView
                   media={media}
-                  controlsBarRef={controlsBarRef}
-                  isPlayerFullscreen={isPlayerFullscreen}
-                  showHud={showHud}
-                  isBuffering={isBuffering}
-                  isPlaying={isPlaying}
-                  isBackward={isBackward}
-                  backwardTime={backwardTime}
-                  isForward={isForward}
-                  forwardTime={forwardTime}
-                  displayedTime={displayedTime}
-                  duration={duration}
-                  isMuted={isMuted}
-                  effectiveVolume={effectiveVolume}
-                  playbackRate={playbackRate}
-                  activeMenu={activeMenu}
-                  playlists={playlists}
-                  activePlaylist={activePlaylist}
-                  loopMode={loopMode}
-                  shuffleEnabled={shuffleEnabled}
-                  hasPreviousTrack={hasPreviousTrack}
-                  hasNextTrack={hasNextTrack}
-                  subtitles={subtitles}
+                  src={activeVideoSrc}
                   activeSubtitleTrack={activeSubtitleTrack}
-                  activeSubtitleId={activeSubtitleId}
-                  subtitlesLoading={subtitlesLoading}
+                  isPictureInPicture={isPictureInPicture}
+                  onPictureInPictureChange={setIsPictureInPicture}
+                  volume={volume}
+                  muted={isMuted}
+                  playbackRate={playbackRate}
+                  subtitleFontSize={subtitleFontSize}
                   subtitleBackgroundEnabled={subtitleBackgroundEnabled}
                   subtitleColor={subtitleColor}
-                  seekBar={renderSeekBar(false)}
-                  onSurfaceClick={handleVideoSurfaceClick}
-                  onSurfaceDoubleClick={handleVideoSurfaceDoubleClick}
-                  onToggleFullscreen={toggleFullscreen}
-                  onTogglePlayPause={togglePlayPause}
-                  onSeekBy={seekBy}
-                  onToggleMute={toggleMute}
-                  onVolumeChange={handleVolumeChange}
-                  onPlayAdjacentTrack={playAdjacentTrack}
-                  onControlsMouseEnter={() => {
-                    isHoveringControlsRef.current = true;
-                    setControlsVisible(true);
+                  subtitleControlsVisible={showHud}
+                  isDraggingSeek={isDraggingSeek}
+                  hidden={musicOnly}
+                  getSubtitleContent={api.getPlayerSubtitleContent}
+                  onElementChange={(element) => {
+                    mediaRef.current = element;
                   }}
-                  onControlsMouseLeave={() => {
-                    isHoveringControlsRef.current = false;
-                    bumpControlsVisibility();
+                  onPlay={() => setIsPlaying(true)}
+                  onPause={() => setIsPlaying(false)}
+                  onWaiting={() => setIsBuffering(true)}
+                  onSeeking={() => setIsBuffering(true)}
+                  onSeeked={() => setIsBuffering(false)}
+                  onPlaying={() => {
+                    setIsBuffering(false);
+                    setIsPlaying(true);
                   }}
-                  onSetActiveMenu={setActiveMenu}
-                  onToggleMenu={toggleMenu}
-                  onSelectPlaylist={handleSelectPlaylist}
-                  onPlayTrack={playPlaylistItem}
-                  onAddFiles={() => void handleAddFilesToPlaylist()}
-                  onAddCurrentMedia={() =>
-                    void handleAddCurrentMediaToPlaylist()
+                  onCanPlay={() => setIsBuffering(false)}
+                  onLoadedMetadata={(video) => {
+                    if (media.transcoded && media.duration) {
+                      setDuration(media.duration);
+                    } else if (Number.isFinite(video.duration)) {
+                      setDuration(video.duration || 0);
+                    }
+                  }}
+                  onTimeUpdate={(time) =>
+                    setCurrentTime(
+                      media.transcoded ? transcodeStartOffset + time : time,
+                    )
                   }
-                  onRemoveTrack={(filepath) =>
-                    void handleRemoveTrackFromPlaylist(filepath)
+                  onProgress={(end) => {
+                    if (end !== null) {
+                      setBufferedEnd(
+                        media.transcoded ? transcodeStartOffset + end : end,
+                      );
+                    }
+                  }}
+                  onEnded={handleMediaEnded}
+                  onError={() =>
+                    setPlaybackError(
+                      "The built-in player could not decode this video format or codec.",
+                    )
                   }
-                  onMoveTrack={(index, dir) =>
-                    void handleMoveTrackInPlaylist(index, dir)
-                  }
-                  onCreatePlaylist={(label) => void handleCreatePlaylist(label)}
-                  onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
-                  onCycleLoopMode={handleCycleLoopMode}
-                  onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
-                  onToggleSubtitles={toggleSubtitlesEnabled}
-                  onSelectSubtitleTrack={selectSubtitleTrack}
-                  onLoadExternalSubtitle={() =>
-                    void handleLoadExternalSubtitle()
-                  }
-                  onSubtitleBackgroundEnabledChange={
-                    setSubtitleBackgroundEnabled
-                  }
-                  onSubtitleColorChange={setSubtitleColor}
-                  onSelectPlaybackRate={handleSelectPlaybackRate}
-                  onTogglePictureInPicture={togglePictureInPicture}
-                  musicOnly={musicOnly}
-                  onToggleMusicOnly={() => setMusicOnly((prev) => !prev)}
+                  onSubtitleError={handlePgsSubtitleError}
                 />
-              )}
-            </>
-          )}
+
+                {!musicOnly && (
+                  <PlayerVideoControls
+                    media={media}
+                    controlsBarRef={controlsBarRef}
+                    isPlayerFullscreen={isPlayerFullscreen}
+                    showHud={showHud}
+                    isBuffering={isBuffering}
+                    isPlaying={isPlaying}
+                    isBackward={isBackward}
+                    backwardTime={backwardTime}
+                    isForward={isForward}
+                    forwardTime={forwardTime}
+                    displayedTime={displayedTime}
+                    duration={duration}
+                    isMuted={isMuted}
+                    effectiveVolume={effectiveVolume}
+                    playbackRate={playbackRate}
+                    activeMenu={activeMenu}
+                    playlists={playlists}
+                    activePlaylist={activePlaylist}
+                    loopMode={loopMode}
+                    shuffleEnabled={shuffleEnabled}
+                    hasPreviousTrack={hasPreviousTrack}
+                    hasNextTrack={hasNextTrack}
+                    subtitles={subtitles}
+                    activeSubtitleTrack={activeSubtitleTrack}
+                    activeSubtitleId={activeSubtitleId}
+                    subtitlesLoading={subtitlesLoading}
+                    subtitleBackgroundEnabled={subtitleBackgroundEnabled}
+                    subtitleColor={subtitleColor}
+                    seekBar={renderSeekBar(false)}
+                    onSurfaceClick={handleVideoSurfaceClick}
+                    onSurfaceDoubleClick={handleVideoSurfaceDoubleClick}
+                    onToggleFullscreen={toggleFullscreen}
+                    onTogglePlayPause={togglePlayPause}
+                    onSeekBy={seekBy}
+                    onToggleMute={toggleMute}
+                    onVolumeChange={handleVolumeChange}
+                    onPlayAdjacentTrack={playAdjacentTrack}
+                    onControlsMouseEnter={() => {
+                      isHoveringControlsRef.current = true;
+                      setControlsVisible(true);
+                    }}
+                    onControlsMouseLeave={() => {
+                      isHoveringControlsRef.current = false;
+                      bumpControlsVisibility();
+                    }}
+                    onSetActiveMenu={setActiveMenu}
+                    onToggleMenu={toggleMenu}
+                    onSelectPlaylist={handleSelectPlaylist}
+                    onPlayTrack={playPlaylistItem}
+                    onAddFiles={() => void handleAddFilesToPlaylist()}
+                    onAddCurrentMedia={() =>
+                      void handleAddCurrentMediaToPlaylist()
+                    }
+                    onRemoveTrack={(filepath) =>
+                      void handleRemoveTrackFromPlaylist(filepath)
+                    }
+                    onMoveTrack={(index, dir) =>
+                      void handleMoveTrackInPlaylist(index, dir)
+                    }
+                    onCreatePlaylist={(label) =>
+                      void handleCreatePlaylist(label)
+                    }
+                    onAddCurrentMediaToPlaylist={(id) =>
+                      void handleAddCurrentMediaToPlaylist(id)
+                    }
+                    onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
+                    onCycleLoopMode={handleCycleLoopMode}
+                    onToggleShuffle={() => setShuffleEnabled((prev) => !prev)}
+                    onToggleSubtitles={toggleSubtitlesEnabled}
+                    onSelectSubtitleTrack={selectSubtitleTrack}
+                    onLoadExternalSubtitle={() =>
+                      void handleLoadExternalSubtitle()
+                    }
+                    onSubtitleBackgroundEnabledChange={
+                      setSubtitleBackgroundEnabled
+                    }
+                    onSubtitleColorChange={setSubtitleColor}
+                    onSelectPlaybackRate={handleSelectPlaybackRate}
+                    onTogglePictureInPicture={togglePictureInPicture}
+                    musicOnly={musicOnly}
+                    onToggleMusicOnly={() => setMusicOnly((prev) => !prev)}
+                  />
+                )}
+              </>
+            )}
           </div>
           <PlaylistSidebar
             activePlaylist={activePlaylist}

@@ -84,6 +84,7 @@ interface PlayerVideoControlsProps {
   onPlayTrack: (track: MediaPayload) => void;
   onAddFiles: () => void;
   onAddCurrentMedia: () => void;
+  onAddCurrentMediaToPlaylist: (id: string) => void;
   onRemoveTrack: (filepath: string) => void;
   onMoveTrack: (index: number, direction: -1 | 1) => void;
   onCreatePlaylist: (label: string) => void;
@@ -150,6 +151,7 @@ export function PlayerVideoControls({
   onRemoveTrack,
   onMoveTrack,
   onCreatePlaylist,
+  onAddCurrentMediaToPlaylist,
   onDeletePlaylist,
   onCycleLoopMode,
   onToggleShuffle,
@@ -392,6 +394,7 @@ export function PlayerVideoControls({
               onAddCurrentMedia={onAddCurrentMedia}
               onRemoveTrack={onRemoveTrack}
               onMoveTrack={onMoveTrack}
+              onAddCurrentMediaToPlaylist={onAddCurrentMediaToPlaylist}
               onCreatePlaylist={onCreatePlaylist}
               onDeletePlaylist={onDeletePlaylist}
               onCycleLoopMode={onCycleLoopMode}
