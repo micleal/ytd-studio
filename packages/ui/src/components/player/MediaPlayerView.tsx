@@ -8,6 +8,7 @@ import {
   type PointerEvent,
 } from "react";
 import {
+  MEDIA_PROTOCOL,
   normalizeMediaPathForCompare,
   type MediaPayload,
   type PlayerMediaPlaylist,
@@ -483,13 +484,16 @@ export function MediaPlayerView({
   );
 
   useEffect(() => {
-    if (!media || media.mode === "audio" || !media.exists || media.transcoded)
-      return;
+    if (!media || media.mode === "audio" || !media.exists) return;
 
     const video = document.createElement("video");
     video.muted = true;
     video.preload = "metadata";
-    video.src = media.mediaUrl;
+    // Transcoded playback is a live FFmpeg stream and cannot seek backwards.
+    // The same protocol URL without the flag serves the original file with ranges.
+    video.src = media.transcoded
+      ? `${MEDIA_PROTOCOL}://local/media?path=${encodeURIComponent(media.filePath)}`
+      : media.mediaUrl;
     const captureFrame = () => {
       const canvas = seekPreviewCanvasRef.current;
       if (!canvas || video.videoWidth === 0 || video.videoHeight === 0) return;
