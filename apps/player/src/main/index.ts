@@ -36,6 +36,7 @@ import {
   makePlayerSettingsServiceLive,
   makePlaylistServiceLive,
   readEmbeddedMediaMetadata,
+  readLyricsForAudio,
   resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
 
@@ -404,6 +405,18 @@ function registerIpcHandlers(): void {
       } catch {
         return null;
       }
+    },
+  );
+
+  ipcMain.handle(
+    "player:get-lyrics",
+    async (_event, filePath: string): Promise<string | null> => {
+      const resolvedPath = resolve(filePath);
+      if (!allowedMediaPaths.has(resolvedPath) || !existsSync(resolvedPath)) {
+        return null;
+      }
+      const ffmpegBin = await getConfiguredFfmpegBin();
+      return readLyricsForAudio(resolvedPath, ffmpegBin);
     },
   );
 

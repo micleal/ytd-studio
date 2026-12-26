@@ -1,10 +1,5 @@
-import { useEffect, useState } from "react";
-import { ChevronRight, RotateCcw } from "lucide-react";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@ytd/ui/components/collapsible";
+import { useEffect } from "react";
+import { RotateCcw } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -12,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ytd/ui/components/select";
-import { Switch } from "@ytd/ui/components/switch";
 import { Combobox } from "@ytd/ui/components/combobox";
 import {
   DEFAULT_TYPOGRAPHY,
@@ -113,7 +107,6 @@ export function TypographySettings() {
     update,
     resetTarget,
   } = useTypographySettings();
-  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   useEffect(() => {
     void loadSystemFonts();

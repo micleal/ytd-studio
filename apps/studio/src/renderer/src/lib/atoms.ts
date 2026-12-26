@@ -4,7 +4,7 @@ import {
   DEFAULT_TYPOGRAPHY,
   TypographyPreferencesSchema,
 } from "@ytd/shared";
-import type { TypographyPreferences } from "@ytd/shared";
+import type { AppSettings, TypographyPreferences } from "@ytd/shared";
 import { StudioApi, StudioApiLive } from "./runtime";
 
 export const runtimeAtom = Atom.runtime(StudioApiLive);
@@ -34,6 +34,23 @@ export function writeStoredTypography(prefs: TypographyPreferences) {
 
 export const typographyPrefsAtom = Atom.make<TypographyPreferences>(
   readStoredTypography(),
+);
+
+export const settingsAtom = runtimeAtom
+  .atom(
+    Effect.gen(function* () {
+      const api = yield* StudioApi;
+      return yield* api.getSettings;
+    }),
+  )
+  .pipe(Atom.withReactivity(["settings"]));
+
+export const updateSettingsAtom = runtimeAtom.fn(
+  Effect.fn(function* (partial: Partial<AppSettings>) {
+    const api = yield* StudioApi;
+    return yield* api.updateSettings(partial);
+  }),
+  { reactivityKeys: ["settings"] },
 );
 
 export const systemFontsAtom = Atom.make<ReadonlyArray<string>>([]);

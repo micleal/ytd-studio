@@ -131,8 +131,10 @@ export default function MainWindow() {
     ffmpegPath: "ffmpeg",
     ytDlpCheckInterval: "weekly",
     lastYtDlpCheckAt: null,
+    ytDlpDebugMode: false,
     cookiesFromBrowser: "none",
     videoQuality: "1080",
+    videoFormat: "mp4",
     theme: "dark",
     saveDownloadHistory: true,
     autoAnalyzeUrl: true,
@@ -198,7 +200,9 @@ export default function MainWindow() {
   // Downloads list
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
   const downloadsRef = useRef(downloads);
-  downloadsRef.current = downloads;
+  useEffect(() => {
+    downloadsRef.current = downloads;
+  }, [downloads]);
   const [downloadBatches, setDownloadBatches] = useState<DownloadBatch[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   const [downloadTab, setDownloadTab] = useState<DownloadTab>("all");
@@ -330,7 +334,7 @@ export default function MainWindow() {
       setSavedQueueHydrated(true);
       setHistoryHydrated(true);
     };
-    init();
+    void init();
 
     const unsubscribe = window.api.onDownloadProgress((event) => {
       setDownloadBatches((prev) =>
@@ -488,23 +492,20 @@ export default function MainWindow() {
                 ? event.currentPlaylistIndex
                 : item.currentPlaylistIndex,
             error: event.error !== undefined ? event.error : item.error,
-            logs: event.logLine
-              ? (() => {
-                  const streamMatch =
-                    event.logLine.match(/^\[stream:([^\]]+)\]/);
-                  if (!streamMatch)
-                    return [...item.logs.slice(-150), event.logLine];
-                  const streamKey = streamMatch[1];
-                  const existingIndex = item.logs.findIndex((line) =>
-                    line.startsWith(`[stream:${streamKey}]`),
-                  );
-                  if (existingIndex < 0)
-                    return [...item.logs.slice(-150), event.logLine];
-                  return item.logs.map((line, index) =>
-                    index === existingIndex ? event.logLine! : line,
-                  );
-                })()
-              : item.logs,
+            logs: (() => {
+              const logLine = event.logLine;
+              if (!logLine) return item.logs;
+              const streamMatch = logLine.match(/^\[stream:([^\]]+)\]/);
+              if (!streamMatch) return [...item.logs.slice(-150), logLine];
+              const streamKey = streamMatch[1];
+              const existingIndex = item.logs.findIndex((line) =>
+                line.startsWith(`[stream:${streamKey}]`),
+              );
+              if (existingIndex < 0) return [...item.logs.slice(-150), logLine];
+              return item.logs.map((line, index) =>
+                index === existingIndex ? logLine : line,
+              );
+            })(),
           };
         }),
       );
@@ -691,7 +692,7 @@ export default function MainWindow() {
 
   const handlePaste = useCallback(async () => {
     const text = await window.api.readClipboard();
-    const trimmed = text?.trim();
+    const trimmed = text.trim();
     if (!trimmed) return;
 
     setAnalyzeError(null);
@@ -1118,11 +1119,10 @@ export default function MainWindow() {
     downloads.filter((d) => d.hidden).length +
     savedQueue.filter((item) => item.hidden).length;
 
-  useEffect(() => {
-    if (downloadTab === "hidden" && (!showHidden || hiddenCount === 0)) {
-      setDownloadTab("all");
-    }
-  }, [downloadTab, showHidden, hiddenCount]);
+  const activeDownloadTab: DownloadTab =
+    downloadTab === "hidden" && (!showHidden || hiddenCount === 0)
+      ? "all"
+      : downloadTab;
   const savedQueueAllHidden =
     savedQueue.length > 0 && savedQueue.every((item) => item.hidden);
   const batchedDownloadIds = new Set(
@@ -1153,18 +1153,20 @@ export default function MainWindow() {
   };
 
   const filteredDownloads =
-    downloadTab === "hidden"
+    activeDownloadTab === "hidden"
       ? downloads.filter((d) => d.hidden)
-      : downloadTab === "all"
+      : activeDownloadTab === "all"
         ? visibleDownloads
-        : downloadTab === "downloading"
+        : activeDownloadTab === "downloading"
           ? visibleDownloads.filter((d) => isActiveDownloadStatus(d.status))
-          : visibleDownloads.filter((d) => d.status === downloadTab);
+          : visibleDownloads.filter((d) => d.status === activeDownloadTab);
   const individualFilteredDownloads = filteredDownloads.filter(
     (item) => !batchedDownloadIds.has(item.id),
   );
 
-  const activeTabMeta = DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? {
+  const activeTabMeta = DOWNLOAD_TABS.find(
+    (t) => t.value === activeDownloadTab,
+  ) ?? {
     value: "all" as const,
     label: "All",
     emptyLabel: "No downloads yet",
@@ -1390,7 +1392,7 @@ export default function MainWindow() {
               visibleDownloadBatches={visibleDownloadBatches}
               individualFilteredDownloads={individualFilteredDownloads}
               tabCounts={tabCounts}
-              downloadTab={downloadTab}
+              downloadTab={activeDownloadTab}
               setDownloadTab={setDownloadTab}
               activeTabMeta={activeTabMeta}
               hiddenCount={hiddenCount}

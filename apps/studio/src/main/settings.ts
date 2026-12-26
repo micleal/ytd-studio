@@ -17,38 +17,36 @@ import {
   ThemeModeSchema,
   VideoQualitySchema,
   YtDlpCheckIntervalSchema,
+  DEFAULT_APP_SETTINGS,
+  VideoFormatSchema,
 } from "@ytd/shared";
 import type { AppSettings } from "@ytd/shared";
-import {
-  CLOSE_TO_TASKBAR,
-  DOWNLOAD_FOLDER,
-  LAUCH_AT_STARTUP,
-  START_MINIMIZED,
-} from "./defaults";
 
 const getSettingsFilePath = () =>
   join(app.getPath("userData"), "settings.json");
 
 export function getDefaultSettings(): AppSettings {
   return {
-    outputDir: app.getPath(DOWNLOAD_FOLDER),
-    domainDownloadDirs: {},
-    ytDlpPath: "yt-dlp",
-    ffmpegPath: "ffmpeg",
-    ytDlpCheckInterval: "weekly",
-    lastYtDlpCheckAt: null,
-    cookiesFromBrowser: "none",
-    videoQuality: "1080",
-    theme: "dark",
-    saveDownloadHistory: true,
-    autoAnalyzeUrl: true,
-    closeToTaskbar: CLOSE_TO_TASKBAR,
-    startMinimizedToTray: START_MINIMIZED,
-    launchAtStartup: LAUCH_AT_STARTUP,
-    subtitleFontSize: 16,
-    subtitleBackgroundEnabled: true,
-    subtitleColor: "white",
-    volume: 1,
+    outputDir: app.getPath(DEFAULT_APP_SETTINGS.outputDir as "downloads"),
+    domainDownloadDirs: DEFAULT_APP_SETTINGS.domainDownloadDirs,
+    ytDlpPath: DEFAULT_APP_SETTINGS.ytDlpPath,
+    ffmpegPath: DEFAULT_APP_SETTINGS.ffmpegPath,
+    ytDlpCheckInterval: DEFAULT_APP_SETTINGS.ytDlpCheckInterval,
+    lastYtDlpCheckAt: DEFAULT_APP_SETTINGS.lastYtDlpCheckAt,
+    ytDlpDebugMode: DEFAULT_APP_SETTINGS.ytDlpDebugMode,
+    cookiesFromBrowser: DEFAULT_APP_SETTINGS.cookiesFromBrowser,
+    videoQuality: DEFAULT_APP_SETTINGS.videoQuality,
+    videoFormat: DEFAULT_APP_SETTINGS.videoFormat,
+    theme: DEFAULT_APP_SETTINGS.theme,
+    saveDownloadHistory: DEFAULT_APP_SETTINGS.saveDownloadHistory,
+    autoAnalyzeUrl: DEFAULT_APP_SETTINGS.autoAnalyzeUrl,
+    closeToTaskbar: DEFAULT_APP_SETTINGS.closeToTaskbar,
+    startMinimizedToTray: DEFAULT_APP_SETTINGS.startMinimizedToTray,
+    launchAtStartup: DEFAULT_APP_SETTINGS.launchAtStartup,
+    subtitleFontSize: DEFAULT_APP_SETTINGS.subtitleFontSize,
+    subtitleBackgroundEnabled: DEFAULT_APP_SETTINGS.subtitleBackgroundEnabled,
+    subtitleColor: DEFAULT_APP_SETTINGS.subtitleColor,
+    volume: DEFAULT_APP_SETTINGS.volume,
   };
 }
 
@@ -62,7 +60,7 @@ export class SettingsService extends Context.Service<
   }
 >()("SettingsService") {}
 
-const decodeOrDefault = <A,>(
+const decodeOrDefault = <A>(
   schema: Schema.Top & { readonly Type: A },
   value: unknown,
   fallback: A,
@@ -125,10 +123,19 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         parsed.cookiesFromBrowser,
         defaults.cookiesFromBrowser,
       ),
+      ytDlpDebugMode:
+        typeof parsed.ytDlpDebugMode === "boolean"
+          ? parsed.ytDlpDebugMode
+          : defaults.ytDlpDebugMode,
       videoQuality: decodeOrDefault(
         VideoQualitySchema,
         parsed.videoQuality,
         defaults.videoQuality,
+      ),
+      videoFormat: decodeOrDefault(
+        VideoFormatSchema,
+        parsed.videFormat,
+        defaults.videoFormat,
       ),
       theme: decodeOrDefault(ThemeModeSchema, parsed.theme, defaults.theme),
       saveDownloadHistory:

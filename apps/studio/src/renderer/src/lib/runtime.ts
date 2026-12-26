@@ -1,5 +1,10 @@
 import { Context, Effect, Layer } from "effect";
-import { LocalFontsError, MetadataFetchError } from "@ytd/shared";
+import {
+  LocalFontsError,
+  MetadataFetchError,
+  SettingsWriteError,
+} from "@ytd/shared";
+import type { AppSettings } from "@ytd/shared";
 
 interface LocalFontData {
   readonly family: string;
@@ -17,6 +22,10 @@ export class StudioApi extends Context.Service<
       ReadonlyArray<string>,
       LocalFontsError
     >;
+    readonly getSettings: Effect.Effect<AppSettings, SettingsWriteError>;
+    readonly updateSettings: (
+      partial: Partial<AppSettings>,
+    ) => Effect.Effect<AppSettings, SettingsWriteError>;
   }
 >()("@ytd/studio/StudioApi") {}
 
@@ -58,4 +67,25 @@ export const StudioApiLive = Layer.succeed(StudioApi, {
       a.localeCompare(b),
     );
   }),
+  getSettings: Effect.tryPromise({
+    try: () => window.api.getSettings(),
+    catch: (cause) =>
+      new SettingsWriteError({
+        message:
+          cause instanceof Error ? cause.message : "Failed to load settings",
+        cause,
+      }),
+  }),
+  updateSettings: (partial) =>
+    Effect.tryPromise({
+      try: () => window.api.updateSettings(partial),
+      catch: (cause) =>
+        new SettingsWriteError({
+          message:
+            cause instanceof Error
+              ? cause.message
+              : "Failed to update settings",
+          cause,
+        }),
+    }),
 });

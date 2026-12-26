@@ -13,6 +13,7 @@ import {
   Palette,
   Smartphone,
   SlidersHorizontal,
+  Bug,
 } from "lucide-react";
 import type {
   AppSettings,
@@ -39,6 +40,7 @@ import { TypographySettings } from "./TypographSettings";
 import { SettingsResetButton } from "./SettingsResetButton";
 import { PhonePairingCard } from "./PhonePairingCard";
 import { ConnectedDevicesCard } from "./ConnectedDevicesCard";
+import { DebugSettings } from "./DebugSettings";
 import { cn } from "@ytd/ui";
 
 const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
@@ -202,7 +204,13 @@ export function SettingsForm({
   className = "h-[calc(85vh-8rem)] min-h-[25rem]",
 }: SettingsFormProps) {
   const [section, setSection] = useState<
-    "general" | "downloads" | "tools" | "appearance" | "behavior" | "devices"
+    | "general"
+    | "downloads"
+    | "tools"
+    | "appearance"
+    | "behavior"
+    | "devices"
+    | "debug"
   >("general");
   const [outputDir, setOutputDir] = useState(settings.outputDir);
   const [domainFolders, setDomainFolders] = useState(
@@ -327,6 +335,7 @@ export function SettingsForm({
             ["appearance", "Appearance", Palette],
             ["behavior", "Window", Settings2],
             ["devices", "Devices", Smartphone],
+            ["debug", "Debug", Bug],
           ] as const
         ).map(([id, label, Icon]) => (
           <Button
@@ -688,6 +697,8 @@ export function SettingsForm({
               </div>
             </>
           )}
+
+          {section === "debug" && <DebugSettings />}
         </div>
       </ScrollArea>
     </div>

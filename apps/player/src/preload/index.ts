@@ -43,6 +43,8 @@ const api = {
     ipcRenderer.invoke("player:get-subtitles", filePath),
   getPlayerSubtitleContent: (trackId: string): Promise<string | null> =>
     ipcRenderer.invoke("player:get-subtitle-content", trackId),
+  getPlayerLyrics: (filePath: string): Promise<string | null> =>
+    ipcRenderer.invoke("player:get-lyrics", filePath),
   pickPlayerSubtitle: (): Promise<PlayerSubtitleTrack | null> =>
     ipcRenderer.invoke("player:pick-subtitle"),
   onPlayerMediaChanged: (callback: (media: PlayerMediaState) => void): (() => void) => {
