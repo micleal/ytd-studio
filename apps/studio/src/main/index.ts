@@ -13,7 +13,7 @@ import {
 } from "electron";
 import type { OpenDialogOptions } from "electron";
 import { existsSync } from "fs";
-import { basename, join, resolve } from "path";
+import path, { basename, join, resolve } from "path";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import {
   MEDIA_PROTOCOL,
@@ -1631,7 +1631,11 @@ function registerIpcHandlers(): void {
       startMinimizedToTray = updated.startMinimizedToTray;
       launchAtStartup = updated.launchAtStartup;
       if (process.platform === "win32" && app.isPackaged) {
-        app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+        app.setLoginItemSettings({
+          openAtLogin: launchAtStartup,
+          path: process.execPath,
+          args: [path.join(process.argv[1] ?? "")],
+        });
       }
       broadcastSettingsChanged(updated);
       return updated;
