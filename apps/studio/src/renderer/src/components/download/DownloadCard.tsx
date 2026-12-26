@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { type MouseEvent, useCallback, useState } from "react";
 import {
   FolderOpen,
   FilePenLine,
@@ -72,16 +72,22 @@ export function DownloadCard({
       ? `${item.options.audioFormat.toUpperCase()} Audio`
       : `${item.options.videoQuality === "best" ? "Best" : `${item.options.videoQuality}p`} ${item.options.videoFormat.toUpperCase()}`;
 
-  const openPlayer = useCallback(() => {
-    if (!item.filePath) return;
-    void window.api.runPlayer({
-      filePath: item.filePath,
-      title: item.title,
-      uploader: item.uploader,
-      thumbnail: item.thumbnail,
-      mode: item.options.mode,
-    });
-  }, [item.filePath, item.options.mode, item.thumbnail, item.title, item.uploader]);
+  const openPlayer = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      if (!item.filePath) return;
+      void window.api.runPlayer(
+        {
+          filePath: item.filePath,
+          title: item.title,
+          uploader: item.uploader,
+          thumbnail: item.thumbnail,
+          mode: item.options.mode,
+        },
+        { newWindow: event.shiftKey },
+      );
+    },
+    [item.filePath, item.options.mode, item.thumbnail, item.title, item.uploader],
+  );
 
   return (
     <div
