@@ -1,4 +1,5 @@
-import { atom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import { useLayoutEffect } from "react";
 import { customAlphabet } from "nanoid";
 
@@ -7,7 +8,7 @@ const randomDigit = customAlphabet("0123456789", 1);
 
 type SensitiveType = "email" | "name" | "phone" | "url" | "generic";
 
-const hideSensitiveInfoAtom = atom(false);
+const hideSensitiveInfoAtom = Atom.make(false);
 
 // nanoid can't be seeded, so cache results to keep them stable across re-renders
 const cache = new Map<string, string>();
@@ -72,7 +73,7 @@ const maskers: Record<SensitiveType, (value: string) => string> = {
 };
 
 export function useHideSensitiveInfo(hide: boolean) {
-  const setHidden = useSetAtom(hideSensitiveInfoAtom);
+  const setHidden = useAtomSet(hideSensitiveInfoAtom);
 
   useLayoutEffect(() => {
     setHidden(hide);

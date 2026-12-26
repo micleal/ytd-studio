@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Copy, Download, X } from "lucide-react";
-import type { AppSettings } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
 
 type AboutInfo = Awaited<ReturnType<Window["api"]["getAboutInfo"]>>;
@@ -16,29 +15,13 @@ export function AboutWindow() {
     document.title = "About YTD Studio";
 
     const init = async () => {
-      const [aboutInfo, settings, windowState] = await Promise.all([
+      const [aboutInfo, windowState] = await Promise.all([
         window.api.getAboutInfo(),
-        window.api.getSettings(),
         window.api.getWindowState(),
       ]);
 
       setInfo(aboutInfo);
       setPlatform(windowState.platform);
-
-      const root = document.documentElement;
-      const applyTheme = (themeMode: AppSettings["theme"]) => {
-        if (themeMode === "dark") {
-          root.classList.add("dark");
-        } else if (themeMode === "light") {
-          root.classList.remove("dark");
-        } else {
-          const prefersDark = window.matchMedia(
-            "(prefers-color-scheme: dark)",
-          ).matches;
-          root.classList.toggle("dark", prefersDark);
-        }
-      };
-      applyTheme(settings.theme);
     };
 
     void init();

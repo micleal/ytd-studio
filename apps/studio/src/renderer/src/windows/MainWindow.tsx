@@ -250,24 +250,6 @@ export default function MainWindow() {
     });
   }, [downloadBatches, downloads, queueProgressHydrated]);
 
-  // Apply theme
-  useEffect(() => {
-    const root = document.documentElement;
-    const applyTheme = (themeMode: AppSettings["theme"]) => {
-      if (themeMode === "dark") {
-        root.classList.add("dark");
-      } else if (themeMode === "light") {
-        root.classList.remove("dark");
-      } else {
-        const prefersDark = window.matchMedia(
-          "(prefers-color-scheme: dark)",
-        ).matches;
-        root.classList.toggle("dark", prefersDark);
-      }
-    };
-    applyTheme(settings.theme);
-  }, [settings.theme]);
-
   // Initial load & IPC progress listener
   useEffect(() => {
     const init = async () => {

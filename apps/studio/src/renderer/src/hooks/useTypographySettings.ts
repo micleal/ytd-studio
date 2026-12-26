@@ -1,50 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { DEFAULT_TYPOGRAPHY } from "@ytd/shared";
+import type { FontTarget, TypographyPreferences } from "@ytd/shared";
+import {
+  loadSystemFontsAtom,
+  typographyPrefsAtom,
+  writeStoredTypography,
+} from "../lib/atoms";
 
-export type FontTarget = "sans" | "mono";
-
-export interface TypographyPreferences {
-  sans: string | null;
-  mono: string | null;
-  sansSize: number;
-  monoSize: number;
-  wordWrap: boolean;
-}
-
-const STORAGE_KEY = "app.typography.v1";
-
-export const DEFAULT_TYPOGRAPHY: TypographyPreferences = {
-  sans: "Inter Variable",
-  mono: "Monaspace Neon Variable",
-  sansSize: 16,
-  monoSize: 16,
-  wordWrap: true,
-};
+export { DEFAULT_TYPOGRAPHY };
+export type { FontTarget, TypographyPreferences };
 
 const FALLBACKS: Record<FontTarget, string> = {
   sans: '"Inter Variable", ui-sans-serif, system-ui, sans-serif',
   mono: '"Monaspace Neon Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
 };
-
-interface LocalFontData {
-  family: string;
-}
-
-function readStored(): TypographyPreferences {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_TYPOGRAPHY;
-    const parsed = JSON.parse(raw) as Partial<TypographyPreferences>;
-    return {
-      sans: typeof parsed.sans === "string" ? parsed.sans : null,
-      mono: typeof parsed.mono === "string" ? parsed.mono : null,
-      sansSize: typeof parsed.sansSize === "number" ? parsed.sansSize : 16,
-      monoSize: typeof parsed.monoSize === "number" ? parsed.monoSize : 16,
-      wordWrap: typeof parsed.wordWrap === "boolean" ? parsed.wordWrap : true,
-    };
-  } catch {
-    return DEFAULT_TYPOGRAPHY;
-  }
-}
 
 function applyFamily(target: FontTarget, family: string | null) {
   const root = document.documentElement;
@@ -67,9 +38,14 @@ function applyFamily(target: FontTarget, family: string | null) {
 }
 
 export function useTypographySettings() {
-  const [prefs, setPrefs] = useState<TypographyPreferences>(readStored);
-  const [systemFonts, setSystemFonts] = useState<string[]>([]);
-  const [loadingFonts, setLoadingFonts] = useState(false);
+  const [prefs, setPrefs] = useAtom(typographyPrefsAtom);
+  const fontsResult = useAtomValue(loadSystemFontsAtom);
+  const triggerLoadFonts = useAtomSet(loadSystemFontsAtom);
+
+  const systemFonts = AsyncResult.isSuccess(fontsResult)
+    ? [...fontsResult.value]
+    : [];
+  const loadingFonts = AsyncResult.isWaiting(fontsResult);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -77,49 +53,49 @@ export function useTypographySettings() {
     applyFamily("mono", prefs.mono);
     root.style.setProperty("--font-size-sans", `${prefs.sansSize}px`);
     root.style.setProperty("--font-size-mono", `${prefs.monoSize}px`);
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-    } catch {
-      // Ignore storage errors
-    }
+    writeStoredTypography(prefs);
   }, [prefs]);
 
-  const loadSystemFonts = useCallback(async () => {
-    if (systemFonts.length > 0 || loadingFonts || !("queryLocalFonts" in window)) {
+  const loadSystemFonts = useCallback(() => {
+    if (systemFonts.length > 0 || loadingFonts) {
       return;
     }
-
-    setLoadingFonts(true);
-    try {
-      const entries = await (
-        window as Window & { queryLocalFonts: () => Promise<LocalFontData[]> }
-      ).queryLocalFonts();
-      const unique = [...new Set(entries.map((entry) => entry.family))].sort((a, b) =>
-        a.localeCompare(b),
-      );
-      setSystemFonts(unique);
-    } finally {
-      setLoadingFonts(false);
-    }
-  }, [systemFonts.length, loadingFonts]);
+    triggerLoadFonts();
+  }, [systemFonts.length, loadingFonts, triggerLoadFonts]);
 
   const update = useCallback(
-    <K extends keyof TypographyPreferences>(key: K, value: TypographyPreferences[K]) => {
+    <K extends keyof TypographyPreferences>(
+      key: K,
+      value: TypographyPreferences[K],
+    ) => {
       setPrefs((prev) => ({ ...prev, [key]: value }));
     },
-    [],
+    [setPrefs],
   );
 
-  const resetTarget = useCallback((target: FontTarget) => {
-    setPrefs((prev) =>
-      target === "sans"
-        ? { ...prev, sans: null, sansSize: DEFAULT_TYPOGRAPHY.sansSize }
-        : { ...prev, mono: null, monoSize: DEFAULT_TYPOGRAPHY.monoSize },
-    );
-  }, []);
+  const resetTarget = useCallback(
+    (target: FontTarget) => {
+      setPrefs((prev) =>
+        target === "sans"
+          ? { ...prev, sans: null, sansSize: DEFAULT_TYPOGRAPHY.sansSize }
+          : { ...prev, mono: null, monoSize: DEFAULT_TYPOGRAPHY.monoSize },
+      );
+    },
+    [setPrefs],
+  );
 
-  const resetAll = useCallback(() => setPrefs(DEFAULT_TYPOGRAPHY), []);
+  const resetAll = useCallback(
+    () => setPrefs(DEFAULT_TYPOGRAPHY),
+    [setPrefs],
+  );
 
-  return { prefs, systemFonts, loadingFonts, loadSystemFonts, update, resetTarget, resetAll };
+  return {
+    prefs,
+    systemFonts,
+    loadingFonts,
+    loadSystemFonts,
+    update,
+    resetTarget,
+    resetAll,
+  };
 }

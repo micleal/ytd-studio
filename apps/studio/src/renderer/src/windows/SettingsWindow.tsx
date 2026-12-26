@@ -1,20 +1,10 @@
 import { useEffect, useState } from "react";
 import type { AppSettings, BinaryStatus } from "@ytd/shared";
+import { useTheme } from "@ytd/ui/components/providers/theme-provider";
 import { SettingsPanel } from "../components/settings/SettingsDialog";
 
-function applyTheme(themeMode: AppSettings["theme"]) {
-  const root = document.documentElement;
-  if (themeMode === "dark") {
-    root.classList.add("dark");
-  } else if (themeMode === "light") {
-    root.classList.remove("dark");
-  } else {
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    root.classList.toggle("dark", prefersDark);
-  }
-}
-
 export function SettingsWindow() {
+  const { setTheme } = useTheme();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
 
@@ -31,14 +21,12 @@ export function SettingsWindow() {
       if (!active) return;
       setSettings(loadedSettings);
       setBinaryStatus(status);
-      applyTheme(loadedSettings.theme);
     };
 
     void init();
 
     const unsubscribeSettings = window.api.onSettingsChanged((updated) => {
       setSettings(updated);
-      applyTheme(updated.theme);
     });
 
     return () => {
@@ -46,16 +34,6 @@ export function SettingsWindow() {
       unsubscribeSettings();
     };
   }, []);
-
-  const theme = settings?.theme;
-
-  useEffect(() => {
-    if (theme !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyTheme("system");
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }, [theme]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -74,7 +52,7 @@ export function SettingsWindow() {
     const prevSaveHistory = settings?.saveDownloadHistory ?? false;
     const updated = await window.api.updateSettings(partial);
     setSettings(updated);
-    applyTheme(updated.theme);
+    setTheme(updated.theme);
 
     if (prevSaveHistory && !updated.saveDownloadHistory) {
       await window.api.clearHistory();
@@ -99,7 +77,7 @@ export function SettingsWindow() {
       onRecheckBinaries={handleRecheckBinaries}
       onReset={(updated) => {
         setSettings(updated);
-        applyTheme(updated.theme);
+        setTheme(updated.theme);
       }}
       onClose={() => void window.api.closeWindow()}
     />

@@ -42,3 +42,14 @@ export class RemoteServerError extends Data.TaggedError("RemoteServerError")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}
+
+export class IpcError extends Data.TaggedError("IpcError")<{
+  readonly channel: string;
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
+export class LocalFontsError extends Data.TaggedError("LocalFontsError")<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}

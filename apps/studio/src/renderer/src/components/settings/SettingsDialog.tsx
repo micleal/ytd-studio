@@ -232,11 +232,16 @@ export function SettingsForm({
   );
   const [checking, setChecking] = useState(false);
   const onSaveRef = useRef(onSave);
+  const isInitialMountRef = useRef(true);
   useEffect(() => {
     onSaveRef.current = onSave;
   }, [onSave]);
 
   useEffect(() => {
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
     const timeout = window.setTimeout(() => {
       void onSaveRef.current({
         outputDir,

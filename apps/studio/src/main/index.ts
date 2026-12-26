@@ -1852,7 +1852,9 @@ async function hydrateMainState(): Promise<void> {
 
 app.setName("YTD Studio");
 if (IS_DEV) {
-  app.setPath("sessionData", join(app.getPath("appData"), "YTD Studio Dev"));
+  const devDataDir = join(app.getPath("appData"), "YTD Studio Dev");
+  app.setPath("userData", devDataDir);
+  app.setPath("sessionData", devDataDir);
 }
 if (process.platform === "win32") {
   app.setAppUserModelId(IS_DEV ? "com.ytdstudio.app.dev" : "com.ytdstudio.app");

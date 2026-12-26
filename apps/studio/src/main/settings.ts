@@ -1,6 +1,13 @@
 import { app } from "electron";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
-import { join } from "path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import { Context, Effect, Layer, Schema } from "effect";
 import {
   AppSettingsSchema,
@@ -191,11 +198,21 @@ export const SettingsServiceLive = Layer.succeed(SettingsService, {
           if (!existsSync(dir)) {
             mkdirSync(dir, { recursive: true });
           }
-          writeFileSync(
-            getSettingsFilePath(),
-            JSON.stringify(next, null, 2),
-            "utf-8",
-          );
+          const targetPath = getSettingsFilePath();
+          const tempPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+          try {
+            writeFileSync(tempPath, JSON.stringify(next, null, 2), "utf-8");
+            renameSync(tempPath, targetPath);
+          } catch (writeError) {
+            if (existsSync(tempPath)) {
+              try {
+                unlinkSync(tempPath);
+              } catch {
+                // Ignore temp cleanup failures
+              }
+            }
+            throw writeError;
+          }
         },
         catch: (cause) =>
           new SettingsWriteError({
