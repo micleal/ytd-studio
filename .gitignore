@@ -7,3 +7,6 @@ dist/
 apps/studio/tests/downloaded/
 .cache/
 *.tsbuildinfo
+
+# Vite Runtime config
+electron.vite.config.*.mjs
