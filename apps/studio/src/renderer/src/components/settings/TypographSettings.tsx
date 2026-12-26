@@ -183,7 +183,9 @@ export function TypographySettings() {
           <div className="overflow-hidden rounded-lg border border-border bg-background">
             <div className="flex items-center justify-between border-b border-border bg-muted/60 px-3.5 py-2 font-mono text-xs">
               <span className="text-foreground">Download output</span>
-              <span className="text-emerald-600 dark:text-emerald-400">● Live</span>
+              <span className="text-emerald-600 dark:text-emerald-400">
+                ● Live
+              </span>
             </div>
 
             <div
@@ -242,7 +244,7 @@ export function TypographySettings() {
         </div>
 
         {/* Word wrap */}
-        <div className="flex items-center justify-between gap-3 py-5">
+        {/* <div className="flex items-center justify-between gap-3 py-5">
           <div className="space-y-0.5">
             <label
               htmlFor="word-wrap"
@@ -260,10 +262,10 @@ export function TypographySettings() {
             checked={prefs.wordWrap}
             onCheckedChange={(checked) => update("wordWrap", checked)}
           />
-        </div>
+        </div> */}
 
         {/* Advanced */}
-        <Collapsible
+        {/* <Collapsible
           open={advancedOpen}
           onOpenChange={setAdvancedOpen}
           className="pt-4"
@@ -278,7 +280,7 @@ export function TypographySettings() {
             OpenType defaults: cv02 cv03 cv04 cv11 on UI and calt liga on
             monospace.
           </CollapsibleContent>
-        </Collapsible>
+        </Collapsible> */}
       </div>
     </section>
   );
