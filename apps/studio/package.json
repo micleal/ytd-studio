@@ -1,7 +1,7 @@
 {
   "name": "@ytd/studio",
   "displayName": "YTD Studio",
-  "version": "0.11.0-beta.1",
+  "version": "0.11.0-beta.2",
   "private": true,
   "description": "A modern desktop UI for yt-dlp built with Electron, Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Effect",
   "license": "MIT",

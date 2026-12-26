@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'child_process';
+import type { ChildProcess } from "child_process";
 import type {
   AppSettings,
   BinaryStatus,
@@ -6,7 +6,7 @@ import type {
   DownloadProgressEvent,
   VideoMetadata,
 } from "@ytd/shared";
-import { spawn, execFile } from 'child_process';
+import { spawn, execFile } from "child_process";
 import { promisify } from "util";
 import { isAbsolute, resolve } from "path";
 import { mkdirSync } from "fs";
@@ -20,6 +20,9 @@ const execFileAsync = promisify(execFile);
 
 const PROGRESS_REGEX =
   /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)(?:\s+at\s+(.+?)\s+ETA\s+(.+)|\s+in\s+.+?\s+at\s+(.+))$/i;
+
+const UNKNOWN_SIZE_PROGRESS_REGEX =
+  /\[download\]\s+([^\s]+)\s+at\s+(.+?)\s+\((\d{2}:\d{2}(?::\d{2})?)\)$/i;
 
 function readSubtitleTracks(
   value: unknown,
@@ -73,6 +76,7 @@ function buildDownloadArgs(
     "--newline",
     "--progress",
     "--no-color",
+    ...(settings.ytDlpDebugMode ? ["-v"] : []),
     "-o",
     outputTemplate,
   ];
@@ -372,9 +376,7 @@ export const YtDlpServiceLive = Layer.effect(
         const thumbnail =
           (typeof data.thumbnail === "string" && data.thumbnail) ||
           (typeof firstEntry?.thumbnail === "string" && firstEntry.thumbnail) ||
-          (typeof lastThumbnail?.url === "string"
-            ? lastThumbnail.url
-            : null);
+          (typeof lastThumbnail?.url === "string" ? lastThumbnail.url : null);
 
         const subtitleTracks = [
           ...readSubtitleTracks(data.subtitles, "write"),
@@ -407,8 +409,7 @@ export const YtDlpServiceLive = Layer.effect(
           playlistEntries: isPlaylist
             ? entries.map((entry, index) => {
                 const entryId =
-                  typeof entry.id === "string" ||
-                  typeof entry.id === "number"
+                  typeof entry.id === "string" || typeof entry.id === "number"
                     ? String(entry.id)
                     : `${index + 1}`;
                 const entryUrl =
@@ -427,7 +428,9 @@ export const YtDlpServiceLive = Layer.effect(
                   (typeof entry.thumbnail === "string" && entry.thumbnail) ||
                   entryThumbnails
                     .map((thumbnail) => thumbnail.url)
-                    .find((value): value is string => typeof value === "string") ||
+                    .find(
+                      (value): value is string => typeof value === "string",
+                    ) ||
                   null;
 
                 return {
@@ -515,8 +518,14 @@ export const YtDlpServiceLive = Layer.effect(
             }
 
             if (line.startsWith("PLAYLIST_ITEM:")) {
-              const [indexValue, idValue, titleValue, urlValue, thumbnailValue, uploaderValue] =
-                line.slice("PLAYLIST_ITEM:".length).split("\t");
+              const [
+                indexValue,
+                idValue,
+                titleValue,
+                urlValue,
+                thumbnailValue,
+                uploaderValue,
+              ] = line.slice("PLAYLIST_ITEM:".length).split("\t");
               const parseJsonValue = (value: string | undefined): unknown => {
                 if (!value) return undefined;
                 try {
@@ -609,6 +618,17 @@ export const YtDlpServiceLive = Layer.effect(
                   speed: progressMatch[3] ?? progressMatch[5] ?? "",
                   eta: progressMatch[4] ?? "",
                 },
+              });
+              return;
+            }
+
+            const unknownSizeMatch = line.match(UNKNOWN_SIZE_PROGRESS_REGEX);
+            if (unknownSizeMatch) {
+              const [, downloaded, speed, elapsed] = unknownSizeMatch;
+              onEvent({
+                id,
+                speed: speed ?? "",
+                logLine: `[stream:download] ${downloaded} · ${speed} (${elapsed})`,
               });
               return;
             }

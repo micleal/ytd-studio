@@ -27,10 +27,21 @@ export const SubtitleTrackSchema = Schema.Struct({
 });
 export type SubtitleTrack = typeof SubtitleTrackSchema.Type;
 
-export const AudioFormatSchema = Schema.Literals(["mp3", "m4a", "opus", "flac", "wav"]);
+export const AudioFormatSchema = Schema.Literals([
+  "mp3",
+  "m4a",
+  "opus",
+  "flac",
+  "wav",
+]);
 export type AudioFormat = typeof AudioFormatSchema.Type;
 
-export const AudioQualitySchema = Schema.Literals(["0", "320K", "192K", "128K"]);
+export const AudioQualitySchema = Schema.Literals([
+  "0",
+  "320K",
+  "192K",
+  "128K",
+]);
 export type AudioQuality = typeof AudioQualitySchema.Type;
 
 export const ThemeModeSchema = Schema.Literals(["system", "dark", "light"]);
@@ -121,9 +132,7 @@ export const DownloadProgressEventSchema = Schema.Struct({
   totalSize: Schema.optional(Schema.String),
   filePath: Schema.optional(Schema.String),
   playlistFiles: Schema.optional(
-    Schema.Array(
-      Schema.Struct({ index: Schema.Number, path: Schema.String }),
-    ),
+    Schema.Array(Schema.Struct({ index: Schema.Number, path: Schema.String })),
   ),
   playlistProgress: Schema.optional(
     Schema.Struct({
@@ -154,9 +163,7 @@ export const DownloadItemSchema = Schema.Struct({
   thumbnail: Schema.NullOr(Schema.String),
   playlistEntries: Schema.optional(Schema.Array(PlaylistEntrySchema)),
   playlistFiles: Schema.optional(
-    Schema.Array(
-      Schema.Struct({ index: Schema.Number, path: Schema.String }),
-    ),
+    Schema.Array(Schema.Struct({ index: Schema.Number, path: Schema.String })),
   ),
   playlistProgress: Schema.optional(
     Schema.Array(
@@ -200,8 +207,21 @@ export const PlayerSettingsSchema = Schema.Struct({
 });
 export type PlayerSettings = typeof PlayerSettingsSchema.Type;
 
-export const YtDlpCheckIntervalSchema = Schema.Literals(["daily", "weekly", "monthly"]);
+export const YtDlpCheckIntervalSchema = Schema.Literals([
+  "daily",
+  "weekly",
+  "monthly",
+]);
 export type YtDlpCheckInterval = typeof YtDlpCheckIntervalSchema.Type;
+
+export const DebugPreferencesSchema = Schema.Struct({
+  ytDlpDebugMode: Schema.Boolean,
+});
+export type DebugPreferences = typeof DebugPreferencesSchema.Type;
+
+export const DEFAULT_DEBUG_PREFERENCES: DebugPreferences = {
+  ytDlpDebugMode: false,
+};
 
 export const AppSettingsSchema = Schema.Struct({
   outputDir: Schema.String,
@@ -209,9 +229,11 @@ export const AppSettingsSchema = Schema.Struct({
   ytDlpPath: Schema.String,
   ffmpegPath: Schema.String,
   ytDlpCheckInterval: YtDlpCheckIntervalSchema,
+  ytDlpDebugMode: Schema.Boolean,
   lastYtDlpCheckAt: Schema.NullOr(Schema.Number),
   cookiesFromBrowser: CookiesBrowserSchema,
   videoQuality: VideoQualitySchema,
+  videoFormat: VideoFormatSchema,
   theme: ThemeModeSchema,
   saveDownloadHistory: Schema.Boolean,
   autoAnalyzeUrl: Schema.Boolean,
@@ -224,6 +246,29 @@ export const AppSettingsSchema = Schema.Struct({
   volume: Schema.Number,
 });
 export type AppSettings = typeof AppSettingsSchema.Type;
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  outputDir: "downloads",
+  domainDownloadDirs: {},
+  ytDlpPath: "yt-dlp",
+  ffmpegPath: "ffmpeg",
+  ytDlpCheckInterval: "weekly",
+  lastYtDlpCheckAt: null,
+  ytDlpDebugMode: false,
+  autoAnalyzeUrl: true,
+  closeToTaskbar: false,
+  cookiesFromBrowser: "none",
+  saveDownloadHistory: true,
+  videoQuality: "1080",
+  videoFormat: "mp4",
+  startMinimizedToTray: false,
+  launchAtStartup: false,
+  subtitleFontSize: 16,
+  subtitleBackgroundEnabled: true,
+  subtitleColor: "white",
+  theme: "system",
+  volume: 1,
+};
 
 export interface StartDownloadPayload {
   id: string;
