@@ -1,10 +1,10 @@
 import { useDebugSettings } from "@/hooks/useDebugSettings";
-import { Checkbox } from "@ytd/ui";
+import { Label } from "@ytd/ui/components/label";
+import { Switch } from "@ytd/ui/components/switch";
 import {
   Item,
+  ItemActions,
   ItemContent,
-  ItemDescription,
-  ItemHeader,
   ItemTitle,
 } from "@ytd/ui/components/item";
 
@@ -18,21 +18,22 @@ export function DebugSettings() {
         <p className="text-muted-foreground">Debugging Tools</p>
       </div>
       <div className="space-y-2">
-        <Item variant="outline">
+        <Item variant="outline" className="bg-muted/20">
           <ItemContent>
-            <ItemHeader>
-              <ItemTitle>yt-dlp</ItemTitle>
-              <ItemDescription>
-                <Checkbox
-                  checked={prefs.ytDlpDebugMode}
-                  disabled={isLoading}
-                  onCheckedChange={(checked) =>
-                    update("ytDlpDebugMode", checked === true)
-                  }
-                />
-              </ItemDescription>
-            </ItemHeader>
+            <ItemTitle>
+              <Label htmlFor="yt-dlp-debug-mode" className="cursor-pointer">
+                yt-dlp
+              </Label>
+            </ItemTitle>
           </ItemContent>
+          <ItemActions>
+            <Switch
+              id="yt-dlp-debug-mode"
+              checked={prefs.ytDlpDebugMode}
+              disabled={isLoading}
+              onCheckedChange={(checked) => update("ytDlpDebugMode", checked)}
+            />
+          </ItemActions>
         </Item>
       </div>
     </>

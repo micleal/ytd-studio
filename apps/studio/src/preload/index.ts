@@ -137,8 +137,10 @@ const api = {
   },
   runMenuAction: (action: MenuAction): Promise<void> => ipcRenderer.invoke("menu:action", action),
 
-  runPlayer: (media: string | PlayerMediaPayload): Promise<void> =>
-    ipcRenderer.invoke("player:start", media),
+  runPlayer: (
+    media: string | PlayerMediaPayload,
+    options?: { newWindow?: boolean },
+  ): Promise<void> => ipcRenderer.invoke("player:start", media, options),
   openPlayer: (): Promise<void> => ipcRenderer.invoke("player:open"),
   pickPlayerMedia: (): Promise<string | null> => ipcRenderer.invoke("player:pick-media"),
   getPlayerMedia: (): Promise<PlayerMediaState | null> => ipcRenderer.invoke("player:get-media"),

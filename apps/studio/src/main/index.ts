@@ -916,6 +916,38 @@ async function broadcastPlaylistsUpdated(): Promise<void> {
   }
 }
 
+function getLastPlayerWindow(): [BrowserWindow, PlayerWindowState] | null {
+  const entries = Array.from(playerWindows.entries());
+  for (let i = entries.length - 1; i >= 0; i -= 1) {
+    const entry = entries[i];
+    if (entry && !entry[0].isDestroyed()) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+async function switchPlayerWindowMedia(
+  win: BrowserWindow,
+  state: PlayerWindowState,
+  media: string | PlayerMediaPayload,
+): Promise<void> {
+  const seq = ++state.mediaResolutionSeq;
+  const resolution = resolvePlayerMediaState(media);
+  state.pendingMediaResolution = resolution;
+  const nextMedia = await resolution;
+  if (seq !== state.mediaResolutionSeq) return;
+  state.currentMedia = nextMedia;
+  if (!win.isDestroyed()) {
+    win.setTitle(
+      nextMedia.title
+        ? `${nextMedia.title} — ${APP_TITLE}`
+        : `${APP_TITLE} Player`,
+    );
+    win.webContents.send("player:media-changed", nextMedia);
+  }
+}
+
 function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   const nextMedia = media === undefined ? null : buildPlayerMediaState(media);
   const state: PlayerWindowState = {
@@ -1319,7 +1351,22 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     "player:start",
-    (_event, media: string | PlayerMediaPayload) => {
+    async (
+      _event,
+      media: string | PlayerMediaPayload,
+      options?: { newWindow?: boolean },
+    ) => {
+      if (!options?.newWindow) {
+        const existing = getLastPlayerWindow();
+        if (existing) {
+          const [win, state] = existing;
+          if (win.isMinimized()) win.restore();
+          win.show();
+          win.focus();
+          await switchPlayerWindowMedia(win, state, media);
+          return;
+        }
+      }
       createPlayerWindow(media);
     },
   );
@@ -1457,20 +1504,7 @@ function registerIpcHandlers(): void {
       const win = BrowserWindow.fromWebContents(event.sender);
       const state = win ? playerWindows.get(win) : undefined;
       if (!win || !state) return;
-      const seq = ++state.mediaResolutionSeq;
-      const resolution = resolvePlayerMediaState(media);
-      state.pendingMediaResolution = resolution;
-      const nextMedia = await resolution;
-      if (seq !== state.mediaResolutionSeq) return;
-      state.currentMedia = nextMedia;
-      if (!win.isDestroyed()) {
-        win.setTitle(
-          nextMedia.title
-            ? `${nextMedia.title} — ${APP_TITLE}`
-            : `${APP_TITLE} Player`,
-        );
-        win.webContents.send("player:media-changed", nextMedia);
-      }
+      await switchPlayerWindowMedia(win, state, media);
     },
   );
 
