@@ -6,14 +6,14 @@ The desktop apps use Electron, electron-vite, React, and TypeScript. Download an
 
 ## What is in this repository?
 
-| Project | Location | Purpose |
-| --- | --- | --- |
-| **YTD Studio** | `apps/studio` | Main app for preparing and managing yt-dlp downloads. It includes download options and queues, history, settings, and an in-app media player. This is the primary app for most users. |
-| **YTD Player** | `apps/player` | Standalone media player for local audio and video, with subtitle and playlist support. It is an alpha companion app and is not the main download interface. |
-| **YTD Studio Remote** | `apps/android` | Android companion for pairing with Studio, managing downloads, and streaming completed media. |
-| **Shared logic** | `packages/shared` | Types, schemas, and media/player logic shared by apps. |
-| **Shared UI** | `packages/ui` | Reusable React components, player UI, and styles. |
-| **Tooling** | `tooling/*` | Shared TypeScript, lint, formatting, and Tailwind configuration. |
+| Project               | Location          | Purpose                                                                                                                                                                               |
+| --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **YTD Studio**        | `apps/studio`     | Main app for preparing and managing yt-dlp downloads. It includes download options and queues, history, settings, and an in-app media player. This is the primary app for most users. |
+| **YTD Player**        | `apps/player`     | Standalone media player for local audio and video, with subtitle and playlist support. It is an alpha companion app and is not the main download interface.                           |
+| **YTD Studio Remote** | `apps/android`    | Android companion for pairing with Studio, managing downloads, and streaming completed media.                                                                                         |
+| **Shared logic**      | `packages/shared` | Types, schemas, and media/player logic shared by apps.                                                                                                                                |
+| **Shared UI**         | `packages/ui`     | Reusable React components, player UI, and styles.                                                                                                                                     |
+| **Tooling**           | `tooling/*`       | Shared TypeScript, lint, formatting, and Tailwind configuration.                                                                                                                      |
 
 ## Requirements
 
@@ -103,6 +103,7 @@ This project is licensed under the MIT License. See [LICENSE](LICENSE) for the f
 ## Contributing
 
 Keep changes scoped to the relevant app or shared package, follow the repository's `AGENTS.md` guidance, and run the applicable typecheck, lint, and format checks before opening a change. Please include the target operating system when reporting build or packaging issues.
+
 # Android bridge (local network)
 
 YTD Studio starts a token-protected HTTP API on port `47831`, bound to the local network. On first launch, open the app's user data directory and read `remote-control.json` for the host address and bearer token. The token stays the same on later launches. Keep it private; anyone with it can start and cancel downloads and stream completed files. Set `YTD_REMOTE_PORT` before launching Studio to use another port.
@@ -131,3 +132,7 @@ pnpm dev:android
 The app refreshes download status every 2.5 seconds, can start video downloads using Studio's default output folder and cancel active downloads, and plays completed audio or video with native controls. The native media player sends authenticated requests directly to Studio; its HTTP byte-range support enables seeking without downloading the whole file first. Android cleartext HTTP is enabled for the local-network bridge.
 
 Use `pnpm --filter @ytd/android typecheck` to typecheck the app, or `pnpm build:android` to export its Android JavaScript bundle. Building an installable APK locally requires the Android SDK and can be done through Expo's EAS Build workflow.
+
+## [TODO](./TODO.md)
+
+A Task todo list

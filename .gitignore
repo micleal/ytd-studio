@@ -9,4 +9,4 @@ apps/studio/tests/downloaded/
 *.tsbuildinfo
 
 # Vite Runtime config
-electron.vite.config.*.mjs
+electron.vite.config.ts.*.mjs
