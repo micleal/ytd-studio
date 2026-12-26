@@ -1,8 +1,0 @@
-{
-  "key": "player",
-  "version": "0.0.1",
-  "description": "A simple and easy media player with Electron, Vite, React, TypeScript, Tailwind CSS, shadcn/ui, and Effect",
-  "productName": "YTD Player",
-  "executableName": "YTD Player.exe",
-  "defaultFolderName": "YTD Player"
-}

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import {
   FolderOpen,
+  FilePenLine,
   Play,
   RotateCcw,
   Square,
@@ -46,8 +47,7 @@ export function DownloadCard({
 }: DownloadCardProps) {
   const [showLogs, setShowLogs] = useState(false);
 
-  const isRunning =
-    item.status === "downloading" || item.status === "post-processing";
+  const isRunning = item.status === "downloading" || item.status === "post-processing";
   const isActive = item.status === "queued" || isRunning;
 
   const statusBadge = () => {
@@ -55,11 +55,7 @@ export function DownloadCard({
       case "queued":
         return <Badge variant="secondary">Queued</Badge>;
       case "downloading":
-        return (
-          <Badge variant="default">
-            Downloading {item.progress.toFixed(1)}%
-          </Badge>
-        );
+        return <Badge variant="default">Downloading {item.progress.toFixed(1)}%</Badge>;
       case "post-processing":
         return <Badge variant="warning">Processing</Badge>;
       case "completed":
@@ -85,13 +81,7 @@ export function DownloadCard({
       thumbnail: item.thumbnail,
       mode: item.options.mode,
     });
-  }, [
-    item.filePath,
-    item.options.mode,
-    item.thumbnail,
-    item.title,
-    item.uploader,
-  ]);
+  }, [item.filePath, item.options.mode, item.thumbnail, item.title, item.uploader]);
 
   return (
     <div
@@ -100,11 +90,7 @@ export function DownloadCard({
       <div className="flex items-start gap-3.5">
         <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-muted flex items-center justify-center">
           {item.thumbnail ? (
-            <img
-              src={item.thumbnail}
-              alt={item.title}
-              className="h-full w-full object-cover"
-            />
+            <img src={item.thumbnail} alt={item.title} className="h-full w-full object-cover" />
           ) : item.options.mode === "audio" ? (
             <Music className="h-6 w-6 text-muted-foreground" />
           ) : (
@@ -115,9 +101,7 @@ export function DownloadCard({
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate font-medium text-sm leading-snug">
-                {item.title}
-              </p>
+              <p className="truncate font-medium text-sm leading-snug">{item.title}</p>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>{item.uploader}</span>
                 <span>•</span>
@@ -167,9 +151,7 @@ export function DownloadCard({
                 <Checkbox
                   id={`hide-download-${item.id}`}
                   checked={Boolean(item.hidden)}
-                  onCheckedChange={(checked) =>
-                    onToggleHidden(item.id, checked === true)
-                  }
+                  onCheckedChange={(checked) => onToggleHidden(item.id, checked === true)}
                 />
                 <Label
                   htmlFor={`hide-download-${item.id}`}
@@ -216,9 +198,7 @@ export function DownloadCard({
                     </Button>
                     <ButtonGroupSeparator />
                     <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={<Button variant="outline" size="sm" />}
-                      >
+                      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
                         <ChevronDownIcon />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
@@ -234,6 +214,18 @@ export function DownloadCard({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </ButtonGroup>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    aria-label="Edit metadata and subtitles"
+                    title="Edit metadata and subtitles"
+                    onClick={() => {
+                      if (item.filePath) void window.api.openMetadataEditor(item.filePath);
+                    }}
+                  >
+                    <FilePenLine className="size-3" />
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -286,15 +278,14 @@ export function DownloadCard({
             </div>
           </div>
 
-          {showLogs && (
-            <div className="mt-2">
-              <DownloadLogTerminal
-                items={[{ title: item.title, logs: item.logs }]}
-              />
-            </div>
-          )}
         </div>
       </div>
+
+      {showLogs && (
+        <div className="mt-3">
+          <DownloadLogTerminal items={[{ title: item.title, logs: item.logs }]} />
+        </div>
+      )}
     </div>
   );
 }

@@ -29,6 +29,7 @@
     "with-env": "dotenv -e ../../../.env --"
   },
   "dependencies": {
+    "@effect/atom-react": "catalog:",
     "@t3-oss/env-core": "^0.13.11",
     "@ytd/shared": "workspace:*",
     "@ytd/ui": "workspace:*",
@@ -50,6 +51,7 @@
     "@ytd/tsconfig": "workspace:*",
     "electron": "catalog:",
     "electron-builder": "^26.18.0",
+    "electron-updater": "catalog:",
     "electron-vite": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

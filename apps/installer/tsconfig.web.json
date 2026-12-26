@@ -1,7 +1,0 @@
-{
-  "extends": "@ytd/tsconfig/electron-web.json",
-  "compilerOptions": {
-    "paths": { "@/*": ["./src/renderer/src/*"] }
-  },
-  "include": ["src/renderer/src/**/*", "src/preload/*.d.ts"]
-}

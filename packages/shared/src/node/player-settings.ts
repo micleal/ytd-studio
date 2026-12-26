@@ -11,6 +11,7 @@ export function getDefaultPlayerSettings(): PlayerSettings {
     subtitleFontSize: 16,
     subtitleBackgroundEnabled: true,
     subtitleColor: "white",
+    volume: 1,
   };
 }
 
@@ -51,6 +52,10 @@ export function makePlayerSettingsServiceLive(getUserDataDir: () => string) {
           parsed.subtitleColor === "yellow" || parsed.subtitleColor === "white"
             ? parsed.subtitleColor
             : defaults.subtitleColor,
+        volume:
+          typeof parsed.volume === "number" && Number.isFinite(parsed.volume)
+            ? Math.min(1, Math.max(0, parsed.volume))
+            : defaults.volume,
       };
       return Schema.decodeUnknownSync(PlayerSettingsSchema)(merged);
     } catch {

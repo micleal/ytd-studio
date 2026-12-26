@@ -98,9 +98,6 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: YTD Studio
   uninstallDisplayName: YTD Studio
-  installerSidebar: build/nsis-sidebar.bmp
-  uninstallerSidebar: build/nsis-sidebar.bmp
-  include: ../../scripts/installer.nsh
 portable:
   artifactName: YTD-Studio-Portable-${version}-${arch}.${ext}
 mac:
@@ -127,3 +124,7 @@ linux:
     - target: deb
       arch:
         - x64
+publish:
+  provider: github
+  owner: micleal
+  repo: yt-dlp-app

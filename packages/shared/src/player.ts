@@ -15,7 +15,12 @@ export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 export type PlaylistLoopMode = "none" | "all" | "one";
 
-export type TaskbarProgressMode = "none" | "normal" | "indeterminate" | "error" | "paused";
+export type TaskbarProgressMode =
+  | "none"
+  | "normal"
+  | "indeterminate"
+  | "error"
+  | "paused";
 
 export interface WindowState {
   isMaximized: boolean;
@@ -28,6 +33,7 @@ export interface PlayerPreferences {
   subtitleFontSize: number;
   subtitleBackgroundEnabled: boolean;
   subtitleColor: SubtitleColor;
+  volume: number;
 }
 
 export interface PlayerWindowApi {
@@ -35,12 +41,17 @@ export interface PlayerWindowApi {
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<void>;
   closeWindow: () => Promise<void>;
-  setTaskbarProgress?: (progress: number, mode?: TaskbarProgressMode) => Promise<void>;
+  setTaskbarProgress?: (
+    progress: number,
+    mode?: TaskbarProgressMode,
+  ) => Promise<void>;
   onWindowStateChange: (
     callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
   ) => () => void;
   getPlayerMedia: () => Promise<PlayerMediaState | null>;
-  onPlayerMediaChanged: (callback: (media: PlayerMediaState) => void) => () => void;
+  onPlayerMediaChanged: (
+    callback: (media: PlayerMediaState) => void,
+  ) => () => void;
   runPlayer: (media: string | PlayerMediaPayload) => Promise<void>;
   switchPlayerMedia: (media: string | PlayerMediaPayload) => Promise<void>;
   pickPlayerMedia: () => Promise<string | null>;
@@ -49,19 +60,38 @@ export interface PlayerWindowApi {
   getPlayerLyrics?: (filePath: string) => Promise<string | null>;
   pickPlayerSubtitle: () => Promise<PlayerSubtitleTrack | null>;
   pickPlayerPlaylistMedia: () => Promise<MediaPayload[]>;
-  getPlayerMediaPlaylist: (filePath: string) => Promise<PlayerMediaPlaylist | null>;
+  getPlayerMediaPlaylist: (
+    filePath: string,
+  ) => Promise<PlayerMediaPlaylist | null>;
   getPlayerPlaylists: () => Promise<PlayerMediaPlaylist[]>;
-  savePlayerMediaPlaylist: (playlist: PlayerMediaPlaylist) => Promise<PlayerMediaPlaylist>;
+  savePlayerMediaPlaylist: (
+    playlist: PlayerMediaPlaylist,
+  ) => Promise<PlayerMediaPlaylist>;
   deletePlayerMediaPlaylist: (id: string) => Promise<void>;
-  onPlayerPlaylistsUpdated: (callback: (playlists: PlayerMediaPlaylist[]) => void) => () => void;
+  onPlayerPlaylistsUpdated: (
+    callback: (playlists: PlayerMediaPlaylist[]) => void,
+  ) => () => void;
   getSettings: () => Promise<PlayerPreferences>;
-  updateSettings: (partial: Partial<PlayerPreferences>) => Promise<PlayerPreferences>;
-  onSettingsChanged: (callback: (settings: PlayerPreferences) => void) => () => void;
+  updateSettings: (
+    partial: Partial<PlayerPreferences>,
+  ) => Promise<PlayerPreferences>;
+  onSettingsChanged: (
+    callback: (settings: PlayerPreferences) => void,
+  ) => () => void;
   showInFolder: (filePath: string) => Promise<void>;
   openPath: (targetPath: string) => Promise<void>;
+  openStudio: () => Promise<void>;
 }
 
-export const AUDIO_EXTENSIONS = new Set([".mp3", ".m4a", ".aac", ".opus", ".ogg", ".flac", ".wav"]);
+export const AUDIO_EXTENSIONS = new Set([
+  ".mp3",
+  ".m4a",
+  ".aac",
+  ".opus",
+  ".ogg",
+  ".flac",
+  ".wav",
+]);
 
 export const TRANSCODE_VIDEO_EXTENSIONS = new Set([".avi"]);
 
@@ -145,7 +175,10 @@ export function formatPlayerTime(seconds: number): string {
   return `${minutes}:${paddedSecs}`;
 }
 
-export function resolveMediaMode(filePath: string, requestedMode?: DownloadMode): DownloadMode {
+export function resolveMediaMode(
+  filePath: string,
+  requestedMode?: DownloadMode,
+): DownloadMode {
   if (requestedMode) {
     return requestedMode;
   }
@@ -257,7 +290,9 @@ export interface ProbedSubtitleStream {
   format: "text" | "pgs";
 }
 
-export function parseFfmpegSubtitleStreams(stderr: string): ProbedSubtitleStream[] {
+export function parseFfmpegSubtitleStreams(
+  stderr: string,
+): ProbedSubtitleStream[] {
   const lines = stderr.split(/\r?\n/);
   const streams: ProbedSubtitleStream[] = [];
   let current: ProbedSubtitleStream | null = null;
@@ -318,10 +353,15 @@ export function parseFfmpegSubtitleStreams(stderr: string): ProbedSubtitleStream
   }
 
   return streams
-    .filter((s) => TEXT_SUBTITLE_CODECS.has(s.codec) || PGS_SUBTITLE_CODECS.has(s.codec))
+    .filter(
+      (s) =>
+        TEXT_SUBTITLE_CODECS.has(s.codec) || PGS_SUBTITLE_CODECS.has(s.codec),
+    )
     .map((s) => ({
       ...s,
-      format: PGS_SUBTITLE_CODECS.has(s.codec) ? ("pgs" as const) : ("text" as const),
+      format: PGS_SUBTITLE_CODECS.has(s.codec)
+        ? ("pgs" as const)
+        : ("text" as const),
     }));
 }
 

@@ -13,7 +13,7 @@ import {
   Settings,
   Square,
 } from "lucide-react";
-import type { AppSettings, DownloadItem } from "@ytd/shared";
+import type { DownloadItem } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 import { Progress } from "@ytd/ui/components/progress";
@@ -26,37 +26,24 @@ function isDownloadingStatus(status: DownloadItem["status"]): boolean {
   return status === "queued" || status === "downloading" || status === "post-processing";
 }
 
-function applyThemeMode(themeMode: AppSettings["theme"]): void {
-  const root = document.documentElement;
-  if (themeMode === "dark") {
-    root.classList.add("dark");
-  } else if (themeMode === "light") {
-    root.classList.remove("dark");
-  } else {
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    root.classList.toggle("dark", prefersDark);
-  }
-}
-
 export function TrayPopover() {
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
   const [savedQueue, setSavedQueue] = useState<DownloadItem[]>([]);
   const [tab, setTab] = useState<TrayTab>("all");
-  const [theme, setTheme] = useState<AppSettings["theme"]>("dark");
+  const [serverRunning, setServerRunning] = useState<boolean | null>(null);
 
   useEffect(() => {
     document.title = "YTD Studio";
 
     const init = async () => {
-      const [items, settings, queue] = await Promise.all([
+      const [items, queue] = await Promise.all([
         window.api.getTrayDownloads(),
-        window.api.getSettings(),
         window.api.getSavedQueue(),
       ]);
+      const serverStatus = await window.api.getRemoteServerStatus();
       setDownloads(items);
       setSavedQueue(queue);
-      setTheme(settings.theme);
-      applyThemeMode(settings.theme);
+      setServerRunning(serverStatus.running);
     };
 
     void init();
@@ -65,26 +52,15 @@ export function TrayPopover() {
       setDownloads(items);
     });
 
-    const unsubscribeSettings = window.api.onSettingsChanged((nextSettings) => {
-      setTheme(nextSettings.theme);
-      applyThemeMode(nextSettings.theme);
-    });
     const unsubscribeQueue = window.api.onSavedQueueUpdated(setSavedQueue);
+    const unsubscribeServer = window.api.onRemoteServerStatus((status) => setServerRunning(status.running));
 
     return () => {
       unsubscribeDownloads();
-      unsubscribeSettings();
       unsubscribeQueue();
+      unsubscribeServer();
     };
   }, []);
-
-  useEffect(() => {
-    if (theme !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyThemeMode("system");
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, [theme]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -192,6 +168,10 @@ export function TrayPopover() {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
+          <Badge variant={serverRunning ? "secondary" : "destructive"} className="h-5 px-1.5 text-[10px]">
+            <span className={`mr-1 size-1.5 rounded-full ${serverRunning ? "bg-emerald-500" : "bg-current"}`} />
+            Server {serverRunning === null ? "…" : serverRunning ? "online" : "offline"}
+          </Badge>
           {counts.downloading > 0 ? (
             <Badge variant="default" className="h-5 px-1.5 text-[10px]">
               {counts.downloading} downloading

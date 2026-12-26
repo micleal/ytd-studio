@@ -1,5 +1,6 @@
 import {
   Copy,
+  Download,
   ExternalLink,
   FilePlus,
   Film,
@@ -19,6 +20,7 @@ interface PlayerTitleBarProps {
   isWindowFullScreen: boolean;
   isMaximized: boolean;
   onOpenMedia: () => void;
+  onOpenStudio: () => void;
   onShowInFolder: (filePath: string) => void;
   onOpenExternal: (filePath: string) => void;
   onMinimize: () => void;
@@ -33,6 +35,7 @@ export function PlayerTitleBar({
   isWindowFullScreen,
   isMaximized,
   onOpenMedia,
+  onOpenStudio,
   onShowInFolder,
   onOpenExternal,
   onMinimize,
@@ -50,9 +53,16 @@ export function PlayerTitleBar({
         }`}
       >
         <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/15 text-primary">
-          {isAudio ? <Music className="h-3 w-3" /> : <Film className="h-3 w-3" />}
+          {isAudio ? (
+            <Music className="h-3 w-3" />
+          ) : (
+            <Film className="h-3 w-3" />
+          )}
         </div>
-        <span className="truncate text-xs font-medium text-foreground" title={title}>
+        <span
+          className="truncate text-xs font-medium text-foreground"
+          title={title}
+        >
           {title}
         </span>
         {media?.uploader && (
@@ -63,6 +73,19 @@ export function PlayerTitleBar({
       </div>
 
       <div className="app-no-drag ml-2 flex h-full shrink-0 items-center">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          onClick={onOpenStudio}
+          title="Open the Studio window"
+        >
+          <span className="bg-primary rounded size-4 items-center justify-center flex">
+            <Download className="size-3" />
+          </span>
+          Studio
+        </Button>
         <Button
           type="button"
           variant="ghost"

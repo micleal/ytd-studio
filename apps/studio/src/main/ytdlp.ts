@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'child_process';
+import type { ChildProcess } from "child_process";
 import type {
   AppSettings,
   BinaryStatus,
@@ -6,7 +6,7 @@ import type {
   DownloadProgressEvent,
   VideoMetadata,
 } from "@ytd/shared";
-import { spawn, execFile } from 'child_process';
+import { spawn, execFile } from "child_process";
 import { promisify } from "util";
 import { isAbsolute, resolve } from "path";
 import { mkdirSync } from "fs";
@@ -19,7 +19,10 @@ import { resolveCookiesFromBrowserArg } from "./browserCookies";
 const execFileAsync = promisify(execFile);
 
 const PROGRESS_REGEX =
-  /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)\s+at\s+([^\s]+)\s+ETA\s+([^\s]+)/i;
+  /\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)(?:\s+at\s+(.+?)\s+ETA\s+(.+)|\s+in\s+.+?\s+at\s+(.+))$/i;
+
+const UNKNOWN_SIZE_PROGRESS_REGEX =
+  /\[download\]\s+([^\s]+)\s+at\s+(.+?)\s+\((\d{2}:\d{2}(?::\d{2})?)\)$/i;
 
 function readSubtitleTracks(
   value: unknown,
@@ -73,6 +76,7 @@ function buildDownloadArgs(
     "--newline",
     "--progress",
     "--no-color",
+    ...(settings.ytDlpDebugMode ? ["-v"] : []),
     "-o",
     outputTemplate,
   ];
@@ -161,7 +165,16 @@ function buildDownloadArgs(
     args.push("--sponsorblock-remove", "sponsor");
   }
 
-  args.push("--print", "after_move:FINAL_PATH:%(filepath)j");
+  args.push(
+    "--print",
+    "after_move:FINAL_PATH:%(playlist_index|0)s:%(filepath)j",
+  );
+  if (options.downloadPlaylist) {
+    args.push(
+      "--print",
+      "before_dl:PLAYLIST_ITEM:%(playlist_index|0)s\t%(id)j\t%(title)j\t%(webpage_url)j\t%(thumbnail)j\t%(uploader)j",
+    );
+  }
   args.push(url);
   return args;
 }
@@ -187,7 +200,8 @@ function resolveDomainOutputDir(
   } catch {
     // Keep the configured general output folder for malformed or local URLs.
   }
-  if (!configured?.trim()) return options.outputDir;
+  const baseOutputDir = options.outputDir.trim() || settings.outputDir;
+  if (!configured?.trim()) return baseOutputDir;
   const expanded = configured.replace(
     /%([A-Za-z_][A-Za-z0-9_]*)%/g,
     // oxlint-disable-next-line no-restricted-properties -- Expand arbitrary OS env vars (e.g. %USERPROFILE%, %LOCALAPPDATA%); t3-env strips undeclared keys.
@@ -195,7 +209,7 @@ function resolveDomainOutputDir(
   );
   const outputDir = isAbsolute(expanded)
     ? expanded
-    : resolve(options.outputDir, expanded);
+    : resolve(baseOutputDir, expanded);
   mkdirSync(outputDir, { recursive: true });
   return outputDir;
 }
@@ -362,9 +376,7 @@ export const YtDlpServiceLive = Layer.effect(
         const thumbnail =
           (typeof data.thumbnail === "string" && data.thumbnail) ||
           (typeof firstEntry?.thumbnail === "string" && firstEntry.thumbnail) ||
-          (typeof lastThumbnail?.url === "string"
-            ? lastThumbnail.url
-            : null);
+          (typeof lastThumbnail?.url === "string" ? lastThumbnail.url : null);
 
         const subtitleTracks = [
           ...readSubtitleTracks(data.subtitles, "write"),
@@ -394,6 +406,47 @@ export const YtDlpServiceLive = Layer.effect(
               ? data.playlist_count
               : entries.length
             : null,
+          playlistEntries: isPlaylist
+            ? entries.map((entry, index) => {
+                const entryId =
+                  typeof entry.id === "string" || typeof entry.id === "number"
+                    ? String(entry.id)
+                    : `${index + 1}`;
+                const entryUrl =
+                  typeof entry.webpage_url === "string"
+                    ? entry.webpage_url
+                    : typeof entry.url === "string" &&
+                        /^https?:\/\//i.test(entry.url)
+                      ? entry.url
+                      : entryId
+                        ? `https://www.youtube.com/watch?v=${encodeURIComponent(entryId)}`
+                        : url;
+                const entryThumbnails = Array.isArray(entry.thumbnails)
+                  ? (entry.thumbnails as Array<Record<string, unknown>>)
+                  : [];
+                const entryThumbnail =
+                  (typeof entry.thumbnail === "string" && entry.thumbnail) ||
+                  entryThumbnails
+                    .map((thumbnail) => thumbnail.url)
+                    .find(
+                      (value): value is string => typeof value === "string",
+                    ) ||
+                  null;
+
+                return {
+                  id: entryId,
+                  title: String(entry.title || `Video ${index + 1}`),
+                  url: entryUrl,
+                  thumbnail: entryThumbnail,
+                  uploader: String(
+                    entry.uploader ||
+                      entry.channel ||
+                      entry.playlist_uploader ||
+                      "Unknown",
+                  ),
+                };
+              })
+            : undefined,
           subtitleTracks,
         };
       });
@@ -444,6 +497,8 @@ export const YtDlpServiceLive = Layer.effect(
           const isCurrentProcess = () => activeProcesses.get(id) === child;
 
           let finalFilePath: string | undefined;
+          const playlistFiles = new Map<number, string>();
+          let currentPlaylistIndex = 1;
           let lastError = "";
 
           const handleLine = (rawLine: string, isErrorStream: boolean) => {
@@ -452,13 +507,90 @@ export const YtDlpServiceLive = Layer.effect(
             const line = rawLine.trim();
             if (!line) return;
 
+            const playlistProgressMatch = line.match(
+              /Downloading item\s+(\d+)\s+of\s+(\d+)/i,
+            );
+            if (playlistProgressMatch) {
+              currentPlaylistIndex = Number(playlistProgressMatch[1]);
+              if (Number.isInteger(currentPlaylistIndex)) {
+                onEvent({ id, currentPlaylistIndex });
+              }
+            }
+
+            if (line.startsWith("PLAYLIST_ITEM:")) {
+              const [
+                indexValue,
+                idValue,
+                titleValue,
+                urlValue,
+                thumbnailValue,
+                uploaderValue,
+              ] = line.slice("PLAYLIST_ITEM:".length).split("\t");
+              const parseJsonValue = (value: string | undefined): unknown => {
+                if (!value) return undefined;
+                try {
+                  return JSON.parse(value) as unknown;
+                } catch {
+                  return value;
+                }
+              };
+              const index = Number(indexValue);
+              const parsedId = parseJsonValue(idValue);
+              const parsedTitle = parseJsonValue(titleValue);
+              const parsedUrl = parseJsonValue(urlValue);
+              const parsedThumbnail = parseJsonValue(thumbnailValue);
+              const parsedUploader = parseJsonValue(uploaderValue);
+              if (
+                Number.isInteger(index) &&
+                index > 0 &&
+                typeof parsedTitle === "string"
+              ) {
+                onEvent({
+                  id,
+                  currentPlaylistIndex: index,
+                  playlistEntry: {
+                    index,
+                    video: {
+                      id: String(parsedId ?? index),
+                      title: parsedTitle,
+                      url: typeof parsedUrl === "string" ? parsedUrl : url,
+                      thumbnail:
+                        typeof parsedThumbnail === "string"
+                          ? parsedThumbnail
+                          : null,
+                      uploader:
+                        typeof parsedUploader === "string"
+                          ? parsedUploader
+                          : "Unknown",
+                    },
+                  },
+                });
+              }
+              return;
+            }
+
             if (line.startsWith("FINAL_PATH:")) {
+              const separatorIndex = line.indexOf(":", "FINAL_PATH:".length);
+              const playlistIndex = Number(
+                line.slice("FINAL_PATH:".length, separatorIndex),
+              );
               const parsedPath = parsePrintedFilePath(
-                line.slice("FINAL_PATH:".length),
+                line.slice(separatorIndex + 1),
               );
               if (parsedPath) {
                 finalFilePath = parsedPath;
-                onEvent({ id, filePath: finalFilePath });
+                if (Number.isInteger(playlistIndex) && playlistIndex > 0) {
+                  playlistFiles.set(playlistIndex, parsedPath);
+                }
+                onEvent({
+                  id,
+                  filePath: finalFilePath,
+                  playlistIndex,
+                  playlistFiles: [...playlistFiles].map(([index, path]) => ({
+                    index,
+                    path,
+                  })),
+                });
               }
               return;
             }
@@ -469,12 +601,34 @@ export const YtDlpServiceLive = Layer.effect(
               onEvent({
                 id,
                 status: "downloading",
+                playlistIndex: currentPlaylistIndex,
                 progress: Number.isFinite(percent)
                   ? Math.min(100, Math.max(0, percent))
                   : 0,
                 totalSize: progressMatch[2],
-                speed: progressMatch[3],
-                eta: progressMatch[4],
+                speed: progressMatch[3] ?? progressMatch[5] ?? "",
+                eta: progressMatch[4] ?? "",
+                logLine: `[stream:${attemptOptions.mode === "audio" ? "audio" : "video"}] ${progressMatch[1]}% of ${progressMatch[2]}${progressMatch[3] ? ` · ${progressMatch[3]} · ETA ${progressMatch[4]}` : progressMatch[5] ? ` · ${progressMatch[5]}` : ""}`,
+                playlistProgress: {
+                  index: currentPlaylistIndex,
+                  status: "downloading",
+                  progress: Number.isFinite(percent)
+                    ? Math.min(100, Math.max(0, percent))
+                    : 0,
+                  speed: progressMatch[3] ?? progressMatch[5] ?? "",
+                  eta: progressMatch[4] ?? "",
+                },
+              });
+              return;
+            }
+
+            const unknownSizeMatch = line.match(UNKNOWN_SIZE_PROGRESS_REGEX);
+            if (unknownSizeMatch) {
+              const [, downloaded, speed, elapsed] = unknownSizeMatch;
+              onEvent({
+                id,
+                speed: speed ?? "",
+                logLine: `[stream:download] ${downloaded} · ${speed} (${elapsed})`,
               });
               return;
             }
@@ -495,7 +649,15 @@ export const YtDlpServiceLive = Layer.effect(
                 id,
                 status: "post-processing",
                 progress: 99,
-                logLine: line,
+                playlistIndex: currentPlaylistIndex,
+                playlistProgress: {
+                  index: currentPlaylistIndex,
+                  status: "post-processing",
+                  progress: 99,
+                  speed: "",
+                  eta: "",
+                },
+                logLine: `[stream:encoding] ${line}`,
               });
               return;
             }
@@ -569,6 +731,17 @@ export const YtDlpServiceLive = Layer.effect(
                   speed: "",
                   eta: "",
                   filePath: finalFilePath,
+                  playlistFiles: [...playlistFiles].map(([index, path]) => ({
+                    index,
+                    path,
+                  })),
+                  playlistProgress: {
+                    index: currentPlaylistIndex,
+                    status: "completed",
+                    progress: 100,
+                    speed: "",
+                    eta: "",
+                  },
                   logLine: "Download finished successfully.",
                 });
               };
@@ -590,7 +763,7 @@ export const YtDlpServiceLive = Layer.effect(
                     id,
                     status: "post-processing",
                     progress: 99,
-                    logLine,
+                    logLine: `[stream:subtitles] ${logLine}`,
                   });
                 })
                   .catch((err: unknown) => {

@@ -4,6 +4,7 @@ import { z } from "zod";
 export const env = createEnv({
   server: {
     ELECTRON_RENDERER_URL: z.url().optional(),
+    YTD_REMOTE_PORT: z.coerce.number().int().min(1).max(65535).default(47831),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

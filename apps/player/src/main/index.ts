@@ -36,6 +36,7 @@ import {
   makePlayerSettingsServiceLive,
   makePlaylistServiceLive,
   readEmbeddedMediaMetadata,
+  readLyricsForAudio,
   resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
 
@@ -211,9 +212,9 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
   const iconPath = resolveAppIconPath();
 
   playerWindow = new BrowserWindow({
-    width: 960,
-    height: 600,
-    minWidth: 520,
+    width: 1200,
+    height: 800,
+    minWidth: 1100,
     minHeight: 380,
     resizable: true,
     minimizable: true,
@@ -404,6 +405,18 @@ function registerIpcHandlers(): void {
       } catch {
         return null;
       }
+    },
+  );
+
+  ipcMain.handle(
+    "player:get-lyrics",
+    async (_event, filePath: string): Promise<string | null> => {
+      const resolvedPath = resolve(filePath);
+      if (!allowedMediaPaths.has(resolvedPath) || !existsSync(resolvedPath)) {
+        return null;
+      }
+      const ffmpegBin = await getConfiguredFfmpegBin();
+      return readLyricsForAudio(resolvedPath, ffmpegBin);
     },
   );
 

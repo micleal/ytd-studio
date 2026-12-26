@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "YTD Studio Remote",
+    "slug": "ytd-studio-remote",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0a0a",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0a0a0a"
+    },
+    "android": {
+      "package": "dev.micleal.ytdstudio.remote",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0a0a0a"
+      },
+      "permissions": ["CAMERA", "INTERNET"],
+      "usesCleartextTraffic": true
+    },
+    "plugins": [["expo-camera", { "cameraPermission": "Allow YTD Studio Remote to scan your Studio pairing QR code." }]],
+    "experiments": { "typedRoutes": false }
+  }
+}

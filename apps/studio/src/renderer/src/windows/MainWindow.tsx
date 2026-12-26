@@ -9,6 +9,7 @@ import type {
   DownloadItem,
   DownloadMode,
   DownloadOptions,
+  PlayerMediaPlaylist,
   VideoFormat,
   VideoMetadata,
   VideoQuality,
@@ -35,7 +36,13 @@ import { DownloadsSection } from "@/components/download/DownloadsSection";
 import { cn } from "@ytd/ui";
 import { useSensitiveInfo } from "@/hooks/useHideSensitiveInfo";
 
-type DownloadTab = "all" | "downloading" | "completed" | "cancelled" | "error";
+type DownloadTab =
+  | "all"
+  | "downloading"
+  | "completed"
+  | "cancelled"
+  | "error"
+  | "hidden";
 type DownloadBatch = { id: string; itemIds: string[]; restored?: boolean };
 const METADATA_HISTORY_STORAGE_KEY = "analyzed-metadata-history";
 
@@ -93,6 +100,14 @@ function withoutPlaylistSearchParam(value: string): string {
   }
 }
 
+function hasPlaylistSearchParam(value: string): boolean {
+  try {
+    return Boolean(new URL(value).searchParams.get("list"));
+  } catch {
+    return false;
+  }
+}
+
 function defaultSubtitleSelection(
   tracks: VideoMetadata["subtitleTracks"],
   current: string[] = [],
@@ -116,8 +131,10 @@ export default function MainWindow() {
     ffmpegPath: "ffmpeg",
     ytDlpCheckInterval: "weekly",
     lastYtDlpCheckAt: null,
+    ytDlpDebugMode: false,
     cookiesFromBrowser: "none",
     videoQuality: "1080",
+    videoFormat: "mp4",
     theme: "dark",
     saveDownloadHistory: true,
     autoAnalyzeUrl: true,
@@ -127,9 +144,21 @@ export default function MainWindow() {
     subtitleFontSize: 16,
     subtitleBackgroundEnabled: true,
     subtitleColor: "white",
+    volume: 1,
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    const handleSettingsShortcut = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.code === "Comma") {
+        event.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleSettingsShortcut);
+    return () => window.removeEventListener("keydown", handleSettingsShortcut);
+  }, []);
   const [confirmDownloadOpen, setConfirmDownloadOpen] = useState(false);
   const [customFileName, setCustomFileName] = useState("");
 
@@ -170,6 +199,10 @@ export default function MainWindow() {
 
   // Downloads list
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const downloadsRef = useRef(downloads);
+  useEffect(() => {
+    downloadsRef.current = downloads;
+  }, [downloads]);
   const [downloadBatches, setDownloadBatches] = useState<DownloadBatch[]>([]);
   const [showHidden, setShowHidden] = useState(false);
   const [downloadTab, setDownloadTab] = useState<DownloadTab>("all");
@@ -191,6 +224,7 @@ export default function MainWindow() {
   const skipAutoAnalyzeUrlRef = useRef<string | null>(null);
   const downloadCompletionWaitersRef = useRef(new Map<string, () => void>());
   const terminalDownloadIdsRef = useRef(new Set<string>());
+  const createdPlaylistIdsRef = useRef(new Set<string>());
   const startupActiveDownloadIdsRef = useRef(new Set<string>());
   const autoResumeStartedRef = useRef(false);
 
@@ -219,24 +253,6 @@ export default function MainWindow() {
       items,
     });
   }, [downloadBatches, downloads, queueProgressHydrated]);
-
-  // Apply theme
-  useEffect(() => {
-    const root = document.documentElement;
-    const applyTheme = (themeMode: AppSettings["theme"]) => {
-      if (themeMode === "dark") {
-        root.classList.add("dark");
-      } else if (themeMode === "light") {
-        root.classList.remove("dark");
-      } else {
-        const prefersDark = window.matchMedia(
-          "(prefers-color-scheme: dark)",
-        ).matches;
-        root.classList.toggle("dark", prefersDark);
-      }
-    };
-    applyTheme(settings.theme);
-  }, [settings.theme]);
 
   // Initial load & IPC progress listener
   useEffect(() => {
@@ -318,7 +334,7 @@ export default function MainWindow() {
       setSavedQueueHydrated(true);
       setHistoryHydrated(true);
     };
-    init();
+    void init();
 
     const unsubscribe = window.api.onDownloadProgress((event) => {
       setDownloadBatches((prev) =>
@@ -339,6 +355,73 @@ export default function MainWindow() {
         downloadCompletionWaitersRef.current.get(event.id)?.();
         downloadCompletionWaitersRef.current.delete(event.id);
       }
+      if (event.status === "completed") {
+        const completedItem = downloadsRef.current.find(
+          (item) => item.id === event.id,
+        );
+        if (
+          completedItem?.options.downloadPlaylist &&
+          !createdPlaylistIdsRef.current.has(completedItem.id)
+        ) {
+          createdPlaylistIdsRef.current.add(completedItem.id);
+          const fileByIndex = new Map(
+            (event.playlistFiles ?? completedItem.playlistFiles ?? []).map(
+              ({ index, path }) => [index, path],
+            ),
+          );
+          const singlePlaylistEntryPath =
+            completedItem.playlistEntries?.length === 1
+              ? (event.filePath ?? completedItem.filePath ?? undefined)
+              : undefined;
+          const medias = (completedItem.playlistEntries ?? []).flatMap(
+            (video, index) => {
+              const filepath =
+                fileByIndex.get(index + 1) ??
+                (index === 0 ? singlePlaylistEntryPath : undefined);
+              return filepath
+                ? [
+                    {
+                      filepath,
+                      title: video.title,
+                      author: video.uploader,
+                      uploader: video.uploader,
+                      thumbnail: video.thumbnail,
+                      mode: completedItem.options.mode,
+                      originalUrl: video.url,
+                    },
+                  ]
+                : [];
+            },
+          );
+          if (medias.length > 0) {
+            const playlist: PlayerMediaPlaylist = {
+              id: `download-${completedItem.id}`,
+              label: completedItem.title,
+              src: completedItem.url,
+              medias,
+            };
+            void window.api.savePlayerMediaPlaylist(playlist).catch((error) => {
+              createdPlaylistIdsRef.current.delete(completedItem.id);
+              toast.add({
+                title: "Playlist could not be added to player",
+                description:
+                  error instanceof Error
+                    ? error.message
+                    : "Failed to save the playlist.",
+                type: "warning",
+              });
+            });
+          } else {
+            createdPlaylistIdsRef.current.delete(completedItem.id);
+            toast.add({
+              title: "Playlist could not be added to player",
+              description:
+                "The download finished, but no downloaded video files could be matched to the playlist items.",
+              type: "warning",
+            });
+          }
+        }
+      }
       setDownloads((prev) =>
         prev.map((item) => {
           if (item.id !== event.id) return item;
@@ -351,6 +434,24 @@ export default function MainWindow() {
           }
           return {
             ...item,
+            playlistEntries: event.playlistEntry
+              ? (() => {
+                  const entries = [...(item.playlistEntries ?? [])];
+                  while (entries.length < event.playlistEntry.index) {
+                    const index = entries.length;
+                    entries.push({
+                      id: `${index + 1}`,
+                      title: `Video ${index + 1}`,
+                      url: item.url,
+                      thumbnail: null,
+                      uploader: "Unknown",
+                    });
+                  }
+                  entries[event.playlistEntry.index - 1] =
+                    event.playlistEntry.video;
+                  return entries;
+                })()
+              : item.playlistEntries,
             status: event.status ?? item.status,
             progress: event.progress ?? item.progress,
             speed: event.speed !== undefined ? event.speed : item.speed,
@@ -359,10 +460,52 @@ export default function MainWindow() {
               event.totalSize !== undefined ? event.totalSize : item.totalSize,
             filePath:
               event.filePath !== undefined ? event.filePath : item.filePath,
+            playlistFiles:
+              event.playlistFiles !== undefined
+                ? event.playlistFiles
+                : item.playlistFiles,
+            playlistProgress: (() => {
+              const nextProgress =
+                event.playlistProgress ??
+                (event.playlistIndex
+                  ? {
+                      index: event.playlistIndex,
+                      status: event.filePath
+                        ? ("completed" as const)
+                        : ("downloading" as const),
+                      progress: event.filePath ? 100 : item.progress,
+                      speed: event.filePath ? "" : item.speed,
+                      eta: event.filePath ? "" : item.eta,
+                    }
+                  : undefined);
+              return nextProgress
+                ? [
+                    ...(item.playlistProgress ?? []).filter(
+                      (progress) => progress.index !== nextProgress.index,
+                    ),
+                    nextProgress,
+                  ]
+                : item.playlistProgress;
+            })(),
+            currentPlaylistIndex:
+              event.currentPlaylistIndex !== undefined
+                ? event.currentPlaylistIndex
+                : item.currentPlaylistIndex,
             error: event.error !== undefined ? event.error : item.error,
-            logs: event.logLine
-              ? [...item.logs.slice(-150), event.logLine]
-              : item.logs,
+            logs: (() => {
+              const logLine = event.logLine;
+              if (!logLine) return item.logs;
+              const streamMatch = logLine.match(/^\[stream:([^\]]+)\]/);
+              if (!streamMatch) return [...item.logs.slice(-150), logLine];
+              const streamKey = streamMatch[1];
+              const existingIndex = item.logs.findIndex((line) =>
+                line.startsWith(`[stream:${streamKey}]`),
+              );
+              if (existingIndex < 0) return [...item.logs.slice(-150), logLine];
+              return item.logs.map((line, index) =>
+                index === existingIndex ? logLine : line,
+              );
+            })(),
           };
         }),
       );
@@ -396,11 +539,18 @@ export default function MainWindow() {
       );
     });
 
+    const unsubscribeStarted = window.api.onDownloadStarted((item) => {
+      setDownloads((prev) =>
+        prev.some((d) => d.id === item.id) ? prev : [item, ...prev],
+      );
+    });
+
     return () => {
       unsubscribe();
       unsubscribeOpenSettings();
       unsubscribeSettingsChanged();
       unsubscribeReset();
+      unsubscribeStarted();
     };
   }, []);
 
@@ -457,41 +607,44 @@ export default function MainWindow() {
     setBinaryStatus(status);
   };
 
-  const runAnalyze = useCallback(async (cleanUrl: string) => {
-    const analyzeUrl = downloadPlaylist
-      ? cleanUrl
-      : withoutPlaylistSearchParam(cleanUrl);
-    const requestId = ++analyzeRequestIdRef.current;
-    lastAnalyzedUrlRef.current = analyzeUrl;
-    setAnalyzing(true);
-    setAnalyzeError(null);
-    setMetadata(null);
+  const runAnalyze = useCallback(
+    async (cleanUrl: string, includePlaylist = downloadPlaylist) => {
+      const analyzeUrl = includePlaylist
+        ? cleanUrl
+        : withoutPlaylistSearchParam(cleanUrl);
+      const requestId = ++analyzeRequestIdRef.current;
+      lastAnalyzedUrlRef.current = analyzeUrl;
+      setAnalyzing(true);
+      setAnalyzeError(null);
+      setMetadata(null);
 
-    try {
-      const info = await window.api.fetchMetadata(analyzeUrl);
-      if (analyzeRequestIdRef.current !== requestId) return;
-      setMetadata(info);
-      setSelectedSubtitleTracks((current) =>
-        defaultSubtitleSelection(info.subtitleTracks, current),
-      );
-      setMetadataHistory((current) =>
-        [
-          info,
-          ...current.filter((entry) => entry.webpageUrl !== info.webpageUrl),
-        ].slice(0, 20),
-      );
-      setDownloadPlaylist(info.isPlaylist);
-    } catch (err) {
-      if (analyzeRequestIdRef.current !== requestId) return;
-      setAnalyzeError(
-        err instanceof Error ? err.message : "Failed to fetch video info",
-      );
-    } finally {
-      if (analyzeRequestIdRef.current === requestId) {
-        setAnalyzing(false);
+      try {
+        const info = await window.api.fetchMetadata(analyzeUrl);
+        if (analyzeRequestIdRef.current !== requestId) return;
+        setMetadata(info);
+        setSelectedSubtitleTracks((current) =>
+          defaultSubtitleSelection(info.subtitleTracks, current),
+        );
+        setMetadataHistory((current) =>
+          [
+            info,
+            ...current.filter((entry) => entry.webpageUrl !== info.webpageUrl),
+          ].slice(0, 20),
+        );
+        setDownloadPlaylist(info.isPlaylist);
+      } catch (err) {
+        if (analyzeRequestIdRef.current !== requestId) return;
+        setAnalyzeError(
+          err instanceof Error ? err.message : "Failed to fetch video info",
+        );
+      } finally {
+        if (analyzeRequestIdRef.current === requestId) {
+          setAnalyzing(false);
+        }
       }
-    }
-  }, [downloadPlaylist]);
+    },
+    [downloadPlaylist],
+  );
 
   const handleSelectMetadataHistory = (entry: VideoMetadata) => {
     analyzeRequestIdRef.current += 1;
@@ -539,7 +692,7 @@ export default function MainWindow() {
 
   const handlePaste = useCallback(async () => {
     const text = await window.api.readClipboard();
-    const trimmed = text?.trim();
+    const trimmed = text.trim();
     if (!trimmed) return;
 
     setAnalyzeError(null);
@@ -640,7 +793,12 @@ export default function MainWindow() {
       id,
       url: cleanUrl,
       title: trimmedFileName || itemMetadata?.title || cleanUrl,
-      thumbnail: itemMetadata?.thumbnail || null,
+      thumbnail: itemMetadata?.isPlaylist
+        ? itemMetadata.playlistEntries?.[0]?.thumbnail ||
+          itemMetadata.thumbnail ||
+          null
+        : itemMetadata?.thumbnail || null,
+      playlistEntries: itemMetadata?.playlistEntries,
       uploader: itemMetadata?.uploader || "Direct URL",
       status: "queued",
       progress: 0,
@@ -730,6 +888,7 @@ export default function MainWindow() {
       ]);
       setDownloads((prev) => [...queue, ...prev]);
       for (const item of queue) {
+        if (terminalDownloadIdsRef.current.has(item.id)) continue;
         const completed = waitForDownloadCompletion(item.id);
         await launchDownload(item, false);
         await completed;
@@ -762,7 +921,8 @@ export default function MainWindow() {
           if (
             item.status === "completed" ||
             item.status === "error" ||
-            item.status === "cancelled"
+            item.status === "cancelled" ||
+            terminalDownloadIdsRef.current.has(item.id)
           ) {
             continue;
           }
@@ -811,6 +971,38 @@ export default function MainWindow() {
       ),
     );
     await window.api.cancelDownload(id);
+  };
+
+  const handleCancelBatch = async (items: DownloadItem[]) => {
+    const activeItems = items.filter((item) =>
+      isActiveDownloadStatus(item.status),
+    );
+    if (activeItems.length === 0) return;
+    const targetIds = new Set(activeItems.map((item) => item.id));
+    for (const id of targetIds) {
+      terminalDownloadIdsRef.current.add(id);
+      downloadCompletionWaitersRef.current.get(id)?.();
+      downloadCompletionWaitersRef.current.delete(id);
+    }
+    setDownloads((prev) =>
+      prev.map((item) =>
+        targetIds.has(item.id) &&
+        item.status !== "completed" &&
+        item.status !== "error" &&
+        item.status !== "cancelled"
+          ? {
+              ...item,
+              status: "cancelled",
+              speed: "",
+              eta: "",
+              logs: [...item.logs, "Cancelled by user."],
+            }
+          : item,
+      ),
+    );
+    await Promise.all(
+      activeItems.map((item) => window.api.cancelDownload(item.id)),
+    );
   };
 
   const retryDownloads = async (items: DownloadItem[]) => {
@@ -863,6 +1055,22 @@ export default function MainWindow() {
     void window.api.removeDownload(id);
   };
 
+  const handleRemoveBatch = (items: DownloadItem[]) => {
+    const targetIds = new Set(items.map((item) => item.id));
+    setDownloads((prev) => prev.filter((item) => !targetIds.has(item.id)));
+    setDownloadBatches((prev) =>
+      prev
+        .map((batch) => ({
+          ...batch,
+          itemIds: batch.itemIds.filter((itemId) => !targetIds.has(itemId)),
+        }))
+        .filter((batch) => batch.itemIds.length > 0),
+    );
+    for (const id of targetIds) {
+      void window.api.removeDownload(id);
+    }
+  };
+
   const handleToggleHidden = (id: string, hidden: boolean) => {
     setDownloads((prev) =>
       prev.map((item) => (item.id === id ? { ...item, hidden } : item)),
@@ -910,6 +1118,11 @@ export default function MainWindow() {
   const hiddenCount =
     downloads.filter((d) => d.hidden).length +
     savedQueue.filter((item) => item.hidden).length;
+
+  const activeDownloadTab: DownloadTab =
+    downloadTab === "hidden" && (!showHidden || hiddenCount === 0)
+      ? "all"
+      : downloadTab;
   const savedQueueAllHidden =
     savedQueue.length > 0 && savedQueue.every((item) => item.hidden);
   const batchedDownloadIds = new Set(
@@ -936,24 +1149,28 @@ export default function MainWindow() {
     completed: visibleDownloads.filter((d) => d.status === "completed").length,
     cancelled: visibleDownloads.filter((d) => d.status === "cancelled").length,
     error: visibleDownloads.filter((d) => d.status === "error").length,
+    hidden: downloads.filter((d) => d.hidden).length,
   };
 
   const filteredDownloads =
-    downloadTab === "all"
-      ? visibleDownloads
-      : downloadTab === "downloading"
-        ? visibleDownloads.filter((d) => isActiveDownloadStatus(d.status))
-        : visibleDownloads.filter((d) => d.status === downloadTab);
+    activeDownloadTab === "hidden"
+      ? downloads.filter((d) => d.hidden)
+      : activeDownloadTab === "all"
+        ? visibleDownloads
+        : activeDownloadTab === "downloading"
+          ? visibleDownloads.filter((d) => isActiveDownloadStatus(d.status))
+          : visibleDownloads.filter((d) => d.status === activeDownloadTab);
   const individualFilteredDownloads = filteredDownloads.filter(
     (item) => !batchedDownloadIds.has(item.id),
   );
 
-  const activeTabMeta =
-    DOWNLOAD_TABS.find((t) => t.value === downloadTab) ?? {
-      value: "all" as const,
-      label: "All",
-      emptyLabel: "No downloads yet",
-    };
+  const activeTabMeta = DOWNLOAD_TABS.find(
+    (t) => t.value === activeDownloadTab,
+  ) ?? {
+    value: "all" as const,
+    label: "All",
+    emptyLabel: "No downloads yet",
+  };
   const currentUrlAlreadyQueued =
     savedQueue.some((item) => item.url === url.trim()) ||
     downloads.some(
@@ -1082,8 +1299,14 @@ export default function MainWindow() {
                   downloadPlaylist={downloadPlaylist}
                   onDownloadPlaylistChange={(enabled) => {
                     setDownloadPlaylist(enabled);
-                    if (!enabled) {
-                      setUrl((current) => withoutPlaylistSearchParam(current));
+                    const cleanUrl = url.trim();
+                    if (
+                      cleanUrl &&
+                      hasPlaylistSearchParam(cleanUrl) &&
+                      binaryStatus?.ytDlpAvailable &&
+                      isValidHttpUrl(cleanUrl)
+                    ) {
+                      void runAnalyze(cleanUrl, enabled);
                     }
                   }}
                 />
@@ -1169,7 +1392,7 @@ export default function MainWindow() {
               visibleDownloadBatches={visibleDownloadBatches}
               individualFilteredDownloads={individualFilteredDownloads}
               tabCounts={tabCounts}
-              downloadTab={downloadTab}
+              downloadTab={activeDownloadTab}
               setDownloadTab={setDownloadTab}
               activeTabMeta={activeTabMeta}
               hiddenCount={hiddenCount}
@@ -1183,9 +1406,11 @@ export default function MainWindow() {
               setCollapsedBatchItems={setCollapsedBatchItems}
               handleToggleHidden={handleToggleHidden}
               handleCancel={handleCancel}
+              handleCancelBatch={handleCancelBatch}
               handleRetry={handleRetry}
               handleRetryFailed={handleRetryFailed}
               handleRemove={handleRemove}
+              handleRemoveBatch={handleRemoveBatch}
             />
           </main>
         </ScrollArea>

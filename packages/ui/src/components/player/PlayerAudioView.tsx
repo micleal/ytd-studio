@@ -78,6 +78,7 @@ interface PlayerAudioViewProps {
   onRemoveTrack: (filepath: string) => void;
   onMoveTrack: (index: number, direction: -1 | 1) => void;
   onCreatePlaylist: (label: string) => void;
+  onAddCurrentMediaToPlaylist: (id: string) => void;
   onDeletePlaylist: (id: string) => void;
   onCycleLoopMode: () => void;
   onToggleShuffle: () => void;
@@ -135,13 +136,15 @@ export function PlayerAudioView({
   onRemoveTrack,
   onMoveTrack,
   onCreatePlaylist,
+  onAddCurrentMediaToPlaylist,
   onDeletePlaylist,
   onCycleLoopMode,
   onToggleShuffle,
   onSelectPlaybackRate,
   onToggleVideoMode,
 }: PlayerAudioViewProps) {
-  const VolumeIcon = effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
+  const VolumeIcon =
+    effectiveVolume === 0 ? VolumeX : effectiveVolume < 0.5 ? Volume1 : Volume2;
 
   return (
     <div className="relative flex w-full max-w-lg flex-col items-center gap-6 px-6">
@@ -169,7 +172,9 @@ export function PlayerAudioView({
           }}
           onProgress={(e) => {
             const { buffered } = e.currentTarget;
-            onProgress(buffered.length > 0 ? buffered.end(buffered.length - 1) : null);
+            onProgress(
+              buffered.length > 0 ? buffered.end(buffered.length - 1) : null,
+            );
           }}
           onEnded={onEnded}
           onError={onError}
@@ -201,13 +206,21 @@ export function PlayerAudioView({
           )}
 
           <div className="max-w-full min-w-0 space-y-0.5">
-            <h2 className="truncate text-sm font-semibold text-foreground">{media.title}</h2>
+            <h2 className="truncate text-sm font-semibold text-foreground">
+              {media.title}
+            </h2>
             <div className="flex items-center justify-center gap-2">
               {media.uploader && (
-                <p className="truncate text-xs text-muted-foreground">{media.uploader}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {media.uploader}
+                </p>
               )}
               {media.quality && (
-                <Badge variant="secondary" title="Quality" className="text-[10px]">
+                <Badge
+                  variant="secondary"
+                  title="Quality"
+                  className="text-[10px]"
+                >
                   {media.quality}
                 </Badge>
               )}
@@ -222,7 +235,10 @@ export function PlayerAudioView({
             </div>
           </div>
 
-          <div ref={controlsBarRef} className="flex w-full items-center justify-between pt-1">
+          <div
+            ref={controlsBarRef}
+            className="flex w-full items-center justify-between pt-1"
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -351,6 +367,7 @@ export function PlayerAudioView({
                 onRemoveTrack={onRemoveTrack}
                 onMoveTrack={onMoveTrack}
                 onCreatePlaylist={onCreatePlaylist}
+                onAddCurrentMediaToPlaylist={onAddCurrentMediaToPlaylist}
                 onDeletePlaylist={onDeletePlaylist}
                 onCycleLoopMode={onCycleLoopMode}
                 onToggleShuffle={onToggleShuffle}
@@ -376,7 +393,9 @@ export function PlayerAudioView({
                         className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-popover-foreground transition-colors hover:bg-accent"
                       >
                         <span className="font-mono">{rate}x</span>
-                        {playbackRate === rate && <Check className="h-3.5 w-3.5 text-primary" />}
+                        {playbackRate === rate && (
+                          <Check className="h-3.5 w-3.5 text-primary" />
+                        )}
                       </button>
                     ))}
                   </div>

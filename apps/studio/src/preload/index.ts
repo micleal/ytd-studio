@@ -54,7 +54,8 @@ export interface AboutInfo {
   name: string;
   appVersion: string;
   electronVersion: string;
-  viteVersion: string;
+  chromiumVersion: string;
+  v8Version: string
 }
 
 export interface DownloadQueueProgress {
@@ -62,8 +63,58 @@ export interface DownloadQueueProgress {
   items: DownloadItem[];
 }
 
+export interface EditableSubtitlePayload {
+  name: string;
+  language: string;
+  content: string;
+  source?: "sidecar" | "embedded";
+  streamIndex?: number;
+  editable?: boolean;
+}
+
 const api = {
+  getRemoteServerStatus: (): Promise<{ running: boolean; host?: string; port?: number }> =>
+    ipcRenderer.invoke("remote:get-status"),
+  onRemoteServerStatus: (callback: (status: { running: boolean; host?: string; port?: number }) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: { running: boolean; host?: string; port?: number }) => callback(status);
+    ipcRenderer.on("remote:status-updated", listener);
+    return () => ipcRenderer.removeListener("remote:status-updated", listener);
+  },
+  getRemoteDevices: (): Promise<
+    Array<{
+      id: string;
+      name: string;
+      address: string;
+      userAgent: string;
+      lastSeenAt: number;
+      connected: boolean;
+    }>
+  > => ipcRenderer.invoke("remote:get-devices"),
+  revokeRemoteDevice: (id: string): Promise<boolean> => ipcRenderer.invoke("remote:revoke-device", id),
+  revokeAllRemoteDevices: (): Promise<void> => ipcRenderer.invoke("remote:revoke-all-devices"),
+  getRemotePairing: (): Promise<{ host: string; port: number; token: string }> =>
+    ipcRenderer.invoke("remote:get-pairing"),
   getAboutInfo: (): Promise<AboutInfo> => ipcRenderer.invoke("app:get-about-info"),
+  openMetadataEditor: (filePath: string): Promise<void> =>
+    ipcRenderer.invoke("metadata-editor:open", filePath),
+  getEditableMetadata: (
+    filePath: string,
+  ): Promise<{
+    tags: Record<string, string>;
+    subtitles: EditableSubtitlePayload[];
+  }> => ipcRenderer.invoke("metadata-editor:get", filePath),
+  saveEditableMetadata: (
+    filePath: string,
+    tags: Record<string, string>,
+    subtitles: EditableSubtitlePayload[],
+    embedSubtitles: boolean,
+  ): Promise<void> =>
+    ipcRenderer.invoke("metadata-editor:save", filePath, tags, subtitles, embedSubtitles),
+  onMetadataEditorFileChanged: (callback: (filePath: string) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, filePath: string) => callback(filePath);
+    ipcRenderer.on("metadata-editor:file-changed", listener);
+    return () => ipcRenderer.removeListener("metadata-editor:file-changed", listener);
+  },
   getWindowState: (): Promise<WindowState> => ipcRenderer.invoke("window:get-state"),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window:minimize"),
   toggleMaximizeWindow: (): Promise<void> => ipcRenderer.invoke("window:toggle-maximize"),
@@ -193,6 +244,7 @@ const api = {
   selectDirectory: (): Promise<string | null> => ipcRenderer.invoke("system:select-directory"),
   openPath: (targetPath: string): Promise<void> =>
     ipcRenderer.invoke("system:open-path", targetPath),
+  openStudio: (): Promise<void> => ipcRenderer.invoke("system:open-studio"),
   showInFolder: (filePath: string): Promise<void> =>
     ipcRenderer.invoke("system:show-in-folder", filePath),
   readClipboard: (): Promise<string> => ipcRenderer.invoke("system:read-clipboard"),
@@ -207,6 +259,16 @@ const api = {
   clearFinishedDownloads: (): Promise<void> => ipcRenderer.invoke("downloads:clear-finished"),
   setDownloadHidden: (id: string, hidden: boolean): Promise<void> =>
     ipcRenderer.invoke("downloads:set-hidden", id, hidden),
+  onDownloadStarted: (callback: (item: DownloadItem) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, item: DownloadItem) => {
+      callback(item);
+    };
+    ipcRenderer.on("downloads:started", listener);
+    return () => {
+      ipcRenderer.removeListener("downloads:started", listener);
+    };
+  },
+
   onDownloadReset: (callback: (id: string) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, id: string) => {
       callback(id);

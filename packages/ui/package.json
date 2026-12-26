@@ -11,6 +11,7 @@
     "./globals.css": "./src/styles/globals.css",
     "./globals.dev.css": "./src/styles/globals.dev.css",
     "./lib/*": "./src/lib/*.ts",
+    "./hooks/*": "./src/hooks/*.ts",
     "./components/*": "./src/components/*.tsx",
     "./components/player/*": "./src/components/player/*.tsx"
   },
@@ -29,6 +30,7 @@
     "cn": "^0.5.2",
     "libpgs": "^0.9.0",
     "lucide-react": "^1.91.0",
+    "qrdx": "^0.0.70",
     "recharts": "3.8.0",
     "shiki": "^4.6.1",
     "tailwind-merge": "^3.3.0"

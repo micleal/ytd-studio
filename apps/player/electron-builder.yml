@@ -81,9 +81,6 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: YTD Player
   uninstallDisplayName: YTD Player
-  installerSidebar: build/nsis-sidebar.bmp
-  uninstallerSidebar: build/nsis-sidebar.bmp
-  include: ../../scripts/installer.nsh
 portable:
   artifactName: YTD-Player-Portable-${version}-${arch}.${ext}
 mac:
