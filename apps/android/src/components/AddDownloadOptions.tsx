@@ -1,5 +1,12 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
 import {
   Check,
   Code2,
@@ -12,7 +19,14 @@ import {
 } from "lucide-react-native";
 
 export type DownloadMode = "video" | "audio";
-export type VideoQuality = "best" | "2160" | "1440" | "1080" | "720" | "480" | "360";
+export type VideoQuality =
+  | "best"
+  | "2160"
+  | "1440"
+  | "1080"
+  | "720"
+  | "480"
+  | "360";
 export type VideoFormat = "mp4" | "mkv" | "webm";
 export type AudioFormat = "mp3" | "m4a" | "opus" | "flac" | "wav";
 export type AudioQuality = "0" | "320K" | "192K" | "128K";
@@ -60,7 +74,10 @@ const colors = {
   white: "#fafafa",
 };
 
-const VIDEO_QUALITY_ITEMS: ReadonlyArray<{ value: VideoQuality; label: string }> = [
+const VIDEO_QUALITY_ITEMS: ReadonlyArray<{
+  value: VideoQuality;
+  label: string;
+}> = [
   { value: "best", label: "Best" },
   { value: "2160", label: "4K" },
   { value: "1440", label: "1440p" },
@@ -70,21 +87,26 @@ const VIDEO_QUALITY_ITEMS: ReadonlyArray<{ value: VideoQuality; label: string }>
   { value: "360", label: "360p" },
 ];
 
-const VIDEO_FORMAT_ITEMS: ReadonlyArray<{ value: VideoFormat; label: string }> = [
-  { value: "mp4", label: "MP4" },
-  { value: "mkv", label: "MKV" },
-  { value: "webm", label: "WebM" },
-];
+const VIDEO_FORMAT_ITEMS: ReadonlyArray<{ value: VideoFormat; label: string }> =
+  [
+    { value: "mp4", label: "MP4" },
+    { value: "mkv", label: "MKV" },
+    { value: "webm", label: "WebM" },
+  ];
 
-const AUDIO_FORMAT_ITEMS: ReadonlyArray<{ value: AudioFormat; label: string }> = [
-  { value: "mp3", label: "MP3" },
-  { value: "m4a", label: "M4A" },
-  { value: "opus", label: "Opus" },
-  { value: "flac", label: "FLAC" },
-  { value: "wav", label: "WAV" },
-];
+const AUDIO_FORMAT_ITEMS: ReadonlyArray<{ value: AudioFormat; label: string }> =
+  [
+    { value: "mp3", label: "MP3" },
+    { value: "m4a", label: "M4A" },
+    { value: "opus", label: "Opus" },
+    { value: "flac", label: "FLAC" },
+    { value: "wav", label: "WAV" },
+  ];
 
-const AUDIO_QUALITY_ITEMS: ReadonlyArray<{ value: AudioQuality; label: string }> = [
+const AUDIO_QUALITY_ITEMS: ReadonlyArray<{
+  value: AudioQuality;
+  label: string;
+}> = [
   { value: "0", label: "Best" },
   { value: "320K", label: "320 kbps" },
   { value: "192K", label: "192 kbps" },
@@ -104,15 +126,11 @@ function Chip({
     <Pressable
       onPress={onPress}
       className={`rounded-xl border px-3.5 py-2 ${
-        selected
-          ? "border-primary bg-primary"
-          : "border-border bg-surface"
+        selected ? "border-primary bg-primary" : "border-border bg-surface"
       }`}
     >
       <Text
-        className={`text-xs font-semibold ${
-          selected ? "text-foreground" : "text-foreground"
-        }`}
+        className={`text-xs font-semibold ${selected ? "text-foreground" : "text-foreground"}`}
       >
         {label}
       </Text>
@@ -135,16 +153,12 @@ function OptionToggle({
     <Pressable
       onPress={onPress}
       className={`flex-row items-center rounded-xl border px-3 py-2.5 ${
-        selected
-          ? "border-brand bg-primary/20"
-          : "border-border bg-surface"
+        selected ? "border-brand bg-primary/20" : "border-border bg-surface"
       }`}
     >
       <Icon size={15} color={selected ? colors.brand : colors.muted} />
       <Text
-        className={`ml-2 text-xs font-semibold ${
-          selected ? "text-brand" : "text-foreground"
-        }`}
+        className={`ml-2 text-xs font-semibold ${selected ? "text-brand" : "text-foreground"}`}
       >
         {label}
       </Text>
@@ -152,12 +166,17 @@ function OptionToggle({
   );
 }
 
-const SUBTITLE_GROUPS: ReadonlyArray<{ source: SubtitleSource; label: string }> = [
+const SUBTITLE_GROUPS: ReadonlyArray<{
+  source: SubtitleSource;
+  label: string;
+}> = [
   { source: "write", label: "Write subtitles" },
   { source: "generated", label: "Generated subtitles" },
 ];
 
-export function subtitleTrackKey(track: Pick<SubtitleTrack, "language" | "source">): string {
+export function subtitleTrackKey(
+  track: Pick<SubtitleTrack, "language" | "source">,
+): string {
   return `${track.source}:${track.language}`;
 }
 
@@ -352,11 +371,13 @@ export function AddDownloadOptions({
           <View className="mb-2 flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-widest text-muted">
               Subtitles
-              {selectedTrackKeys.size > 0 ? ` · ${selectedTrackKeys.size} selected` : ""}
+              {selectedTrackKeys.size > 0
+                ? ` · ${selectedTrackKeys.size} selected`
+                : ""}
             </Text>
             {selectedTrackKeys.size > 0 ? (
               <Pressable onPress={() => update("subtitleTracks", [])}>
-                <Text className="text-xs font-semibold text-lime">Clear</Text>
+                <Text className="text-lime text-xs font-semibold">Clear</Text>
               </Pressable>
             ) : null}
           </View>
@@ -364,14 +385,21 @@ export function AddDownloadOptions({
           {subtitleTracksLoading ? (
             <View className="flex-row items-center py-2">
               <ActivityIndicator size="small" color={colors.brand} />
-              <Text className="ml-2 text-xs text-muted">Fetching available subtitles…</Text>
+              <Text className="ml-2 text-xs text-muted">
+                Fetching available subtitles…
+              </Text>
             </View>
           ) : subtitleTracksError ? (
             <View className="rounded-xl bg-[#3b2923] p-3">
-              <Text className="text-xs text-[#ffb59c]">{subtitleTracksError}</Text>
+              <Text className="text-xs text-[#ffb59c]">
+                {subtitleTracksError}
+              </Text>
               {onFetchSubtitleTracks ? (
-                <Pressable onPress={onFetchSubtitleTracks} className="mt-2 self-start">
-                  <Text className="text-xs font-bold text-lime">Retry</Text>
+                <Pressable
+                  onPress={onFetchSubtitleTracks}
+                  className="mt-2 self-start"
+                >
+                  <Text className="text-lime text-xs font-bold">Retry</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -383,7 +411,7 @@ export function AddDownloadOptions({
               {onFetchSubtitleTracks ? (
                 <Pressable
                   onPress={onFetchSubtitleTracks}
-                  className="ml-3 rounded-lg bg-lime px-3 py-1.5"
+                  className="bg-lime ml-3 rounded-lg px-3 py-1.5"
                 >
                   <Text className="text-xs font-bold text-ink">Load</Text>
                 </Pressable>
@@ -401,7 +429,9 @@ export function AddDownloadOptions({
                 className="mb-3 rounded-xl border border-[#34372f] bg-[#242821] px-3 py-2 text-xs text-white"
               />
               {filteredSubtitleTracks.length === 0 ? (
-                <Text className="text-xs text-muted">No subtitle languages found.</Text>
+                <Text className="text-xs text-muted">
+                  No subtitle languages found.
+                </Text>
               ) : (
                 SUBTITLE_GROUPS.map((group) => {
                   const groupTracks = filteredSubtitleTracks.filter(
@@ -415,7 +445,9 @@ export function AddDownloadOptions({
                       </Text>
                       <View className="flex-row flex-wrap gap-2">
                         {groupTracks.map((track) => {
-                          const selected = selectedTrackKeys.has(subtitleTrackKey(track));
+                          const selected = selectedTrackKeys.has(
+                            subtitleTrackKey(track),
+                          );
                           return (
                             <Pressable
                               key={subtitleTrackKey(track)}

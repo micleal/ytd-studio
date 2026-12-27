@@ -1,5 +1,8 @@
 import { useEffect } from "react";
+
 import { RotateCcw } from "lucide-react";
+
+import { Combobox } from "@ytd/ui/components/combobox";
 import {
   Select,
   SelectContent,
@@ -7,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ytd/ui/components/select";
-import { Combobox } from "@ytd/ui/components/combobox";
+
 import {
   DEFAULT_TYPOGRAPHY,
   useTypographySettings,
@@ -47,19 +50,19 @@ function FontRow({
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="space-y-0.5">
         <div className="flex items-center gap-1.5">
-          <span className="text-sm font-medium text-foreground">{title}</span>
+          <span className="text-foreground text-sm font-medium">{title}</span>
           <button
             type="button"
             onClick={onReset}
             disabled={!modified}
             title={`Reset ${title.toLowerCase()}`}
             aria-label={`Reset ${title.toLowerCase()}`}
-            className="rounded p-0.5 text-muted-foreground transition hover:text-foreground disabled:opacity-40"
+            className="text-muted-foreground hover:text-foreground rounded p-0.5 transition disabled:opacity-40"
           >
             <RotateCcw className="size-3.5" />
           </button>
         </div>
-        <p className="text-xs text-muted-foreground">{description}</p>
+        <p className="text-muted-foreground text-xs">{description}</p>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2 sm:flex">
@@ -82,7 +85,7 @@ function FontRow({
           value={String(size)}
           onValueChange={(val) => onSizeChange(Number(val))}
         >
-          <SelectTrigger className="h-9 w-full border-border bg-background text-xs text-foreground sm:w-24">
+          <SelectTrigger className="border-border bg-background text-foreground h-9 w-full text-xs sm:w-24">
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="border-border bg-popover text-popover-foreground">
@@ -122,12 +125,12 @@ export function TypographySettings() {
     : "overflow-x-auto whitespace-pre";
 
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-4 text-foreground">
+    <section className="text-foreground mx-auto w-full max-w-4xl space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Typography</h2>
       </div>
 
-      <div className="divide-y divide-border rounded-xl border border-border bg-muted/40 p-5">
+      <div className="divide-border border-border bg-muted/40 divide-y rounded-xl border p-5">
         {/* Interface font */}
         <div className="space-y-3 pb-6">
           <FontRow
@@ -145,7 +148,7 @@ export function TypographySettings() {
           />
 
           <div
-            className="rounded-lg border border-border bg-background px-4 py-3 leading-relaxed text-foreground"
+            className="border-border bg-background text-foreground rounded-lg border px-4 py-3 leading-relaxed"
             style={{
               fontFamily: "var(--font-sans)",
               fontSize: `${prefs.sansSize}px`,
@@ -173,8 +176,8 @@ export function TypographySettings() {
           />
 
           {/* Download log preview */}
-          <div className="overflow-hidden rounded-lg border border-border bg-background">
-            <div className="flex items-center justify-between border-b border-border bg-muted/60 px-3.5 py-2 font-mono text-xs">
+          <div className="border-border bg-background overflow-hidden rounded-lg border">
+            <div className="border-border bg-muted/60 flex items-center justify-between border-b px-3.5 py-2 font-mono text-xs">
               <span className="text-foreground">Download output</span>
               <span className="text-emerald-600 dark:text-emerald-400">
                 ● Live
@@ -182,51 +185,51 @@ export function TypographySettings() {
             </div>
 
             <div
-              className="space-y-1 py-2 leading-6 text-foreground"
+              className="text-foreground space-y-1 py-2 leading-6"
               style={{
                 fontFamily: "var(--font-mono)",
                 fontSize: `${prefs.monoSize}px`,
               }}
             >
               <div className="flex px-3">
-                <span className="w-8 shrink-0 select-none text-muted-foreground">
+                <span className="text-muted-foreground w-8 shrink-0 select-none">
                   1
                 </span>
                 <code className={`min-w-0 flex-1 ${wrapClass}`}>
-                  <span className="mr-2 select-none text-emerald-600/80 dark:text-emerald-400/80">
+                  <span className="mr-2 text-emerald-600/80 select-none dark:text-emerald-400/80">
                     ›
                   </span>
                   [download] Extracting video information
                 </code>
               </div>
               <div className="flex px-3">
-                <span className="w-8 shrink-0 select-none text-muted-foreground">
+                <span className="text-muted-foreground w-8 shrink-0 select-none">
                   2
                 </span>
                 <code className={`min-w-0 flex-1 ${wrapClass}`}>
-                  <span className="mr-2 select-none text-emerald-600/80 dark:text-emerald-400/80">
+                  <span className="mr-2 text-emerald-600/80 select-none dark:text-emerald-400/80">
                     ›
                   </span>
                   [download] Destination: downloads/video.mp4
                 </code>
               </div>
               <div className="flex px-3">
-                <span className="w-8 shrink-0 select-none text-muted-foreground">
+                <span className="text-muted-foreground w-8 shrink-0 select-none">
                   2
                 </span>
                 <code className={`min-w-0 flex-1 ${wrapClass}`}>
-                  <span className="mr-2 select-none text-emerald-600/80 dark:text-emerald-400/80">
+                  <span className="mr-2 text-emerald-600/80 select-none dark:text-emerald-400/80">
                     ›
                   </span>
                   [download] 100% of 24.8 MiB at 8.2 MiB/s
                 </code>
               </div>
               <div className="flex px-3">
-                <span className="w-8 shrink-0 select-none text-muted-foreground">
+                <span className="text-muted-foreground w-8 shrink-0 select-none">
                   3
                 </span>
                 <code className={`min-w-0 flex-1 ${wrapClass}`}>
-                  <span className="mr-2 select-none text-emerald-600/80 dark:text-emerald-400/80">
+                  <span className="mr-2 text-emerald-600/80 select-none dark:text-emerald-400/80">
                     ›
                   </span>
                   [info] Download completed successfully

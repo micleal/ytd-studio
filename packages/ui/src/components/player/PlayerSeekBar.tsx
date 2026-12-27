@@ -1,4 +1,5 @@
 import type { PointerEvent, RefObject } from "react";
+
 import { formatPlayerTime } from "@ytd/shared";
 
 interface PlayerSeekBarProps {
@@ -74,7 +75,7 @@ export function PlayerSeekBar({
       <div
         className={`relative w-full overflow-hidden rounded-full transition-all duration-150 ${
           isAudio
-            ? "h-1.5 bg-muted-foreground/25 group-hover/seek:h-2"
+            ? "bg-muted-foreground/25 h-1.5 group-hover/seek:h-2"
             : "h-1 bg-white/25 group-hover/seek:h-1.5"
         }`}
       >
@@ -85,14 +86,16 @@ export function PlayerSeekBar({
           style={{ width: `${bufferedPercent}%` }}
         />
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-primary"
+          className="bg-primary absolute inset-y-0 left-0 rounded-full"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       <div
-        className={`pointer-events-none absolute -translate-x-1/2 rounded-full bg-primary shadow-md ring-2 ring-white/90 transition-transform duration-150 ${
-          isDraggingSeek ? "h-3.5 w-3.5 scale-110" : "h-3 w-3 scale-0 group-hover/seek:scale-100"
+        className={`bg-primary pointer-events-none absolute -translate-x-1/2 rounded-full shadow-md ring-2 ring-white/90 transition-transform duration-150 ${
+          isDraggingSeek
+            ? "h-3.5 w-3.5 scale-110"
+            : "h-3 w-3 scale-0 group-hover/seek:scale-100"
         }`}
         style={{ left: `${progressPercent}%` }}
       />

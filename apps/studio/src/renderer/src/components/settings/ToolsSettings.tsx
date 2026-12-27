@@ -1,12 +1,14 @@
-import type { ComboboxOption } from "@ytd/ui/components/combobox";
 import { useState } from "react";
+
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+
 import type {
   BinaryStatus,
   CookiesBrowser,
   YtDlpCheckInterval,
 } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
+import type { ComboboxOption } from "@ytd/ui/components/combobox";
 import { Combobox } from "@ytd/ui/components/combobox";
 import { Input } from "@ytd/ui/components/input";
 import { Label } from "@ytd/ui/components/label";
@@ -110,9 +112,9 @@ export function ToolsSettings({
         />
       </div>
 
-      <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
+      <div className="bg-muted/40 space-y-2 rounded-lg border p-3 text-xs">
         <div className="flex items-center justify-between">
-          <span className="font-medium text-foreground">Dependency Status</span>
+          <span className="text-foreground font-medium">Dependency Status</span>
           <Button
             type="button"
             variant="ghost"
@@ -122,16 +124,16 @@ export function ToolsSettings({
             disabled={checking}
           >
             <RefreshCw
-              className={`h-3 w-3 mr-1 ${checking ? "animate-spin" : ""}`}
+              className={`mr-1 h-3 w-3 ${checking ? "animate-spin" : ""}`}
             />
             Re-check
           </Button>
         </div>
         <div className="flex items-center gap-2">
           {binaryStatus?.ytDlpAvailable ? (
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
           ) : (
-            <AlertTriangle className="h-3.5 w-3.5 text-destructive shrink-0" />
+            <AlertTriangle className="text-destructive h-3.5 w-3.5 shrink-0" />
           )}
           <span className="text-muted-foreground">
             yt-dlp:{" "}
@@ -144,9 +146,9 @@ export function ToolsSettings({
         </div>
         <div className="flex items-center gap-2">
           {binaryStatus?.ffmpegAvailable ? (
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
           ) : (
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
           )}
           <span className="text-muted-foreground">
             FFmpeg:{" "}
@@ -170,7 +172,7 @@ export function ToolsSettings({
           searchPlaceholder="Search browser..."
           emptyText="No matching browser."
         />
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-[11px]">
           Passes <code className="font-mono">--cookies-from-browser</code> to
           yt-dlp for age-restricted or login-protected videos.
         </p>

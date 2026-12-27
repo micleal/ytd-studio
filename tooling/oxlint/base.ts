@@ -11,7 +11,8 @@ export const restrictEnvAccess = defineConfig({
           {
             object: "process",
             property: "env",
-            message: "Use `import { env } from '@/env'` instead to ensure validated types.",
+            message:
+              "Use `import { env } from '@/env'` instead to ensure validated types.",
           },
         ],
         "no-restricted-imports": [
@@ -19,7 +20,8 @@ export const restrictEnvAccess = defineConfig({
           {
             name: "process",
             importNames: ["env"],
-            message: "Use `import { env } from '@/env'` instead to ensure validated types.",
+            message:
+              "Use `import { env } from '@/env'` instead to ensure validated types.",
           },
         ],
       },
@@ -35,12 +37,18 @@ export const baseConfig = defineConfig({
   ignorePatterns: ["**/*.config.*"],
   rules: {
     "no-unused-vars": "off",
-    "typescript/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    "typescript/no-unused-vars": [
+      "error",
+      { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+    ],
     "typescript/consistent-type-imports": [
       "warn",
       { prefer: "type-imports", fixStyle: "separate-type-imports" },
     ],
-    "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+    "typescript/no-misused-promises": [
+      "error",
+      { checksVoidReturn: { attributes: false } },
+    ],
     "typescript/no-unnecessary-condition": [
       "warn",
       {

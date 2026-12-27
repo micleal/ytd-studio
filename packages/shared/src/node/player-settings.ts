@@ -1,6 +1,7 @@
+import { Context, Effect, Layer, Schema } from "effect";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Context, Effect, Layer, Schema } from "effect";
+
 import { SettingsWriteError } from "../errors";
 import { PlayerSettingsSchema, type PlayerSettings } from "../schemas";
 
@@ -41,7 +42,8 @@ export function makePlayerSettingsServiceLive(getUserDataDir: () => string) {
         ffmpegPath: parsed.ffmpegPath || defaults.ffmpegPath,
         theme: parsed.theme || defaults.theme,
         subtitleFontSize:
-          typeof parsed.subtitleFontSize === "number" && Number.isFinite(parsed.subtitleFontSize)
+          typeof parsed.subtitleFontSize === "number" &&
+          Number.isFinite(parsed.subtitleFontSize)
             ? Math.min(22, Math.max(12, parsed.subtitleFontSize))
             : defaults.subtitleFontSize,
         subtitleBackgroundEnabled:
@@ -84,7 +86,11 @@ export function makePlayerSettingsServiceLive(getUserDataDir: () => string) {
             if (!existsSync(dir)) {
               mkdirSync(dir, { recursive: true });
             }
-            writeFileSync(getSettingsFilePath(), JSON.stringify(next, null, 2), "utf-8");
+            writeFileSync(
+              getSettingsFilePath(),
+              JSON.stringify(next, null, 2),
+              "utf-8",
+            );
           },
           catch: (cause) =>
             new SettingsWriteError({

@@ -1,6 +1,15 @@
 import { useState } from "react";
-import { Captions, Check, ChevronDown, FilePlus, Settings2 } from "lucide-react";
+
+import {
+  Captions,
+  Check,
+  ChevronDown,
+  FilePlus,
+  Settings2,
+} from "lucide-react";
+
 import type { PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
+
 import { Skeleton } from "../skeleton";
 
 interface SubtitlesMenuProps {
@@ -47,7 +56,7 @@ export function SubtitlesMenu({
         title="Subtitles (C)"
         className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
           activeTrack
-            ? "bg-primary/25 text-white ring-1 ring-primary/60 hover:bg-primary/35"
+            ? "bg-primary/25 ring-primary/60 hover:bg-primary/35 text-white ring-1"
             : "text-white/85 hover:bg-white/15 hover:text-white"
         }`}
       >
@@ -64,7 +73,9 @@ export function SubtitlesMenu({
       {open && (
         <div className="absolute right-0 bottom-full z-40 mb-2.5 w-64 overflow-hidden rounded-xl border border-white/15 bg-zinc-950/95 text-white shadow-2xl backdrop-blur-md">
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-            <span className="text-xs font-semibold text-white/90">Subtitles</span>
+            <span className="text-xs font-semibold text-white/90">
+              Subtitles
+            </span>
             <button
               type="button"
               disabled={tracks.length === 0}
@@ -89,7 +100,9 @@ export function SubtitlesMenu({
               className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-white/90 transition-colors hover:bg-white/10"
             >
               <span>Off</span>
-              {activeTrackId === null && <Check className="h-3.5 w-3.5 text-primary" />}
+              {activeTrackId === null && (
+                <Check className="text-primary h-3.5 w-3.5" />
+              )}
             </button>
 
             {loading ? (
@@ -118,10 +131,14 @@ export function SubtitlesMenu({
                       <p className="truncate font-medium">{track.label}</p>
                       <p className="truncate text-[10px] text-white/50">
                         {track.source === "embedded" ? "Embedded" : "File"}
-                        {track.language && track.language !== "und" ? ` • ${track.language}` : ""}
+                        {track.language && track.language !== "und"
+                          ? ` • ${track.language}`
+                          : ""}
                       </p>
                     </div>
-                    {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                    {isSelected && (
+                      <Check className="text-primary h-3.5 w-3.5 shrink-0" />
+                    )}
                   </button>
                 );
               })
@@ -151,7 +168,9 @@ export function SubtitlesMenu({
                     type="button"
                     role="switch"
                     aria-checked={backgroundEnabled}
-                    onClick={() => onBackgroundEnabledChange(!backgroundEnabled)}
+                    onClick={() =>
+                      onBackgroundEnabledChange(!backgroundEnabled)
+                    }
                     className={`rounded-md px-2 py-1 text-[11px] transition-colors ${backgroundEnabled ? "bg-white/15 text-white" : "bg-white/5 text-white/65 hover:bg-white/10"}`}
                   >
                     {backgroundEnabled ? "On" : "Off"}
@@ -168,7 +187,13 @@ export function SubtitlesMenu({
                         onClick={() => onSubtitleColorChange(color)}
                         className={`rounded px-2 py-1 text-[11px] transition-colors ${subtitleColor === color ? "bg-white/15 text-white" : "text-white/55 hover:text-white/80"}`}
                       >
-                        <span className={color === "yellow" ? "text-yellow-300" : "text-white"}>
+                        <span
+                          className={
+                            color === "yellow"
+                              ? "text-yellow-300"
+                              : "text-white"
+                          }
+                        >
                           {color === "white" ? "White" : "Yellow"}
                         </span>
                       </button>

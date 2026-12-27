@@ -1,7 +1,8 @@
-import { InvalidUrlError } from "@ytd/shared";
-import type { DownloadItem } from "@ytd/shared";
 import { Effect } from "effect";
 import { z } from "zod/v4";
+
+import { InvalidUrlError } from "@ytd/shared";
+import type { DownloadItem } from "@ytd/shared";
 
 export function formatDuration(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return "--:--";
@@ -21,11 +22,19 @@ export function formatViews(views: number | null): string {
   return `${views} views`;
 }
 
-export function isActiveDownloadStatus(status: DownloadItem["status"]): boolean {
-  return status === "queued" || status === "downloading" || status === "post-processing";
+export function isActiveDownloadStatus(
+  status: DownloadItem["status"],
+): boolean {
+  return (
+    status === "queued" ||
+    status === "downloading" ||
+    status === "post-processing"
+  );
 }
 
-export function isValidHttpUrl(value: string): Effect.Effect<URL, InvalidUrlError, never> {
+export function isValidHttpUrl(
+  value: string,
+): Effect.Effect<URL, InvalidUrlError, never> {
   const httpUrl = z.url({ protocol: new RegExp("/^https?$/") });
   return Effect.suspend(() => {
     const result = httpUrl.safeParse(value);

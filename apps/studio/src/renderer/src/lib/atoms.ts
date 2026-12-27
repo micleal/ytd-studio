@@ -1,17 +1,18 @@
 import { Effect, Option, Schema } from "effect";
 import * as Atom from "effect/reactivity/Atom";
-import {
-  DEFAULT_TYPOGRAPHY,
-  TypographyPreferencesSchema,
-} from "@ytd/shared";
+
+import { DEFAULT_TYPOGRAPHY, TypographyPreferencesSchema } from "@ytd/shared";
 import type { AppSettings, TypographyPreferences } from "@ytd/shared";
+
 import { StudioApi, StudioApiLive } from "./runtime";
 
 export const runtimeAtom = Atom.runtime(StudioApiLive);
 
 const TYPOGRAPHY_STORAGE_KEY = "app.typography.v1";
 
-const decodeTypography = Schema.decodeUnknownOption(TypographyPreferencesSchema);
+const decodeTypography = Schema.decodeUnknownOption(
+  TypographyPreferencesSchema,
+);
 
 function readStoredTypography(): TypographyPreferences {
   try {

@@ -1,8 +1,8 @@
-import { resolve } from "node:path";
-import { defineConfig } from "electron-vite";
-import { version as viteVersion } from "vite";
-import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "electron-vite";
+import { resolve } from "node:path";
+import { version as viteVersion } from "vite";
 
 export default defineConfig({
   main: {
@@ -19,7 +19,7 @@ export default defineConfig({
     build: {
       externalizeDeps: {
         exclude: ["@ytd/shared", "effect", "@t3-oss/env-core", "zod"],
-        },
+      },
     },
   },
   renderer: {

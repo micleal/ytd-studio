@@ -1,8 +1,8 @@
 import type { FormEventHandler } from "react";
+
 import { AlertTriangle, Download } from "lucide-react";
+
 import { Button } from "@ytd/ui/components/button";
-import { Input } from "@ytd/ui/components/input";
-import { Label } from "@ytd/ui/components/label";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@ytd/ui/components/dialog";
+import { Input } from "@ytd/ui/components/input";
+import { Label } from "@ytd/ui/components/label";
 
 interface ConfirmDownloadDialogProps {
   open: boolean;
@@ -34,7 +36,9 @@ export function ConfirmDownloadDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-            {analyzing ? "Metadata is still loading" : "Start download without metadata?"}
+            {analyzing
+              ? "Metadata is still loading"
+              : "Start download without metadata?"}
           </DialogTitle>
           <DialogDescription>
             {analyzing
@@ -53,13 +57,18 @@ export function ConfirmDownloadDialog({
               placeholder="Leave blank to use the video's default title"
               autoFocus
             />
-            <p className="text-[11px] text-muted-foreground">
-              The file extension is added automatically based on the selected format.
+            <p className="text-muted-foreground text-[11px]">
+              The file extension is added automatically based on the selected
+              format.
             </p>
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button type="submit">

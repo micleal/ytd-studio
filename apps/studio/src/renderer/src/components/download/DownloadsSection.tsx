@@ -1,11 +1,15 @@
 import type { Dispatch, SetStateAction } from "react";
+
 import { Eye, EyeOff, RotateCcw, Sparkles } from "lucide-react";
+
 import type { DownloadItem } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 import { Tabs, TabsList, TabsTrigger } from "@ytd/ui/components/tabs";
+
 import { DownloadCard } from "@/components/download/DownloadCard";
 import { DownloadPlaylistCard } from "@/components/download/DownloadPlaylistCard";
+
 import { DownloadQueueCard } from "./DownloadQueueCard";
 
 type DownloadTab =
@@ -46,8 +50,7 @@ function buildPlaylistItems(jobItem: DownloadItem): DownloadItem[] {
       const filePath = jobItem.playlistFiles?.find(
         (file) => file.index === playlistIndex,
       )?.path;
-      const isCurrent =
-        playlistIndex === (jobItem.currentPlaylistIndex ?? 1);
+      const isCurrent = playlistIndex === (jobItem.currentPlaylistIndex ?? 1);
       return {
         ...jobItem,
         id: `${jobItem.id}:${video.id}`,
@@ -181,9 +184,7 @@ export function DownloadsSection({
 
   const sourcePlaylistDownloads = (
     downloadTab === "hidden" ? downloads : visibleDownloads
-  ).filter(
-    (item) => item.options.downloadPlaylist && !batchedIds.has(item.id),
-  );
+  ).filter((item) => item.options.downloadPlaylist && !batchedIds.has(item.id));
 
   const filteredPlaylists = sourcePlaylistDownloads
     .map((jobItem) => ({
@@ -253,12 +254,12 @@ export function DownloadsSection({
             >
               {showHidden ? (
                 <>
-                  <EyeOff className="h-3.5 w-3.5 mr-1.5" />
+                  <EyeOff className="mr-1.5 h-3.5 w-3.5" />
                   Hide hidden ({hiddenCount})
                 </>
               ) : (
                 <>
-                  <Eye className="h-3.5 w-3.5 mr-1.5" />
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
                   Show hidden ({hiddenCount})
                 </>
               )}
@@ -270,7 +271,7 @@ export function DownloadsSection({
               size="sm"
               onClick={() => handleRetryFailed(failedDownloads)}
             >
-              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
               Retry Failed ({failedDownloads.length})
             </Button>
           )}
@@ -287,14 +288,14 @@ export function DownloadsSection({
         onValueChange={(value) => setDownloadTab(value as DownloadTab)}
       >
         <TabsList
-          className={`grid w-full ${showHiddenTab ? "grid-cols-6" : "grid-cols-5"} sm:w-auto sm:inline-flex`}
+          className={`grid w-full ${showHiddenTab ? "grid-cols-6" : "grid-cols-5"} sm:inline-flex sm:w-auto`}
         >
           {DOWNLOAD_TABS.filter(
             (tab) => tab.value !== "hidden" || showHiddenTab,
           ).map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5">
               <span>{tab.label}</span>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-muted-foreground text-[11px] tabular-nums">
                 {tab.value === "hidden" ? hiddenCount : tabCounts[tab.value]}
               </span>
             </TabsTrigger>
@@ -304,14 +305,14 @@ export function DownloadsSection({
 
       {combinedEntries.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-12 text-center">
-          <Sparkles className="h-8 w-8 text-muted-foreground/50 mb-3" />
+          <Sparkles className="text-muted-foreground/50 mb-3 h-8 w-8" />
           <p className="text-sm font-medium">
             {downloadTab === "all" && downloads.length > 0 && !showHidden
               ? "All downloads are hidden"
               : activeTabMeta.emptyLabel}
           </p>
           {downloadTab === "all" && downloads.length === 0 && (
-            <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+            <p className="text-muted-foreground mt-1 max-w-sm text-xs">
               Paste any video or audio URL above, pick your preferred quality,
               and hit Download Now.
             </p>

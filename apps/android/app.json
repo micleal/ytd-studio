@@ -22,7 +22,14 @@
       "permissions": ["CAMERA", "INTERNET"],
       "usesCleartextTraffic": true
     },
-    "plugins": [["expo-camera", { "cameraPermission": "Allow YTD Studio Remote to scan your Studio pairing QR code." }]],
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow YTD Studio Remote to scan your Studio pairing QR code."
+        }
+      ]
+    ],
     "experiments": { "typedRoutes": false }
   }
 }

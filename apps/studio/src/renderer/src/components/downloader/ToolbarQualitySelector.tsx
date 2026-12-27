@@ -1,6 +1,18 @@
-import type { AudioFormat, AudioQuality, VideoFormat, VideoQuality } from "@ytd/shared";
+import type {
+  AudioFormat,
+  AudioQuality,
+  VideoFormat,
+  VideoQuality,
+} from "@ytd/shared";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ytd/ui";
+
 import type { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ytd/ui";
 
 const VIDEO_QUALITY_ITEMS: ReadonlyArray<{
   value: VideoQuality;
@@ -15,19 +27,21 @@ const VIDEO_QUALITY_ITEMS: ReadonlyArray<{
   { value: "360", label: "360p" },
 ];
 
-const VIDEO_FORMAT_ITEMS: ReadonlyArray<{ value: VideoFormat; label: string }> = [
-  { value: "mp4", label: "MP4 (Most Compatible)" },
-  { value: "mkv", label: "MKV (Best Quality)" },
-  { value: "webm", label: "WebM" },
-];
+const VIDEO_FORMAT_ITEMS: ReadonlyArray<{ value: VideoFormat; label: string }> =
+  [
+    { value: "mp4", label: "MP4 (Most Compatible)" },
+    { value: "mkv", label: "MKV (Best Quality)" },
+    { value: "webm", label: "WebM" },
+  ];
 
-const AUDIO_FORMAT_ITEMS: ReadonlyArray<{ value: AudioFormat; label: string }> = [
-  { value: "mp3", label: "MP3" },
-  { value: "m4a", label: "M4A (AAC)" },
-  { value: "opus", label: "Opus" },
-  { value: "flac", label: "FLAC (Lossless)" },
-  { value: "wav", label: "WAV" },
-];
+const AUDIO_FORMAT_ITEMS: ReadonlyArray<{ value: AudioFormat; label: string }> =
+  [
+    { value: "mp3", label: "MP3" },
+    { value: "m4a", label: "M4A (AAC)" },
+    { value: "opus", label: "Opus" },
+    { value: "flac", label: "FLAC (Lossless)" },
+    { value: "wav", label: "WAV" },
+  ];
 
 const AUDIO_QUALITY_ITEMS: ReadonlyArray<{
   value: AudioQuality;

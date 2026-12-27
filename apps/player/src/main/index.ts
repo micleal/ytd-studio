@@ -1,3 +1,4 @@
+import { Effect, Layer, ManagedRuntime } from "effect";
 import {
   app,
   BrowserWindow,
@@ -10,7 +11,7 @@ import {
 } from "electron";
 import { existsSync } from "fs";
 import { basename, join, resolve } from "path";
-import { Effect, Layer, ManagedRuntime } from "effect";
+
 import {
   MEDIA_PROTOCOL,
   PLAYER_MEDIA_DIALOG_EXTENSIONS,
@@ -314,7 +315,11 @@ function registerIpcHandlers(): void {
       const win = BrowserWindow.fromWebContents(event.sender) ?? playerWindow;
       if (!win || win.isDestroyed()) return;
       const clampedProgress =
-        mode === "none" ? -1 : mode === "indeterminate" ? 2 : Math.min(1, Math.max(0, progress));
+        mode === "none"
+          ? -1
+          : mode === "indeterminate"
+            ? 2
+            : Math.min(1, Math.max(0, progress));
       win.setProgressBar(clampedProgress, { mode });
     },
   );
@@ -682,4 +687,3 @@ app.on("window-all-closed", () => {
     app.quit();
   }
 });
-

@@ -1,6 +1,7 @@
+import { useLayoutEffect } from "react";
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
-import { useLayoutEffect } from "react";
 import { customAlphabet } from "nanoid";
 
 const randomLetter = customAlphabet("abcdefghijklmnopqrstuvwxyz", 1);

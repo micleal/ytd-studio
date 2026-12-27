@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+
 import { PgsRenderer } from "libpgs";
 import pgsWorkerUrl from "libpgs/dist/libpgs.worker.js?url";
+
 import type { PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
 
 interface SubtitleTrackProps {
@@ -134,7 +136,7 @@ export function SubtitleRenderer({
       const letterbox = (bounds.height - renderedHeight) / 2;
       setBottomOffset(letterbox + renderedHeight * 0.045);
     };
-    
+
     updatePosition();
     video.addEventListener("loadedmetadata", updatePosition);
     window.addEventListener("resize", updatePosition);

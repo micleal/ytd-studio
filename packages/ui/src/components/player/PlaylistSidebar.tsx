@@ -1,11 +1,16 @@
+import { cn } from "cn";
 import { ListMusic, Trash2, X } from "lucide-react";
+
 import {
   type MediaPayload,
   normalizeMediaPathForCompare,
   type PlayerMediaPlaylist,
   type PlayerMediaState,
 } from "@ytd/shared";
-import { cn } from "cn";
+
+import { Badge } from "../badge";
+import { Button } from "../button";
+import { ScrollArea } from "../scroll-area";
 import {
   Sidebar,
   SidebarContent,
@@ -16,9 +21,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "../sidebar";
-import { Button } from "../button";
-import { ScrollArea } from "../scroll-area";
-import { Badge } from "../badge";
 
 export interface PlaylistSidebarTriggerProps {
   activePlaylist: PlayerMediaPlaylist | null;
@@ -155,7 +157,7 @@ export function PlaylistSidebarItem({
       >
         <span
           className={cn(
-            "w-4 shrink-0 text-right text-white/50 group-hover:text-primary",
+            "group-hover:text-primary w-4 shrink-0 text-right text-white/50",
             isActive && "text-green-400",
           )}
         >

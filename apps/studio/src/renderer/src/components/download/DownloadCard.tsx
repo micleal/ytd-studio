@@ -1,4 +1,6 @@
-import { type MouseEvent, useCallback, useState } from "react";
+import type { MouseEvent } from "react";
+import { useCallback, useState } from "react";
+
 import {
   FolderOpen,
   FilePenLine,
@@ -12,13 +14,8 @@ import {
   ChevronDownIcon,
   Globe,
 } from "lucide-react";
+
 import type { DownloadItem } from "@ytd/shared";
-import { Badge } from "@ytd/ui/components/badge";
-import { Button } from "@ytd/ui/components/button";
-import { Checkbox } from "@ytd/ui/components/checkbox";
-import { Label } from "@ytd/ui/components/label";
-import { Progress } from "@ytd/ui/components/progress";
-import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
 import {
   ButtonGroup,
   ButtonGroupSeparator,
@@ -29,6 +26,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@ytd/ui";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
+import { Checkbox } from "@ytd/ui/components/checkbox";
+import { Label } from "@ytd/ui/components/label";
+import { Progress } from "@ytd/ui/components/progress";
+
+import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
 
 interface DownloadCardProps {
   item: DownloadItem;
@@ -47,7 +51,8 @@ export function DownloadCard({
 }: DownloadCardProps) {
   const [showLogs, setShowLogs] = useState(false);
 
-  const isRunning = item.status === "downloading" || item.status === "post-processing";
+  const isRunning =
+    item.status === "downloading" || item.status === "post-processing";
   const isActive = item.status === "queued" || isRunning;
 
   const statusBadge = () => {
@@ -55,7 +60,11 @@ export function DownloadCard({
       case "queued":
         return <Badge variant="secondary">Queued</Badge>;
       case "downloading":
-        return <Badge variant="default">Downloading {item.progress.toFixed(1)}%</Badge>;
+        return (
+          <Badge variant="default">
+            Downloading {item.progress.toFixed(1)}%
+          </Badge>
+        );
       case "post-processing":
         return <Badge variant="warning">Processing</Badge>;
       case "completed":
@@ -86,29 +95,41 @@ export function DownloadCard({
         { newWindow: event.shiftKey },
       );
     },
-    [item.filePath, item.options.mode, item.thumbnail, item.title, item.uploader],
+    [
+      item.filePath,
+      item.options.mode,
+      item.thumbnail,
+      item.title,
+      item.uploader,
+    ],
   );
 
   return (
     <div
-      className={`rounded-xl border bg-card p-4 transition-colors ${item.hidden ? "opacity-65" : ""}`}
+      className={`bg-card rounded-xl border p-4 transition-colors ${item.hidden ? "opacity-65" : ""}`}
     >
       <div className="flex items-start gap-3.5">
-        <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-muted flex items-center justify-center">
+        <div className="bg-muted relative flex h-16 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg">
           {item.thumbnail ? (
-            <img src={item.thumbnail} alt={item.title} className="h-full w-full object-cover" />
+            <img
+              src={item.thumbnail}
+              alt={item.title}
+              className="h-full w-full object-cover"
+            />
           ) : item.options.mode === "audio" ? (
-            <Music className="h-6 w-6 text-muted-foreground" />
+            <Music className="text-muted-foreground h-6 w-6" />
           ) : (
-            <Film className="h-6 w-6 text-muted-foreground" />
+            <Film className="text-muted-foreground h-6 w-6" />
           )}
         </div>
 
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate font-medium text-sm leading-snug">{item.title}</p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <p className="truncate text-sm leading-snug font-medium">
+                {item.title}
+              </p>
+              <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-2 text-xs">
                 <span>{item.uploader}</span>
                 <span>•</span>
                 <span>{formatSummary}</span>
@@ -127,7 +148,7 @@ export function DownloadCard({
             <div className="space-y-1">
               <Progress value={item.progress} className="h-1.5" />
               {isRunning && (
-                <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
+                <div className="text-muted-foreground flex items-center justify-between font-mono text-xs">
                   <span>{item.speed || "Starting..."}</span>
                   <span>{item.eta ? `ETA ${item.eta}` : ""}</span>
                 </div>
@@ -136,7 +157,7 @@ export function DownloadCard({
           )}
 
           {item.error && (
-            <p className="text-xs text-destructive bg-destructive/10 rounded-md px-2.5 py-1.5 font-mono break-all">
+            <p className="text-destructive bg-destructive/10 rounded-md px-2.5 py-1.5 font-mono text-xs break-all">
               {item.error}
             </p>
           )}
@@ -146,10 +167,10 @@ export function DownloadCard({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs text-muted-foreground"
+                className="text-muted-foreground h-7 px-2 text-xs"
                 onClick={() => setShowLogs((prev) => !prev)}
               >
-                <Terminal className="h-3.5 w-3.5 mr-1" />
+                <Terminal className="mr-1 h-3.5 w-3.5" />
                 {showLogs ? "Hide Logs" : "Logs"}
               </Button>
 
@@ -157,11 +178,13 @@ export function DownloadCard({
                 <Checkbox
                   id={`hide-download-${item.id}`}
                   checked={Boolean(item.hidden)}
-                  onCheckedChange={(checked) => onToggleHidden(item.id, checked === true)}
+                  onCheckedChange={(checked) =>
+                    onToggleHidden(item.id, checked === true)
+                  }
                 />
                 <Label
                   htmlFor={`hide-download-${item.id}`}
-                  className="text-xs font-normal text-muted-foreground cursor-pointer select-none"
+                  className="text-muted-foreground cursor-pointer text-xs font-normal select-none"
                 >
                   Hide
                 </Label>
@@ -204,7 +227,9 @@ export function DownloadCard({
                     </Button>
                     <ButtonGroupSeparator />
                     <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+                      <DropdownMenuTrigger
+                        render={<Button variant="outline" size="sm" />}
+                      >
                         <ChevronDownIcon />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
@@ -227,7 +252,8 @@ export function DownloadCard({
                     aria-label="Edit metadata and subtitles"
                     title="Edit metadata and subtitles"
                     onClick={() => {
-                      if (item.filePath) void window.api.openMetadataEditor(item.filePath);
+                      if (item.filePath)
+                        void window.api.openMetadataEditor(item.filePath);
                     }}
                   >
                     <FilePenLine className="size-3" />
@@ -254,7 +280,7 @@ export function DownloadCard({
                   className="h-7 px-2.5 text-xs"
                   onClick={() => void window.api.openPath(item.outputDir)}
                 >
-                  <FolderOpen className="h-3 w-3 mr-1" />=
+                  <FolderOpen className="mr-1 h-3 w-3" />=
                 </Button>
               )}
 
@@ -265,7 +291,7 @@ export function DownloadCard({
                   className="h-7 px-2.5 text-xs"
                   onClick={() => onRetry(item)}
                 >
-                  <RotateCcw className="h-3 w-3 mr-1" />
+                  <RotateCcw className="mr-1 h-3 w-3" />
                   Retry
                 </Button>
               )}
@@ -274,7 +300,7 @@ export function DownloadCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                  className="text-muted-foreground hover:text-destructive h-7 w-7"
                   onClick={() => onRemove(item.id)}
                   title="Remove from list"
                 >
@@ -283,13 +309,14 @@ export function DownloadCard({
               )}
             </div>
           </div>
-
         </div>
       </div>
 
       {showLogs && (
         <div className="mt-3">
-          <DownloadLogTerminal items={[{ title: item.title, logs: item.logs }]} />
+          <DownloadLogTerminal
+            items={[{ title: item.title, logs: item.logs }]}
+          />
         </div>
       )}
     </div>

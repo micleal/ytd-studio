@@ -1,5 +1,7 @@
 import { AlertTriangle, ExternalLink, FolderOpen } from "lucide-react";
+
 import type { PlayerMediaState } from "@ytd/shared";
+
 import { Button } from "../button";
 
 interface PlayerErrorStateProps {
@@ -18,25 +20,31 @@ export function PlayerErrorState({
   onClose,
 }: PlayerErrorStateProps) {
   return (
-    <div className="mx-6 flex max-w-md flex-col items-center rounded-xl border bg-card p-6 text-center shadow-lg">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+    <div className="bg-card mx-6 flex max-w-md flex-col items-center rounded-xl border p-6 text-center shadow-lg">
+      <div className="bg-destructive/10 text-destructive mb-3 flex h-11 w-11 items-center justify-center rounded-full">
         <AlertTriangle className="h-5 w-5" />
       </div>
-      <h2 className="text-sm font-semibold text-foreground">
-        {!media.exists ? "Media file not found" : "Unable to play this file in the built-in player"}
+      <h2 className="text-foreground text-sm font-semibold">
+        {!media.exists
+          ? "Media file not found"
+          : "Unable to play this file in the built-in player"}
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="text-muted-foreground mt-1 text-xs">
         {!media.exists
           ? "The file may have been moved, renamed, or deleted."
           : (playbackError ??
             "This codec or container format may not be supported by the built-in player.")}
       </p>
-      <p className="mt-3 w-full rounded-md bg-muted px-2.5 py-1.5 font-mono text-[11px] break-all text-muted-foreground select-text">
+      <p className="bg-muted text-muted-foreground mt-3 w-full rounded-md px-2.5 py-1.5 font-mono text-[11px] break-all select-text">
         {media.filePath}
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
         {media.exists && (
-          <Button type="button" size="sm" onClick={() => onOpenExternal(media.filePath)}>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onOpenExternal(media.filePath)}
+          >
             <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
             Open in External Player
           </Button>

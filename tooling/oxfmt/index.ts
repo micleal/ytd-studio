@@ -29,7 +29,7 @@ const sortImports = {
     },
     {
       groupName: "workspace",
-      elementNamePattern: ["@c3d/**"],
+      elementNamePattern: ["@ytd/**"],
     },
     {
       groupName: "alias",

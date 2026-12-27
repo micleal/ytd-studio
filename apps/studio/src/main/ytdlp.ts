@@ -1,4 +1,11 @@
 import type { ChildProcess } from "child_process";
+
+import { spawn, execFile } from "child_process";
+import { Context, Effect, Layer } from "effect";
+import { mkdirSync } from "fs";
+import { isAbsolute, resolve } from "path";
+import { promisify } from "util";
+
 import type {
   AppSettings,
   BinaryStatus,
@@ -6,15 +13,11 @@ import type {
   DownloadProgressEvent,
   VideoMetadata,
 } from "@ytd/shared";
-import { spawn, execFile } from "child_process";
-import { promisify } from "util";
-import { isAbsolute, resolve } from "path";
-import { mkdirSync } from "fs";
-import { Context, Effect, Layer } from "effect";
 import { MetadataFetchError } from "@ytd/shared";
-import { SettingsService } from "./settings";
-import { processAudioLyrics } from "./lyrics";
+
 import { resolveCookiesFromBrowserArg } from "./browserCookies";
+import { processAudioLyrics } from "./lyrics";
+import { SettingsService } from "./settings";
 
 const execFileAsync = promisify(execFile);
 

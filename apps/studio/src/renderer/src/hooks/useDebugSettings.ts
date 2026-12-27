@@ -1,8 +1,11 @@
 import { useCallback } from "react";
+
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+
 import { DEFAULT_DEBUG_PREFERENCES } from "@ytd/shared";
 import type { DebugPreferences } from "@ytd/shared";
+
 import { settingsAtom, updateSettingsAtom } from "../lib/atoms";
 
 export { DEFAULT_DEBUG_PREFERENCES };
@@ -23,10 +26,7 @@ export function useDebugSettings() {
   const isLoading = AsyncResult.isInitial(settingsResult);
 
   const update = useCallback(
-    <K extends keyof DebugPreferences>(
-      key: K,
-      value: DebugPreferences[K],
-    ) => {
+    <K extends keyof DebugPreferences>(key: K, value: DebugPreferences[K]) => {
       updateSettings({ [key]: value });
     },
     [updateSettings],

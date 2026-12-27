@@ -1,8 +1,19 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "fs";
-import { join, resolve } from "path";
 import { Context, Effect, Layer, Schema } from "effect";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "fs";
+import { join, resolve } from "path";
+
 import { PlaylistWriteError } from "../errors";
-import { PlayerMediaPlaylistSchema, type PlayerMediaPlaylist } from "../schemas";
+import {
+  PlayerMediaPlaylistSchema,
+  type PlayerMediaPlaylist,
+} from "../schemas";
 
 const decodePlaylist = Schema.decodeUnknownSync(PlayerMediaPlaylistSchema);
 
@@ -16,7 +27,10 @@ function getPlaylistFilePath(playlistsDir: string, id: string): string {
   return join(playlistsDir, `${safeId}.json`);
 }
 
-function writePlaylistToDisk(playlistsDir: string, playlist: PlayerMediaPlaylist): void {
+function writePlaylistToDisk(
+  playlistsDir: string,
+  playlist: PlayerMediaPlaylist,
+): void {
   if (!existsSync(playlistsDir)) {
     mkdirSync(playlistsDir, { recursive: true });
   }
@@ -43,7 +57,10 @@ function makeLoadPlaylistsEffect(
           continue;
         }
         try {
-          const raw = readFileSync(join(playlistsDir, entry.name), "utf-8").replace(/^\uFEFF/, "");
+          const raw = readFileSync(
+            join(playlistsDir, entry.name),
+            "utf-8",
+          ).replace(/^\uFEFF/, "");
           const parsed = JSON.parse(raw);
           playlists.push(decodePlaylist(parsed));
         } catch {
@@ -61,7 +78,9 @@ export class PlaylistService extends Context.Service<
   PlaylistService,
   {
     readonly getAll: Effect.Effect<readonly PlayerMediaPlaylist[]>;
-    readonly getByMedia: (filePath: string) => Effect.Effect<PlayerMediaPlaylist | null>;
+    readonly getByMedia: (
+      filePath: string,
+    ) => Effect.Effect<PlayerMediaPlaylist | null>;
     readonly save: (
       playlist: PlayerMediaPlaylist,
     ) => Effect.Effect<PlayerMediaPlaylist, PlaylistWriteError>;
@@ -79,7 +98,9 @@ export function makePlaylistServiceLive(getPlaylistsDir: () => string) {
         const target = normalizeMediaPath(filePath);
         return (
           playlists.find((playlist) =>
-            playlist.medias.some((media) => normalizeMediaPath(media.filepath) === target),
+            playlist.medias.some(
+              (media) => normalizeMediaPath(media.filepath) === target,
+            ),
           ) ?? null
         );
       }),

@@ -1,4 +1,5 @@
 import { FolderOpen, Plus, Trash2 } from "lucide-react";
+
 import { Button } from "@ytd/ui/components/button";
 import { Input } from "@ytd/ui/components/input";
 import { Label } from "@ytd/ui/components/label";
@@ -76,7 +77,7 @@ export function DownloadsSettings({
             <Plus className="mr-1 h-4 w-4" /> Add Domain
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground text-[11px]">
           Choose a folder for any domain. Downloads from domains without a rule
           use the default download folder.
         </p>

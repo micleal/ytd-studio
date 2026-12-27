@@ -1,3 +1,6 @@
+import type { OpenDialogOptions } from "electron";
+
+import { Effect, Layer, ManagedRuntime } from "effect";
 import {
   app,
   BrowserWindow,
@@ -11,10 +14,9 @@ import {
   shell,
   Tray,
 } from "electron";
-import type { OpenDialogOptions } from "electron";
 import { existsSync } from "fs";
 import path, { basename, join, resolve } from "path";
-import { Effect, Layer, ManagedRuntime } from "effect";
+
 import {
   MEDIA_PROTOCOL,
   PLAYER_MEDIA_DIALOG_EXTENSIONS,
@@ -47,22 +49,6 @@ import {
   readEmbeddedMediaMetadata,
   resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
-import { HistoryService, HistoryServiceLive } from "./history";
-import { readLyricsForAudio } from "./lyrics";
-import {
-  getDefaultSettings,
-  SettingsService,
-  SettingsServiceLive,
-} from "./settings";
-import {
-  loadQueueProgress,
-  loadSavedQueue,
-  saveQueueProgress,
-  saveSavedQueue,
-} from "./saved-queue";
-import { TrayDownloadsStore } from "./tray-store";
-import { startRemoteServer } from "./remote-server";
-import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 import {
   metadataEditorTitle,
   readEditableMetadata,
@@ -70,6 +56,22 @@ import {
 } from "@ytd/shared/node";
 
 import { env } from "../../env";
+import { BrowserCookiesServiceLive } from "./browserCookies";
+import { HistoryService, HistoryServiceLive } from "./history";
+import { LyricsServiceLive, readLyricsForAudio } from "./lyrics";
+import { RemoteServerServiceLive, startRemoteServer } from "./remote-server";
+import {
+  SavedQueueService,
+  SavedQueueServiceLive,
+  type QueueProgressSnapshot,
+} from "./saved-queue";
+import {
+  getDefaultSettings,
+  SettingsService,
+  SettingsServiceLive,
+} from "./settings";
+import { makeTrayStoreServiceLive, TrayDownloadsStore } from "./tray-store";
+import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
   join(app.getPath("appData"), "YTD Player", "playlists"),
@@ -78,6 +80,11 @@ const PlaylistServiceLive = makePlaylistServiceLive(() =>
 const AppLayer = Layer.mergeAll(
   SettingsServiceLive,
   HistoryServiceLive,
+  SavedQueueServiceLive,
+  BrowserCookiesServiceLive,
+  LyricsServiceLive,
+  RemoteServerServiceLive,
+  makeTrayStoreServiceLive(),
   PlaylistServiceLive,
   YtDlpServiceLive.pipe(Layer.provide(SettingsServiceLive)),
 );
@@ -1733,18 +1740,42 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle("saved-queue:get", () => loadSavedQueue());
-  ipcMain.handle("saved-queue:save", (_event, items: DownloadItem[]) => {
-    saveSavedQueue(items);
-    if (trayWindow && !trayWindow.isDestroyed()) {
-      trayWindow.webContents.send("saved-queue:updated", items);
-    }
-  });
-  ipcMain.handle("download-queue-progress:get", () => loadQueueProgress());
+  ipcMain.handle("saved-queue:get", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const savedQueue = yield* SavedQueueService;
+        return yield* savedQueue.get;
+      }),
+    ),
+  );
+  ipcMain.handle("saved-queue:save", (_event, items: DownloadItem[]) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const savedQueue = yield* SavedQueueService;
+        yield* savedQueue.save(items);
+        if (trayWindow && !trayWindow.isDestroyed()) {
+          trayWindow.webContents.send("saved-queue:updated", items);
+        }
+      }),
+    ),
+  );
+  ipcMain.handle("download-queue-progress:get", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const savedQueue = yield* SavedQueueService;
+        return yield* savedQueue.getProgress;
+      }),
+    ),
+  );
   ipcMain.handle(
     "download-queue-progress:save",
-    (_event, snapshot: Parameters<typeof saveQueueProgress>[0]) =>
-      saveQueueProgress(snapshot),
+    (_event, snapshot: QueueProgressSnapshot) =>
+      runtime.runPromise(
+        Effect.gen(function* () {
+          const savedQueue = yield* SavedQueueService;
+          yield* savedQueue.saveProgress(snapshot);
+        }),
+      ),
   );
 
   ipcMain.handle("system:check-binaries", () =>

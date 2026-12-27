@@ -10,7 +10,9 @@ import {
   Square,
   X,
 } from "lucide-react";
+
 import type { PlayerMediaState } from "@ytd/shared";
+
 import { Button } from "../button";
 
 interface PlayerTitleBarProps {
@@ -46,13 +48,13 @@ export function PlayerTitleBar({
   const title = media?.title ?? defaultTitle;
 
   return (
-    <div className="app-drag relative z-30 flex h-9 shrink-0 items-center justify-between border-b bg-background/95">
+    <div className="app-drag bg-background/95 relative z-30 flex h-9 shrink-0 items-center justify-between border-b">
       <div
         className={`flex min-w-0 items-center gap-2 ${
           isMac && !isWindowFullScreen ? "pl-19" : "pl-3"
         }`}
       >
-        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-primary/15 text-primary">
+        <div className="bg-primary/15 text-primary flex h-5 w-5 shrink-0 items-center justify-center rounded">
           {isAudio ? (
             <Music className="h-3 w-3" />
           ) : (
@@ -60,13 +62,13 @@ export function PlayerTitleBar({
           )}
         </div>
         <span
-          className="truncate text-xs font-medium text-foreground"
+          className="text-foreground truncate text-xs font-medium"
           title={title}
         >
           {title}
         </span>
         {media?.uploader && (
-          <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+          <span className="text-muted-foreground hidden truncate text-xs sm:inline">
             • {media.uploader}
           </span>
         )}
@@ -77,11 +79,11 @@ export function PlayerTitleBar({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground h-6 px-2 text-[11px]"
           onClick={onOpenStudio}
           title="Open the Studio window"
         >
-          <span className="bg-primary rounded size-4 items-center justify-center flex">
+          <span className="bg-primary flex size-4 items-center justify-center rounded">
             <Download className="size-3" />
           </span>
           Studio
@@ -90,7 +92,7 @@ export function PlayerTitleBar({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground h-6 px-2 text-[11px]"
           onClick={onOpenMedia}
           title="Open a video or audio file"
         >
@@ -103,7 +105,7 @@ export function PlayerTitleBar({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground h-6 px-2 text-[11px]"
               onClick={() => onShowInFolder(media.filePath)}
               title="Show in folder"
             >
@@ -114,7 +116,7 @@ export function PlayerTitleBar({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground h-6 px-2 text-[11px]"
               onClick={() => onOpenExternal(media.filePath)}
               title="Open in external player"
             >
@@ -131,7 +133,7 @@ export function PlayerTitleBar({
               onClick={onMinimize}
               aria-label="Minimize"
               title="Minimize"
-              className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
@@ -140,7 +142,7 @@ export function PlayerTitleBar({
               onClick={onToggleMaximize}
               aria-label={isMaximized ? "Restore" : "Maximize"}
               title={isMaximized ? "Restore" : "Maximize"}
-              className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
             >
               {isMaximized ? (
                 <Copy className="h-3 w-3 -scale-x-100" />
@@ -153,7 +155,7 @@ export function PlayerTitleBar({
               onClick={onClose}
               aria-label="Close"
               title="Close"
-              className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-destructive hover:text-destructive-foreground"
+              className="text-muted-foreground hover:bg-destructive hover:text-destructive-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
             >
               <X className="h-4 w-4" />
             </button>

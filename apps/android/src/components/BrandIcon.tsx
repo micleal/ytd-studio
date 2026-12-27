@@ -1,4 +1,11 @@
-import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import Svg, {
+  Defs,
+  G,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from "react-native-svg";
 
 export function BrandIcon({ size = 44 }: { size?: number }) {
   return (
@@ -13,8 +20,22 @@ export function BrandIcon({ size = 44 }: { size?: number }) {
           <Stop offset="50%" stopColor="#ffffff" stopOpacity="0" />
         </LinearGradient>
       </Defs>
-      <Rect x="24" y="24" width="464" height="464" rx="108" fill="url(#brandBg)" />
-      <Rect x="24" y="24" width="464" height="464" rx="108" fill="url(#brandGloss)" />
+      <Rect
+        x="24"
+        y="24"
+        width="464"
+        height="464"
+        rx="108"
+        fill="url(#brandBg)"
+      />
+      <Rect
+        x="24"
+        y="24"
+        width="464"
+        height="464"
+        rx="108"
+        fill="url(#brandGloss)"
+      />
       <G
         fill="none"
         stroke="#fafafa"

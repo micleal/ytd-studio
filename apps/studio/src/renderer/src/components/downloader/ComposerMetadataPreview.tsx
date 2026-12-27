@@ -1,8 +1,11 @@
-import { formatDuration, formatViews } from "@/lib/utils";
+import { Download, ListVideoIcon } from "lucide-react";
+
 import type { VideoMetadata } from "@ytd/shared";
 import { Badge, Button, ButtonGroupSeparator } from "@ytd/ui";
-import { Download, ListVideoIcon } from "lucide-react";
 import { ButtonGroup } from "@ytd/ui";
+
+import { formatDuration, formatViews } from "@/lib/utils";
+
 import { MetadataSubtitleLanguageCombobox } from "./MetadadaSubtitleLanguage";
 
 export function ComposerMetadataPreview({
@@ -21,38 +24,47 @@ export function ComposerMetadataPreview({
   onSelectedSubtitleTracksChange: (tracks: string[]) => void;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row gap-4 rounded-xl border bg-muted/30 p-3.5">
+    <div className="bg-muted/30 flex flex-col gap-4 rounded-xl border p-3.5 sm:flex-row">
       {metadata.thumbnail && (
         <img
           src={metadata.thumbnail}
           alt={metadata.title}
-          className="h-28 w-full sm:w-48 rounded-lg object-cover shrink-0 bg-muted"
+          className="bg-muted h-28 w-full shrink-0 rounded-lg object-cover sm:w-48"
         />
       )}
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="font-semibold text-sm justify-between leading-snug line-clamp-2">
+          <h2 className="line-clamp-2 justify-between text-sm leading-snug font-semibold">
             {metadata.title}
           </h2>
           <Badge variant="outline" className="shrink-0">
             {metadata.extractor}
           </Badge>
         </div>
-        <p className="text-xs text-muted-foreground">{metadata.uploader}</p>
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">{metadata.uploader}</p>
+        <div className="text-muted-foreground flex flex-wrap items-center gap-2 pt-1 text-xs">
           {metadata.duration !== null && (
-            <Badge variant="secondary">{formatDuration(metadata.duration)}</Badge>
+            <Badge variant="secondary">
+              {formatDuration(metadata.duration)}
+            </Badge>
           )}
-          {metadata.viewCount !== null && <span>{formatViews(metadata.viewCount)}</span>}
+          {metadata.viewCount !== null && (
+            <span>{formatViews(metadata.viewCount)}</span>
+          )}
           {metadata.isPlaylist && (
             <Badge variant="warning">
-              <ListVideoIcon className="h-3 w-3 mr-1" />
-              Playlist {metadata.playlistCount ? `(${metadata.playlistCount} items)` : ""}
+              <ListVideoIcon className="mr-1 h-3 w-3" />
+              Playlist{" "}
+              {metadata.playlistCount
+                ? `(${metadata.playlistCount} items)`
+                : ""}
             </Badge>
           )}
         </div>
         <div className="space-y-1.5 pt-2">
-          <span className="block text-xs text-muted-foreground">Subtitle languages</span>
+          <span className="text-muted-foreground block text-xs">
+            Subtitle languages
+          </span>
           <MetadataSubtitleLanguageCombobox
             tracks={metadata.subtitleTracks}
             selectedTracks={selectedSubtitleTracks}

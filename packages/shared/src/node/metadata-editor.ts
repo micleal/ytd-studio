@@ -34,7 +34,16 @@ export async function readEditableMetadata(
   const mediaPath = resolve(filePath);
   const { stdout } = await execFileAsync(
     ffmpegBin,
-    ["-hide_banner", "-loglevel", "error", "-i", mediaPath, "-f", "ffmetadata", "-"],
+    [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-i",
+      mediaPath,
+      "-f",
+      "ffmetadata",
+      "-",
+    ],
     { windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
   );
   const tags: Record<string, string> = {};
@@ -149,7 +158,8 @@ export async function saveEditableMetadata(
       continue;
     }
     const language =
-      subtitle.language.trim().replace(/[^\p{L}\p{N}_-]/gu, "") || `track-${index + 1}`;
+      subtitle.language.trim().replace(/[^\p{L}\p{N}_-]/gu, "") ||
+      `track-${index + 1}`;
     const extension = extname(subtitle.name).toLowerCase() || ".srt";
     const name = `${stem}.${language}${index ? `-${index + 1}` : ""}${extension}`;
     keepNames.add(name.toLowerCase());
@@ -158,7 +168,8 @@ export async function saveEditableMetadata(
     await fs.writeFile(target, subtitle.content, "utf8");
   }
   for (const name of existing)
-    if (!keepNames.has(name.toLowerCase())) await fs.rm(join(dir, name), { force: true });
+    if (!keepNames.has(name.toLowerCase()))
+      await fs.rm(join(dir, name), { force: true });
   const temporary = join(dir, `.${stem}.metadata-edit${extname(mediaPath)}`);
   const backup = join(dir, `.${stem}.metadata-backup${extname(mediaPath)}`);
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", mediaPath];
@@ -171,19 +182,23 @@ export async function saveEditableMetadata(
       )
     : [];
   const embedded = embedSubtitles
-    ? subtitles.filter((track) => track.content.trim() && track.editable !== false)
+    ? subtitles.filter(
+        (track) => track.content.trim() && track.editable !== false,
+      )
     : [];
   const externalFiles = embedded
     .map((track) => subtitleFiles[subtitles.indexOf(track)])
     .filter((path): path is string => path !== null);
   for (const path of externalFiles) args.push("-i", path);
   args.push("-map", "0", "-map", "-0:s", "-c", "copy");
-  for (const track of preservedEmbedded) args.push("-map", `0:${track.streamIndex}`);
+  for (const track of preservedEmbedded)
+    args.push("-map", `0:${track.streamIndex}`);
   for (let index = 0; index < externalFiles.length; index += 1)
     args.push("-map", `${index + 1}:s?`);
   for (const [key, value] of Object.entries(tags)) {
     const cleanKey = key.trim();
-    if (cleanKey && /^[\w.-]+$/.test(cleanKey)) args.push("-metadata", `${cleanKey}=${value}`);
+    if (cleanKey && /^[\w.-]+$/.test(cleanKey))
+      args.push("-metadata", `${cleanKey}=${value}`);
   }
   for (const key of Object.keys(originalTags))
     if (!(key in tags)) args.push("-metadata", `${key}=`);
@@ -193,7 +208,10 @@ export async function saveEditableMetadata(
   }
   args.push(temporary);
   try {
-    await execFileAsync(ffmpegBin, args, { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
+    await execFileAsync(ffmpegBin, args, {
+      windowsHide: true,
+      maxBuffer: 4 * 1024 * 1024,
+    });
     await fs.rename(mediaPath, backup);
     await fs.rename(temporary, mediaPath);
     await fs.rm(backup, { force: true });

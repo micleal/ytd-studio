@@ -1,3 +1,4 @@
+import { Context, Effect, Layer } from "effect";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
@@ -6,12 +7,23 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
-const COMPATIBLE_AUDIO_EXTENSIONS = new Set([".m4a", ".mp3", ".flac", ".ogg", ".wav"]);
+const COMPATIBLE_AUDIO_EXTENSIONS = new Set([
+  ".m4a",
+  ".mp3",
+  ".flac",
+  ".ogg",
+  ".wav",
+]);
 
 const VTT_TIMESTAMP_REGEX =
   /(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{3})/;
 
-function formatLrcTimestamp(hours: number, minutes: number, seconds: number, ms: number): string {
+function formatLrcTimestamp(
+  hours: number,
+  minutes: number,
+  seconds: number,
+  ms: number,
+): string {
   const totalMinutes = hours * 60 + minutes;
   const centiseconds = Math.floor(ms / 10);
   return `[${String(totalMinutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(centiseconds).padStart(2, "0")}]`;
@@ -29,7 +41,10 @@ function cleanCueText(raw: string): string {
 }
 
 export function vttToLrc(vttContent: string): string {
-  const blocks = vttContent.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split(/\n{2,}/);
+  const blocks = vttContent
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split(/\n{2,}/);
   const lines: string[] = [];
   let lastText = "";
 
@@ -40,7 +55,9 @@ export function vttToLrc(vttContent: string): string {
       .filter(Boolean);
     if (rawLines.length === 0) continue;
 
-    const timestampIndex = rawLines.findIndex((l) => VTT_TIMESTAMP_REGEX.test(l));
+    const timestampIndex = rawLines.findIndex((l) =>
+      VTT_TIMESTAMP_REGEX.test(l),
+    );
     if (timestampIndex === -1) continue;
 
     const match = rawLines[timestampIndex]?.match(VTT_TIMESTAMP_REGEX);
@@ -134,7 +151,10 @@ export async function processAudioLyrics(
   if (!lrcContent) return undefined;
 
   const ext = extname(audioFilePath);
-  const lrcPath = join(dirname(audioFilePath), `${basename(audioFilePath, ext)}.lrc`);
+  const lrcPath = join(
+    dirname(audioFilePath),
+    `${basename(audioFilePath, ext)}.lrc`,
+  );
   await writeFile(lrcPath, `${lrcContent}\n`, "utf8");
   onLog?.(`[Lyrics] Saved synced lyrics to ${lrcPath}`);
 
@@ -148,7 +168,9 @@ export async function processAudioLyrics(
   if (COMPATIBLE_AUDIO_EXTENSIONS.has(audioExt)) {
     try {
       await embedLyricsWithFfmpeg(ffmpegBin, audioFilePath, lrcContent);
-      onLog?.(`[Lyrics] Embedded synced lyrics into ${basename(audioFilePath)}`);
+      onLog?.(
+        `[Lyrics] Embedded synced lyrics into ${basename(audioFilePath)}`,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       onLog?.(`[Lyrics] Warning: failed to embed lyrics (${msg})`);
@@ -167,7 +189,10 @@ function parseFfmetadataLyrics(ffmetadata: string): string | null {
 
   for (const line of lines) {
     if (!collecting) {
-      const match = /^(?:lyrics|LYRICS|USLT|unsyncedlyrics)(?:-[a-z]{2,3})?=(.*)$/i.exec(line);
+      const match =
+        /^(?:lyrics|LYRICS|USLT|unsyncedlyrics)(?:-[a-z]{2,3})?=(.*)$/i.exec(
+          line,
+        );
       if (match) {
         const value = match[1] ?? "";
         if (value.endsWith("\\")) {
@@ -202,7 +227,10 @@ export async function readLyricsForAudio(
   ffmpegBin: string,
 ): Promise<string | null> {
   const ext = extname(audioFilePath);
-  const lrcPath = join(dirname(audioFilePath), `${basename(audioFilePath, ext)}.lrc`);
+  const lrcPath = join(
+    dirname(audioFilePath),
+    `${basename(audioFilePath, ext)}.lrc`,
+  );
   if (existsSync(lrcPath)) {
     const content = await readFile(lrcPath, "utf8");
     const trimmed = content.trim();
@@ -220,3 +248,31 @@ export async function readLyricsForAudio(
     return null;
   }
 }
+
+export class LyricsService extends Context.Service<
+  LyricsService,
+  {
+    readonly processAudioLyrics: (
+      audioFilePath: string,
+      ffmpegBin: string,
+      onLog?: (line: string) => void,
+    ) => Effect.Effect<string | undefined, unknown>;
+    readonly readLyricsForAudio: (
+      audioFilePath: string,
+      ffmpegBin: string,
+    ) => Effect.Effect<string | null, unknown>;
+  }
+>()("LyricsService") {}
+
+export const LyricsServiceLive = Layer.succeed(LyricsService, {
+  processAudioLyrics: (audioFilePath, ffmpegBin, onLog) =>
+    Effect.tryPromise({
+      try: () => processAudioLyrics(audioFilePath, ffmpegBin, onLog),
+      catch: (cause) => cause,
+    }),
+  readLyricsForAudio: (audioFilePath, ffmpegBin) =>
+    Effect.tryPromise({
+      try: () => readLyricsForAudio(audioFilePath, ffmpegBin),
+      catch: (cause) => cause,
+    }),
+});

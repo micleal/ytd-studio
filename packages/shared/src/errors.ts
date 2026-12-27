@@ -10,6 +10,13 @@ export class HistoryWriteError extends Data.TaggedError("HistoryWriteError")<{
   readonly cause?: unknown;
 }> {}
 
+export class SavedQueueWriteError extends Data.TaggedError(
+  "SavedQueueWriteError",
+)<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
 export class PlaylistWriteError extends Data.TaggedError("PlaylistWriteError")<{
   readonly message: string;
   readonly cause?: unknown;
@@ -27,7 +34,9 @@ export class DownloadError extends Data.TaggedError("DownloadError")<{
   readonly cause?: unknown;
 }> {}
 
-export class TooManyRequestError extends Data.TaggedError("TooManyRequestError")<{
+export class TooManyRequestError extends Data.TaggedError(
+  "TooManyRequestError",
+)<{
   readonly id: string;
   readonly message: string;
   cause?: unknown;

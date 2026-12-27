@@ -4,10 +4,10 @@
 
 YTD Studio and its companion `@ytd/player` app are currently in beta. Security updates are applied to the latest release on the default branch.
 
-| Version | Supported |
-| ------- | --------- |
+| Version               | Supported          |
+| --------------------- | ------------------ |
 | `0.8.x` (latest beta) | :white_check_mark: |
-| `< 0.8.0` | :x: |
+| `< 0.8.0`             | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -50,7 +50,7 @@ To help us reproduce and resolve the issue quickly, please include:
 
 ## Security Considerations for Users
 
-- **Browser cookies:** The optional *Cookies from Browser* setting passes `--cookies-from-browser` to `yt-dlp` using the selected browser profile. Only enable this when needed for authenticated downloads, and be aware that profile paths may appear in download command logs.
+- **Browser cookies:** The optional _Cookies from Browser_ setting passes `--cookies-from-browser` to `yt-dlp` using the selected browser profile. Only enable this when needed for authenticated downloads, and be aware that profile paths may appear in download command logs.
 - **External binaries:** `yt-dlp` and `ffmpeg` paths are user-configurable. Only point these settings to trusted, official executables.
 - **Downloaded media & paths:** The app uses Electron's `contextIsolation: true` and `nodeIntegration: false`, and restricts its custom media protocol to explicitly allowlisted local file paths. Only open or download content from sources you trust.
 

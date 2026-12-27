@@ -1,6 +1,8 @@
+import { Context, Effect, Layer } from "effect";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+
 import type { CookiesBrowser } from "@ytd/shared";
 
 function getEnvVar(name: string): string | undefined {
@@ -39,17 +41,11 @@ function getHeliumProfileCandidates(): [string, ...string[]] {
 
   if (process.platform === "darwin") {
     const appSupport = join(home, "Library", "Application Support");
-    return [
-      join(appSupport, "net.imput.helium"),
-      join(appSupport, "Helium"),
-    ];
+    return [join(appSupport, "net.imput.helium"), join(appSupport, "Helium")];
   }
 
   const xdgConfig = getEnvVar("XDG_CONFIG_HOME") || join(home, ".config");
-  return [
-    join(xdgConfig, "net.imput.helium"),
-    join(xdgConfig, "helium"),
-  ];
+  return [join(xdgConfig, "net.imput.helium"), join(xdgConfig, "helium")];
 }
 
 function pickFirstExisting(candidates: [string, ...string[]]): string {
@@ -77,3 +73,17 @@ export function resolveCookiesFromBrowserArg(
 
   return browser;
 }
+
+export class BrowserCookiesService extends Context.Service<
+  BrowserCookiesService,
+  {
+    readonly resolveArg: (
+      browser: CookiesBrowser | undefined,
+    ) => Effect.Effect<string | null>;
+  }
+>()("BrowserCookiesService") {}
+
+export const BrowserCookiesServiceLive = Layer.succeed(BrowserCookiesService, {
+  resolveArg: (browser) =>
+    Effect.sync(() => resolveCookiesFromBrowserArg(browser)),
+});

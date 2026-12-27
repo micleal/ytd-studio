@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
+
 import {
   MEDIA_PROTOCOL,
   normalizeMediaPathForCompare,
@@ -20,14 +21,15 @@ import {
   type SubtitleColor,
   type TaskbarProgressMode,
 } from "@ytd/shared";
-import { PlayerVideoView } from "./PlayerVideoView";
+
+import { SidebarProvider } from "../sidebar";
 import { PlayerAudioView } from "./PlayerAudioView";
 import { PlayerEmptyState } from "./PlayerEmptyState";
 import { PlayerErrorState } from "./PlayerErrorState";
 import { PlayerSeekBar } from "./PlayerSeekBar";
 import { PlayerTitleBar } from "./PlayerTitleBar";
 import { PlayerVideoControls } from "./PlayerVideoControls";
-import { SidebarProvider } from "../sidebar";
+import { PlayerVideoView } from "./PlayerVideoView";
 import { PlaylistSidebar } from "./PlaylistSidebar";
 
 type ControlMenu = "subtitles" | "speed" | "playlist" | null;
@@ -1231,7 +1233,7 @@ export function MediaPlayerView({
       disableShortcut
       style={{ "--sidebar-width": "24rem" } as CSSProperties}
     >
-      <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground select-none">
+      <div className="bg-background text-foreground flex h-screen w-screen flex-col overflow-hidden select-none">
         <canvas
           ref={seekPreviewCanvasRef}
           className="hidden"

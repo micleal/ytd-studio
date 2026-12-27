@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { Copy, Download, Minus, Square, X } from "lucide-react";
+
+import { Badge } from "@ytd/ui";
 import {
   Menubar,
   MenubarContent,
@@ -9,10 +12,11 @@ import {
   MenubarShortcut,
   MenubarTrigger,
 } from "@ytd/ui/components/menubar";
-import { Badge } from "@ytd/ui";
 
 type MenuAction = Parameters<Window["api"]["runMenuAction"]>[0];
-type Platform = Awaited<ReturnType<Window["api"]["getWindowState"]>>["platform"];
+type Platform = Awaited<
+  ReturnType<Window["api"]["getWindowState"]>
+>["platform"];
 
 const EDIT_ACTIONS = new Set<MenuAction>([
   "undo",
@@ -51,7 +55,10 @@ export function TitleBar() {
   useEffect(() => {
     const handleFocusIn = (event: FocusEvent) => {
       const target = event.target;
-      if (target instanceof HTMLElement && !titleBarRef.current?.contains(target)) {
+      if (
+        target instanceof HTMLElement &&
+        !titleBarRef.current?.contains(target)
+      ) {
         lastFocusedRef.current = target;
       }
     };
@@ -83,7 +90,7 @@ export function TitleBar() {
   return (
     <div
       ref={titleBarRef}
-      className="app-drag relative z-30 flex h-9 shrink-0 select-none items-center justify-between border-b bg-background/95 text-foreground"
+      className="app-drag bg-background/95 text-foreground relative z-30 flex h-9 shrink-0 items-center justify-between border-b select-none"
     >
       {/* Left: App Icon + Menubar */}
       <div
@@ -100,9 +107,13 @@ export function TitleBar() {
         <Menubar className="app-no-drag h-auto border-0 bg-transparent p-0 shadow-none">
           {isMac && (
             <MenubarMenu>
-              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">YTD Studio</MenubarTrigger>
+              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">
+                YTD Studio
+              </MenubarTrigger>
               <MenubarContent align="start" sideOffset={4}>
-                <MenubarItem onClick={() => runAction("about")}>About YTD Studio</MenubarItem>
+                <MenubarItem onClick={() => runAction("about")}>
+                  About YTD Studio
+                </MenubarItem>
                 <MenubarSeparator />
                 <MenubarItem onClick={() => runAction("hide")}>
                   Hide YTD Studio
@@ -112,7 +123,9 @@ export function TitleBar() {
                   Hide Others
                   <MenubarShortcut>⌥⌘H</MenubarShortcut>
                 </MenubarItem>
-                <MenubarItem onClick={() => runAction("unhide")}>Show All</MenubarItem>
+                <MenubarItem onClick={() => runAction("unhide")}>
+                  Show All
+                </MenubarItem>
                 <MenubarSeparator />
                 <MenubarItem onClick={() => runAction("quit")}>
                   Quit YTD Studio
@@ -124,7 +137,7 @@ export function TitleBar() {
 
           {/* File */}
           <MenubarMenu>
-            <MenubarTrigger className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground aria-expanded:text-foreground">
+            <MenubarTrigger className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground h-7 px-2 text-xs font-normal">
               File
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
@@ -136,7 +149,9 @@ export function TitleBar() {
               ) : (
                 <MenubarItem onClick={() => runAction("quit")}>
                   {isWindows ? "Exit" : "Quit"}
-                  <MenubarShortcut>{isWindows ? "Alt+F4" : "Ctrl+Q"}</MenubarShortcut>
+                  <MenubarShortcut>
+                    {isWindows ? "Alt+F4" : "Ctrl+Q"}
+                  </MenubarShortcut>
                 </MenubarItem>
               )}
             </MenubarContent>
@@ -144,7 +159,7 @@ export function TitleBar() {
 
           {/* Edit */}
           <MenubarMenu>
-            <MenubarTrigger className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground aria-expanded:text-foreground">
+            <MenubarTrigger className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground h-7 px-2 text-xs font-normal">
               Edit
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
@@ -175,7 +190,9 @@ export function TitleBar() {
                   <MenubarShortcut>⌥⇧⌘V</MenubarShortcut>
                 </MenubarItem>
               )}
-              <MenubarItem onClick={() => runAction("delete")}>Delete</MenubarItem>
+              <MenubarItem onClick={() => runAction("delete")}>
+                Delete
+              </MenubarItem>
               {!isMac && <MenubarSeparator />}
               <MenubarItem onClick={() => runAction("selectAll")}>
                 Select All
@@ -186,7 +203,7 @@ export function TitleBar() {
 
           {/* View */}
           <MenubarMenu>
-            <MenubarTrigger className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground aria-expanded:text-foreground">
+            <MenubarTrigger className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground h-7 px-2 text-xs font-normal">
               View
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
@@ -196,11 +213,15 @@ export function TitleBar() {
               </MenubarItem>
               <MenubarItem onClick={() => runAction("forceReload")}>
                 Force Reload
-                <MenubarShortcut>{isMac ? "⇧⌘R" : "Ctrl+Shift+R"}</MenubarShortcut>
+                <MenubarShortcut>
+                  {isMac ? "⇧⌘R" : "Ctrl+Shift+R"}
+                </MenubarShortcut>
               </MenubarItem>
               <MenubarItem onClick={() => runAction("toggleDevTools")}>
                 Toggle Developer Tools
-                <MenubarShortcut>{isMac ? "⌥⌘I" : "Ctrl+Shift+I"}</MenubarShortcut>
+                <MenubarShortcut>
+                  {isMac ? "⌥⌘I" : "Ctrl+Shift+I"}
+                </MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={() => runAction("resetZoom")}>
@@ -225,7 +246,7 @@ export function TitleBar() {
 
           {/* Window */}
           <MenubarMenu>
-            <MenubarTrigger className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground aria-expanded:text-foreground">
+            <MenubarTrigger className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground h-7 px-2 text-xs font-normal">
               Window
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
@@ -239,7 +260,9 @@ export function TitleBar() {
               {isMac ? (
                 <>
                   <MenubarSeparator />
-                  <MenubarItem onClick={() => runAction("front")}>Bring All to Front</MenubarItem>
+                  <MenubarItem onClick={() => runAction("front")}>
+                    Bring All to Front
+                  </MenubarItem>
                 </>
               ) : (
                 <MenubarItem onClick={() => runAction("close")}>
@@ -252,18 +275,26 @@ export function TitleBar() {
 
           {/* Help */}
           <MenubarMenu>
-            <MenubarTrigger className="h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground aria-expanded:text-foreground">
+            <MenubarTrigger className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground h-7 px-2 text-xs font-normal">
               Help
             </MenubarTrigger>
             <MenubarContent align="start" sideOffset={4}>
-              <MenubarItem onClick={() => runAction("learnMore")}>Learn More</MenubarItem>
-              <MenubarItem onClick={() => runAction("documentation")}>Documentation</MenubarItem>
+              <MenubarItem onClick={() => runAction("learnMore")}>
+                Learn More
+              </MenubarItem>
+              <MenubarItem onClick={() => runAction("documentation")}>
+                Documentation
+              </MenubarItem>
               <MenubarItem onClick={() => runAction("communityDiscussions")}>
                 Community Discussions
               </MenubarItem>
-              <MenubarItem onClick={() => runAction("searchIssues")}>Search Issues</MenubarItem>
+              <MenubarItem onClick={() => runAction("searchIssues")}>
+                Search Issues
+              </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => runAction("about")}>About</MenubarItem>
+              <MenubarItem onClick={() => runAction("about")}>
+                About
+              </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -271,7 +302,7 @@ export function TitleBar() {
 
       {/* Center: Window Title */}
       <div className="pointer-events-none absolute inset-x-0 flex justify-center">
-        <span className="truncate text-xs font-medium text-muted-foreground">
+        <span className="text-muted-foreground truncate text-xs font-medium">
           YTD Studio
           {import.meta.env.DEV ? (
             <Badge variant="outline" className="ml-2">
@@ -289,7 +320,7 @@ export function TitleBar() {
             onClick={() => void window.api.minimizeWindow()}
             aria-label="Minimize"
             title="Minimize"
-            className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -298,7 +329,7 @@ export function TitleBar() {
             onClick={() => void window.api.toggleMaximizeWindow()}
             aria-label={isMaximized ? "Restore" : "Maximize"}
             title={isMaximized ? "Restore" : "Maximize"}
-            className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
           >
             {isMaximized ? (
               <Copy className="h-3 w-3 -scale-x-100" />
@@ -311,7 +342,7 @@ export function TitleBar() {
             onClick={() => void window.api.closeWindow()}
             aria-label="Close"
             title="Close"
-            className="inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-destructive hover:text-destructive-foreground"
+            className="text-muted-foreground hover:bg-destructive hover:text-destructive-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
           >
             <X className="h-4 w-4" />
           </button>

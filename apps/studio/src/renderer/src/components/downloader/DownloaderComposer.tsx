@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+
 import type { VideoMetadata } from "@ytd/shared";
-import { ComposerEditor } from "./ComposerEditor";
-import { ComposerToolbar } from "./ComposerToolbar";
-import type { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
 import { cn } from "@ytd/ui";
+
+import type { ToolbarFormatOptionsProps } from "./ToolbarFormatOptions";
+
+import { ComposerEditor } from "./ComposerEditor";
 import { ComposerHistoryContainer } from "./ComposerHistoryContainer";
+import { ComposerToolbar } from "./ComposerToolbar";
 
 export interface DownloaderComposerProps {
   url: string;
@@ -55,7 +58,10 @@ export function DownloaderComposer({
   useEffect(() => {
     if (!historyOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
         setHistoryOpen(false);
       }
     };
@@ -74,7 +80,7 @@ export function DownloaderComposer({
     <div ref={containerRef} className="relative">
       <div
         className={cn(
-          "px-2 pt-3 pb-1.5 gap-1 bg-input/20 border rounded-xl flex flex-col focus-within:ring-2 ring-primary",
+          "bg-input/20 ring-primary flex flex-col gap-1 rounded-xl border px-2 pt-3 pb-1.5 focus-within:ring-2",
         )}
       >
         <ComposerEditor
