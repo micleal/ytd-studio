@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
@@ -72,27 +73,47 @@ function PlaylistTrackRow({
   onMoveDown,
   onRemove,
 }: PlaylistTrackRowProps) {
-  const subtitle = track.uploader || track.author;
+  const subtitle = track.missing
+    ? "File missing"
+    : track.uploader || track.author;
   return (
     <div
       className={`group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${
         isActive
           ? "bg-primary/20 text-white"
-          : "text-white/85 hover:bg-white/10"
+          : track.missing
+            ? "text-white/50 hover:bg-white/10"
+            : "text-white/85 hover:bg-white/10"
       }`}
     >
       <button
         type="button"
         onClick={onPlay}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        disabled={track.missing}
+        title={track.missing ? `Missing file: ${track.filepath}` : track.title}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed"
       >
         <span className="w-4 shrink-0 text-center font-mono text-[10px] text-white/45">
-          {isActive ? "▶" : index + 1}
+          {track.missing ? (
+            <AlertTriangle className="mx-auto h-3 w-3 text-amber-400" />
+          ) : isActive ? (
+            "▶"
+          ) : (
+            index + 1
+          )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{track.title}</p>
+          <p className={`truncate font-medium ${track.missing ? "line-through decoration-white/30" : ""}`}>
+            {track.title}
+          </p>
           {subtitle && (
-            <p className="truncate text-[10px] text-white/50">{subtitle}</p>
+            <p
+              className={`truncate text-[10px] ${
+                track.missing ? "text-amber-400/90" : "text-white/50"
+              }`}
+            >
+              {subtitle}
+            </p>
           )}
         </div>
       </button>

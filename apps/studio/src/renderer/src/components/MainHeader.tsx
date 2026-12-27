@@ -1,4 +1,4 @@
-import { AlertTriangle, Download, Film, Settings } from "lucide-react";
+import { AlertTriangle, Download, Film, Library, Settings } from "lucide-react";
 
 import type { BinaryStatus } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
@@ -6,12 +6,14 @@ import { Button } from "@ytd/ui/components/button";
 
 interface MainHeaderProps {
   binaryStatus: BinaryStatus | null;
+  onOpenLibrary: () => void;
   onOpenMedia: () => void;
   onOpenSettings: () => void;
 }
 
 export function MainHeader({
   binaryStatus,
+  onOpenLibrary,
   onOpenMedia,
   onOpenSettings,
 }: MainHeaderProps) {
@@ -51,6 +53,11 @@ export function MainHeader({
               )}
             </div>
           )}
+
+          <Button variant="outline" size="sm" onClick={onOpenLibrary}>
+            <Library className="mr-1.5 h-4 w-4" />
+            Library
+          </Button>
 
           <Button variant="outline" size="sm" onClick={onOpenMedia}>
             <Film className="mr-1.5 h-4 w-4" />

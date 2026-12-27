@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { ListMusic, Trash2, X } from "lucide-react";
+import { AlertTriangle, ListMusic, Trash2, X } from "lucide-react";
 
 import {
   type MediaPayload,
@@ -151,8 +151,9 @@ export function PlaylistSidebarItem({
     <SidebarMenuItem>
       <SidebarMenuButton
         isActive={isActive}
-        title={track.title}
-        className="group"
+        disabled={track.missing}
+        title={track.missing ? `Missing file: ${track.filepath}` : track.title}
+        className={cn("group", track.missing && "opacity-55")}
         onClick={onPlay}
       >
         <span
@@ -161,9 +162,20 @@ export function PlaylistSidebarItem({
             isActive && "text-green-400",
           )}
         >
-          {index + 1}
+          {track.missing ? (
+            <AlertTriangle className="ml-auto size-3.5 text-amber-400" />
+          ) : (
+            index + 1
+          )}
         </span>
-        <span className="min-w-0 flex-1 truncate">{track.title}</span>
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            track.missing && "line-through decoration-white/30",
+          )}
+        >
+          {track.title}
+        </span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

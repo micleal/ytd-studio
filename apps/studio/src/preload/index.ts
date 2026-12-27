@@ -14,6 +14,10 @@ import type {
   PlayerMediaPlaylist,
   TaskbarProgressMode,
 } from "@ytd/shared";
+import type {
+  MediaLibraryFolder,
+  MediaLibraryItem,
+} from "@ytd/shared/node";
 
 export type MenuAction =
   | "about"
@@ -233,6 +237,15 @@ const api = {
       ipcRenderer.removeListener("player:playlists-updated", listener);
     };
   },
+
+  getLibraryFolders: (): Promise<MediaLibraryFolder[]> =>
+    ipcRenderer.invoke("library:get-folders"),
+  addLibraryFolder: (folderPath: string): Promise<MediaLibraryFolder[]> =>
+    ipcRenderer.invoke("library:add-folder", folderPath),
+  removeLibraryFolder: (folderPath: string): Promise<MediaLibraryFolder[]> =>
+    ipcRenderer.invoke("library:remove-folder", folderPath),
+  scanLibrary: (): Promise<MediaLibraryItem[]> =>
+    ipcRenderer.invoke("library:scan"),
 
   getTrayDownloads: (): Promise<DownloadItem[]> =>
     ipcRenderer.invoke("tray:get-downloads"),

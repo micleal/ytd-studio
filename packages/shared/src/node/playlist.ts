@@ -4,10 +4,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   unlinkSync,
   writeFileSync,
-} from "fs";
-import { join, resolve } from "path";
+} from "node:fs";
+import { join, resolve } from "node:path";
 
 import { PlaylistWriteError } from "../errors";
 import {
@@ -27,6 +28,16 @@ function getPlaylistFilePath(playlistsDir: string, id: string): string {
   return join(playlistsDir, `${safeId}.json`);
 }
 
+function withHealthStatus(playlist: PlayerMediaPlaylist): PlayerMediaPlaylist {
+  return {
+    ...playlist,
+    medias: playlist.medias.map((media) => ({
+      ...media,
+      missing: !existsSync(media.filepath),
+    })),
+  };
+}
+
 function writePlaylistToDisk(
   playlistsDir: string,
   playlist: PlayerMediaPlaylist,
@@ -34,11 +45,21 @@ function writePlaylistToDisk(
   if (!existsSync(playlistsDir)) {
     mkdirSync(playlistsDir, { recursive: true });
   }
-  writeFileSync(
-    getPlaylistFilePath(playlistsDir, playlist.id),
-    JSON.stringify(playlist, null, 2),
-    "utf-8",
-  );
+  const targetPath = getPlaylistFilePath(playlistsDir, playlist.id);
+  const tempPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    writeFileSync(tempPath, JSON.stringify(playlist, null, 2), "utf-8");
+    renameSync(tempPath, targetPath);
+  } catch (error) {
+    if (existsSync(tempPath)) {
+      try {
+        unlinkSync(tempPath);
+      } catch {
+        // Ignore temp cleanup failures
+      }
+    }
+    throw error;
+  }
 }
 
 function makeLoadPlaylistsEffect(
@@ -62,7 +83,7 @@ function makeLoadPlaylistsEffect(
             "utf-8",
           ).replace(/^\uFEFF/, "");
           const parsed = JSON.parse(raw);
-          playlists.push(decodePlaylist(parsed));
+          playlists.push(withHealthStatus(decodePlaylist(parsed)));
         } catch {
           // Skip malformed playlist files without discarding valid ones
         }
@@ -110,13 +131,13 @@ export function makePlaylistServiceLive(getPlaylistsDir: () => string) {
           const decoded = decodePlaylist({
             ...playlist,
             label: playlist.label.trim() || "Untitled Playlist",
-            medias: playlist.medias.map((media) => ({
+            medias: playlist.medias.map(({ missing: _missing, ...media }) => ({
               ...media,
               filepath: resolve(media.filepath),
             })),
           });
           writePlaylistToDisk(getPlaylistsDir(), decoded);
-          return decoded;
+          return withHealthStatus(decoded);
         },
         catch: (cause) =>
           new PlaylistWriteError({

@@ -37,6 +37,7 @@ import type {
   TaskbarProgressMode,
 } from "@ytd/shared";
 import {
+  MediaLibraryService,
   PlaylistService,
   buildPlayerMediaState as buildSharedPlayerMediaState,
   buildSidecarSubtitleTrack,
@@ -44,6 +45,7 @@ import {
   discoverSubtitlesForVideo,
   extractWebVttContent,
   getMediaFileFromArgs,
+  makeMediaLibraryServiceLive,
   makePlaylistServiceLive,
   normalizeMediaPath,
   readEmbeddedMediaMetadata,
@@ -55,16 +57,14 @@ import {
   saveEditableMetadata,
 } from "@ytd/shared/node";
 
+import type { QueueProgressSnapshot } from "./saved-queue";
+
 import { env } from "../../env";
 import { BrowserCookiesServiceLive } from "./browserCookies";
 import { HistoryService, HistoryServiceLive } from "./history";
 import { LyricsServiceLive, readLyricsForAudio } from "./lyrics";
 import { RemoteServerServiceLive, startRemoteServer } from "./remote-server";
-import {
-  SavedQueueService,
-  SavedQueueServiceLive,
-  type QueueProgressSnapshot,
-} from "./saved-queue";
+import { SavedQueueService, SavedQueueServiceLive } from "./saved-queue";
 import {
   getDefaultSettings,
   SettingsService,
@@ -77,6 +77,16 @@ const PlaylistServiceLive = makePlaylistServiceLive(() =>
   join(app.getPath("userData"), "playlists"),
 );
 
+const MediaLibraryServiceLive = makeMediaLibraryServiceLive({
+  getDefaultFolders: () => [
+    app.getPath("videos"),
+    app.getPath("music"),
+    app.getPath("pictures"),
+    app.getPath("downloads"),
+  ],
+  getConfigFile: () => join(app.getPath("userData"), "media-folders.json"),
+});
+
 const AppLayer = Layer.mergeAll(
   SettingsServiceLive,
   HistoryServiceLive,
@@ -86,6 +96,7 @@ const AppLayer = Layer.mergeAll(
   RemoteServerServiceLive,
   makeTrayStoreServiceLive(),
   PlaylistServiceLive,
+  MediaLibraryServiceLive,
   YtDlpServiceLive.pipe(Layer.provide(SettingsServiceLive)),
 );
 
@@ -1127,6 +1138,11 @@ function startDownloadFromMain(
   );
 }
 
+function applyLoginItem(openAtLogin: boolean, args?: string[]) {
+  if (process.platform !== "win32" || !app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin, path: process.execPath, args });
+}
+
 function registerIpcHandlers(): void {
   ipcMain.handle("remote:get-status", () =>
     remoteServer
@@ -1646,6 +1662,50 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle("library:get-folders", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        return yield* svc.getFolders;
+      }),
+    ),
+  );
+
+  ipcMain.handle("library:add-folder", (_event, folderPath: string) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        return yield* svc.addFolder(folderPath);
+      }),
+    ),
+  );
+
+  ipcMain.handle("library:remove-folder", (_event, folderPath: string) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        return yield* svc.removeFolder(folderPath);
+      }),
+    ),
+  );
+
+  ipcMain.handle("library:scan", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        const items = yield* svc.scan;
+        return items.map((item) => {
+          if (item.kind !== "image" || item.storage === "cloud") return item;
+          allowedMediaPaths.add(normalizeMediaPath(item.filepath));
+          return {
+            ...item,
+            previewUrl: `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`,
+          };
+        });
+      }),
+    ),
+  );
+
   ipcMain.handle("settings:get", () =>
     runtime.runPromise(
       Effect.gen(function* () {
@@ -1672,11 +1732,10 @@ function registerIpcHandlers(): void {
       startMinimizedToTray = updated.startMinimizedToTray;
       launchAtStartup = updated.launchAtStartup;
       if (process.platform === "win32" && app.isPackaged) {
-        app.setLoginItemSettings({
-          openAtLogin: launchAtStartup,
-          path: process.execPath,
-          args: [path.join(process.argv[1] ?? "")],
-        });
+        applyLoginItem(
+          launchAtStartup,
+          process.argv[1] ? [path.join(process.argv[1])] : [],
+        );
       }
       broadcastSettingsChanged(updated);
       return updated;
@@ -1694,7 +1753,7 @@ function registerIpcHandlers(): void {
     startMinimizedToTray = updated.startMinimizedToTray;
     launchAtStartup = updated.launchAtStartup;
     if (process.platform === "win32" && app.isPackaged) {
-      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+      applyLoginItem(launchAtStartup);
     }
     broadcastSettingsChanged(updated);
     return updated;
@@ -1908,7 +1967,7 @@ async function hydrateMainState(): Promise<void> {
     startMinimizedToTray = settings.startMinimizedToTray;
     launchAtStartup = settings.launchAtStartup;
     if (process.platform === "win32" && app.isPackaged) {
-      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+      applyLoginItem(launchAtStartup);
     }
     if (history.length > 0) {
       trayStore.initFromHistory(history);

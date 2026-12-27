@@ -34,6 +34,7 @@ import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadat
 import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
 import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
 import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
+import { LibraryView } from "@/components/library/LibraryView";
 import { MainHeader } from "@/components/MainHeader";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
@@ -150,6 +151,7 @@ export default function MainWindow() {
     volume: 1,
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
@@ -1217,11 +1219,15 @@ export default function MainWindow() {
         <TitleBar />
         <MainHeader
           binaryStatus={binaryStatus}
+          onOpenLibrary={() => setLibraryOpen((prev) => !prev)}
           onOpenMedia={() => void handleOpenMedia()}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <ScrollArea className="min-h-0 flex-1">
+        {libraryOpen ? (
+          <LibraryView onBack={() => setLibraryOpen(false)} />
+        ) : (
+          <ScrollArea className="min-h-0 flex-1">
           <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
             {/* Missing yt-dlp alert */}
             {binaryStatus && !binaryStatus.ytDlpAvailable && (
@@ -1417,6 +1423,7 @@ export default function MainWindow() {
             />
           </main>
         </ScrollArea>
+        )}
 
         <SettingsDialog
           open={settingsOpen}
