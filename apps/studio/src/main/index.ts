@@ -74,7 +74,7 @@ import { makeTrayStoreServiceLive, TrayDownloadsStore } from "./tray-store";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
-  join(app.getPath("appData"), "YTD Player", "playlists"),
+  join(app.getPath("userData"), "playlists"),
 );
 
 const AppLayer = Layer.mergeAll(
@@ -1024,7 +1024,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       appId: PLAYER_APP_ID,
       ...(playerIcoPath ? { appIconPath: playerIcoPath } : {}),
       relaunchCommand,
-      relaunchDisplayName: IS_DEV ? "YTD Player [DEV]" : "YTD Player",
+      relaunchDisplayName: IS_DEV ? "YTD Studio [DEV]" : "YTD Studio",
     });
   }
 

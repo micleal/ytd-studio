@@ -22,7 +22,6 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@ytd/oxfmt": "workspace:*",
     "@ytd/oxlint": "workspace:*",
     "@ytd/tsconfig": "workspace:*",
     "typescript": "catalog:"

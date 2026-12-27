@@ -9,7 +9,6 @@ The desktop apps use Electron, electron-vite, React, and TypeScript. Download an
 | Project               | Location          | Purpose                                                                                                                                                                               |
 | --------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **YTD Studio**        | `apps/studio`     | Main app for preparing and managing yt-dlp downloads. It includes download options and queues, history, settings, and an in-app media player. This is the primary app for most users. |
-| **YTD Player**        | `apps/player`     | Standalone media player for local audio and video, with subtitle and playlist support. It is an alpha companion app and is not the main download interface.                           |
 | **YTD Studio Remote** | `apps/android`    | Android companion for pairing with Studio, managing downloads, and streaming completed media.                                                                                         |
 | **Shared logic**      | `packages/shared` | Types, schemas, and media/player logic shared by apps.                                                                                                                                |
 | **Shared UI**         | `packages/ui`     | Reusable React components, player UI, and styles.                                                                                                                                     |
@@ -35,7 +34,6 @@ Run one app from the root:
 
 ```sh
 pnpm dev:studio
-pnpm dev:player
 pnpm dev:android
 ```
 
@@ -52,7 +50,6 @@ Build app code:
 ```sh
 pnpm build                 # all workspace build tasks
 pnpm build:studio
-pnpm build:player
 pnpm build:android
 ```
 
@@ -65,7 +62,7 @@ pnpm package:studio:mac
 pnpm package:studio:linux
 ```
 
-Equivalent `package:player` and `package:player:win|mac|linux` scripts are available. `package:studio:dir` and `package:player:dir` create an unpacked directory for local inspection. Output goes under the root `dist/` directory. Packaging depends on the host OS and electron-builder's platform tooling; for reliable release artifacts, build each target on a supported host/CI runner.
+`package:studio:dir` creates an unpacked directory for local inspection. Output goes under the root `dist/` directory. Packaging depends on the host OS and electron-builder's platform tooling; for reliable release artifacts, build each target on a supported host/CI runner.
 
 ## Quality checks
 
@@ -82,7 +79,6 @@ There is no root test script currently configured. Individual packages may add t
 
 ```text
 apps/
-  player/     Standalone media player (alpha)
   studio/     Main download manager and built-in player
 packages/
   shared/     Shared app and media logic
