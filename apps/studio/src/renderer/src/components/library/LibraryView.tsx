@@ -88,7 +88,7 @@ function MediaThumbnail({
 
   return (
     <div
-      className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${bgClass}`}
+      className={`flex h-full w-full items-center justify-center bg-linear-to-br ${bgClass}`}
     >
       {item.kind === "audio" ? (
         <Music className={`${iconClass} text-emerald-500/80`} />
@@ -334,11 +334,11 @@ export function LibraryView({ onBack }: LibraryViewProps) {
 
       {/* Content */}
       <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto max-w-6xl px-6 py-6">
+        <div className="mx-auto h-full max-w-6xl px-6 py-6">
           {loading && items.length === 0 ? (
-            <div className="text-muted-foreground py-16 text-center text-sm">
-              <Spinner />
-              Scanning media folders...
+            <div className="text-muted-foreground flex flex-1 flex-col items-center gap-1 py-16 text-center text-sm">
+              <Spinner className="size-8" />
+              <span>Scanning media folders...</span>
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="text-muted-foreground py-16 text-center text-sm">
@@ -361,7 +361,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                         handleOpenItem(item);
                       }
                     }}
-                    className="relative aspect-[16/10] cursor-pointer overflow-hidden border-b"
+                    className="relative aspect-16/10 cursor-pointer overflow-hidden border-b"
                   >
                     <MediaThumbnail item={item} />
                     {item.storage === "cloud" && (

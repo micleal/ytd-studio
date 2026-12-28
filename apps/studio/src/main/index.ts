@@ -36,6 +36,7 @@ import type {
   PlayerSubtitleTrack,
   StartDownloadPayload,
   TaskbarProgressMode,
+  UpdateState,
 } from "@ytd/shared";
 import {
   MediaLibraryService,
@@ -72,6 +73,14 @@ import {
   SettingsServiceLive,
 } from "./settings";
 import { makeTrayStoreServiceLive, TrayDownloadsStore } from "./tray-store";
+import {
+  checkForUpdates,
+  disposeAutoUpdater,
+  downloadUpdate,
+  getUpdateState,
+  initAutoUpdater,
+  quitAndInstallUpdate,
+} from "./updater";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
@@ -309,6 +318,7 @@ function broadcastTrayDownloads(): void {
 }
 
 function broadcastSettingsChanged(settings: AppSettings): void {
+  nativeTheme.themeSource = settings.theme;
   for (const win of [
     mainWindow,
     aboutWindow,
@@ -1221,6 +1231,13 @@ function registerIpcHandlers(): void {
     v8Version: process.versions.v8,
   }));
 
+  ipcMain.handle("updater:get-state", (): UpdateState => getUpdateState());
+  ipcMain.handle("updater:check", () => checkForUpdates());
+  ipcMain.handle("updater:download", () => downloadUpdate());
+  ipcMain.handle("updater:install", () => {
+    quitAndInstallUpdate();
+  });
+
   ipcMain.handle("window:get-state", (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
     return {
@@ -1277,8 +1294,9 @@ function registerIpcHandlers(): void {
       ) {
         return;
       }
+      const color = options.color ?? "#00000000";
       win.setTitleBarOverlay({
-        color: options.color ?? "#00000000",
+        color,
         ...(options.symbolColor ? { symbolColor: options.symbolColor } : {}),
         height: TITLEBAR_HEIGHT,
       });
@@ -2168,6 +2186,13 @@ if (!gotTheLock) {
     }
     updateTrayTooltip();
     schedulePeriodicYtDlpCheck();
+    initAutoUpdater((updateState) => {
+      for (const win of [mainWindow, aboutWindow, settingsWindow]) {
+        if (win && !win.isDestroyed()) {
+          win.webContents.send("updater:state-changed", updateState);
+        }
+      }
+    });
     createTray();
     createTrayWindow();
     const startupArgs = process.argv.slice(1);
@@ -2196,6 +2221,7 @@ if (!gotTheLock) {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  disposeAutoUpdater();
   remoteServer?.server.close();
   remoteServer = null;
   updateTrayTooltip();
