@@ -37,9 +37,11 @@ export function MCPSettings() {
         <section className="bg-muted/20 space-y-3 rounded-lg border">
           <Table>
             <TableHeader className="border-b">
-              <TableHead>Head</TableHead>
-              <TableHead>Head2</TableHead>
-              <TableHead>Head3</TableHead>
+              <TableRow>
+                <TableHead>Head</TableHead>
+                <TableHead>Head2</TableHead>
+                <TableHead>Head3</TableHead>
+              </TableRow>
             </TableHeader>
             <TableBody className="text-muted-foreground">
               <TableRow>
