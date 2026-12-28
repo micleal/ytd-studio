@@ -154,6 +154,11 @@ const api = {
   toggleMaximizeWindow: (): Promise<void> =>
     ipcRenderer.invoke("window:toggle-maximize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window:close"),
+  setTitleBarOverlay: (options: {
+    color?: string;
+    symbolColor?: string;
+  }): Promise<void> =>
+    ipcRenderer.invoke("window:set-title-bar-overlay", options),
   setTaskbarProgress: (
     progress: number,
     mode?: TaskbarProgressMode,

@@ -21,12 +21,14 @@ import { cn } from "@ytd/ui";
 import { Button } from "@ytd/ui/components/button";
 import { Dialog, DialogClose, DialogContent } from "@ytd/ui/components/dialog";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
+import { McpIcon as Mcp } from "@ytd/ui";
 
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DebugSettings } from "./DebugSettings";
 import { DevicesSettings } from "./DevicesSettings";
 import { DownloadsSettings } from "./DownloadsSettings";
 import { GeneralSettings } from "./GeneralSettings";
+import { MCPSettings } from "./MCPSettings";
 import { SettingsResetButton } from "./SettingsResetButton";
 import { ToolsSettings } from "./ToolsSettings";
 import { WindowSettings } from "./WindowSettings";
@@ -177,6 +179,7 @@ export function SettingsForm({
     | "behavior"
     | "devices"
     | "debug"
+    | "mcp"
   >("general");
   const [outputDir, setOutputDir] = useState(settings.outputDir);
   const [domainFolders, setDomainFolders] = useState(
@@ -280,6 +283,7 @@ export function SettingsForm({
             ["tools", "Tools", SlidersHorizontal],
             ["appearance", "Appearance", Palette],
             ["behavior", "Window", Settings2],
+            ["mcp", "MCP", Mcp],
             ["devices", "Devices", Smartphone],
             ["debug", "Debug", Bug],
           ] as const
@@ -343,6 +347,7 @@ export function SettingsForm({
             />
           )}
           {section === "debug" && <DebugSettings />}
+          {section === "mcp" && <MCPSettings />}
         </div>
       </ScrollArea>
     </div>

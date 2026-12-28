@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Copy, Download, Minus, Square, X } from "lucide-react";
+import { Download } from "lucide-react";
 
 import { Badge } from "@ytd/ui";
 import {
@@ -87,27 +87,50 @@ export function TitleBar() {
   const isMac = platform === "darwin";
   const isWindows = platform === "win32";
 
+  // Keep Electron's native titleBarOverlay symbols matched to any active theme
+  // (light/dark, custom multi-themes, or imported VS Code themes).
+  useEffect(() => {
+    if (isMac) return;
+    const syncOverlay = () => {
+      const el = titleBarRef.current;
+      if (!el) return;
+      const styles = getComputedStyle(el);
+      void window.api.setTitleBarOverlay({
+        color: "#00000000",
+        symbolColor: styles.color,
+      });
+    };
+
+    syncOverlay();
+    const observer = new MutationObserver(syncOverlay);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
+    return () => observer.disconnect();
+  }, [isMac]);
+
   return (
     <div
       ref={titleBarRef}
-      className="app-drag bg-background/95 text-foreground relative z-30 flex h-9 shrink-0 items-center justify-between border-b select-none"
+      className="bg-background/95 text-foreground relative z-30 flex h-9 shrink-0 items-center border-b select-none"
     >
       {/* Left: App Icon + Menubar */}
       <div
-        className={`flex h-full items-center gap-1 ${isMac && !isFullScreen ? "pl-19" : "pl-2.5"}`}
+        className={`relative z-10 flex h-full shrink-0 items-center gap-1 ${isMac && !isFullScreen ? "pl-19" : "pl-2.5"}`}
       >
         {!isMac && (
           <div
-            className={`mr-1 flex h-5 w-5 items-center justify-center rounded ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground`}
+            className={`app-drag mr-1 flex h-5 w-5 items-center justify-center rounded ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground`}
           >
             <Download className="h-3 w-3" />
           </div>
         )}
 
-        <Menubar className="app-no-drag h-auto border-0 bg-transparent p-0 shadow-none">
+        <Menubar className="app-no-drag relative z-10 flex h-full items-center border-0 bg-transparent p-0 shadow-none">
           {isMac && (
             <MenubarMenu>
-              <MenubarTrigger className="h-7 px-2 text-xs font-semibold">
+              <MenubarTrigger className="app-no-drag h-7 px-2 text-xs font-semibold">
                 YTD Studio
               </MenubarTrigger>
               <MenubarContent align="start" sideOffset={4}>
@@ -300,6 +323,9 @@ export function TitleBar() {
         </Menubar>
       </div>
 
+      {/* Draggable empty titlebar region (kept sibling to menubar so Windows hit-testing never clips menus) */}
+      <div className="app-drag h-full flex-1" aria-hidden="true" />
+
       {/* Center: Window Title */}
       <div className="pointer-events-none absolute inset-x-0 flex justify-center">
         <span className="text-muted-foreground truncate text-xs font-medium">
@@ -312,42 +338,8 @@ export function TitleBar() {
         </span>
       </div>
 
-      {/* Right: Window Controls (Windows / Linux) */}
-      {!isMac && (
-        <div className="app-no-drag flex h-full items-center">
-          <button
-            type="button"
-            onClick={() => void window.api.minimizeWindow()}
-            aria-label="Minimize"
-            title="Minimize"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void window.api.toggleMaximizeWindow()}
-            aria-label={isMaximized ? "Restore" : "Maximize"}
-            title={isMaximized ? "Restore" : "Maximize"}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
-          >
-            {isMaximized ? (
-              <Copy className="h-3 w-3 -scale-x-100" />
-            ) : (
-              <Square className="h-3 w-3" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => void window.api.closeWindow()}
-            aria-label="Close"
-            title="Close"
-            className="text-muted-foreground hover:bg-destructive hover:text-destructive-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {/* Reserve space for Electron native titleBarOverlay controls on Windows/Linux */}
+      {!isMac && <div className="w-35 shrink-0" aria-hidden="true" />}
     </div>
   );
 }

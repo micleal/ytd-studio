@@ -16,6 +16,7 @@ export * from "./components/scroll-area";
 export * from "./components/select";
 export * from "./components/switch";
 export * from "./components/tabs";
+export * from "./components/ui/svgs/model-context-protocol";
 export * from "./components/player/MediaPlayerView";
 export * from "./components/player/PlayerVideoView";
 export * from "./components/player/PlayerAudioView";

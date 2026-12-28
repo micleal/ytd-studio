@@ -9,6 +9,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   protocol,
   screen,
   shell,
@@ -416,7 +417,7 @@ function createTrayWindow(): BrowserWindow {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -610,6 +611,16 @@ function attachWindowStateListeners(win: BrowserWindow): void {
 }
 const iconPath = resolveAppIconPath();
 
+const TITLEBAR_HEIGHT = 36;
+
+function getTitleBarOverlayOptions(): Electron.TitleBarOverlayOptions {
+  return {
+    color: "#00000000",
+    symbolColor: nativeTheme.shouldUseDarkColors ? "#fafafa" : "#09090b",
+    height: TITLEBAR_HEIGHT,
+  };
+}
+
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1080,
@@ -620,7 +631,7 @@ function createMainWindow(): void {
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+      : { titleBarOverlay: getTitleBarOverlayOptions() }),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: APP_TITLE,
@@ -628,7 +639,7 @@ function createMainWindow(): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -718,7 +729,7 @@ function createAboutWindow(): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -780,7 +791,7 @@ function createSettingsWindow(): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -842,7 +853,7 @@ function openMetadataWindow(filePath: string): void {
       : {}),
     title: metadataEditorTitle(metadataFilePath),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -988,7 +999,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+      : { titleBarOverlay: getTitleBarOverlayOptions() }),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: nextMedia?.title
@@ -998,7 +1009,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -1251,6 +1262,26 @@ function registerIpcHandlers(): void {
             ? 2
             : Math.min(1, Math.max(0, progress));
       win.setProgressBar(clampedProgress, { mode });
+    },
+  );
+
+  ipcMain.handle(
+    "window:set-title-bar-overlay",
+    (event, options: { color?: string; symbolColor?: string }) => {
+      if (process.platform === "darwin") return;
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (
+        !win ||
+        win.isDestroyed() ||
+        typeof win.setTitleBarOverlay !== "function"
+      ) {
+        return;
+      }
+      win.setTitleBarOverlay({
+        color: options.color ?? "#00000000",
+        ...(options.symbolColor ? { symbolColor: options.symbolColor } : {}),
+        height: TITLEBAR_HEIGHT,
+      });
     },
   );
 
