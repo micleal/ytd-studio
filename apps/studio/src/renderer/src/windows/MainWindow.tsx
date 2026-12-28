@@ -36,6 +36,7 @@ import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQue
 import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
 import { LibraryView } from "@/components/library/LibraryView";
 import { MainHeader } from "@/components/MainHeader";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
 import { useSensitiveInfo } from "@/hooks/useHideSensitiveInfo";
@@ -1223,6 +1224,7 @@ export default function MainWindow() {
           onOpenMedia={() => void handleOpenMedia()}
           onOpenSettings={() => setSettingsOpen(true)}
         />
+        <UpdateBanner />
 
         {libraryOpen ? (
           <LibraryView onBack={() => setLibraryOpen(false)} />

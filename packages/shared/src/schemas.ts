@@ -329,3 +329,23 @@ export const PlayerMediaPlaylistSchema = Schema.Struct({
   medias: Schema.Array(MediaPayloadSchema),
 });
 export type PlayerMediaPlaylist = typeof PlayerMediaPlaylistSchema.Type;
+
+export const UpdateStatusSchema = Schema.Literals([
+  "idle",
+  "checking",
+  "available",
+  "not-available",
+  "downloading",
+  "downloaded",
+  "error",
+]);
+export type UpdateStatus = typeof UpdateStatusSchema.Type;
+
+export const UpdateStateSchema = Schema.Struct({
+  status: UpdateStatusSchema,
+  currentVersion: Schema.String,
+  availableVersion: Schema.NullOr(Schema.String),
+  downloadProgress: Schema.NullOr(Schema.Number),
+  error: Schema.NullOr(Schema.String),
+});
+export type UpdateState = typeof UpdateStateSchema.Type;

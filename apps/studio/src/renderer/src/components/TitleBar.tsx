@@ -91,13 +91,34 @@ export function TitleBar() {
   // (light/dark, custom multi-themes, or imported VS Code themes).
   useEffect(() => {
     if (isMac) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    const toHex = (cssColor: string): string | undefined => {
+      if (!ctx) return undefined;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = cssColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
+      return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+    };
+
+    let rafId = 0;
     const syncOverlay = () => {
-      const el = titleBarRef.current;
-      if (!el) return;
-      const styles = getComputedStyle(el);
-      void window.api.setTitleBarOverlay({
-        color: "#00000000",
-        symbolColor: styles.color,
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const el = titleBarRef.current;
+        if (!el) return;
+        const styles = getComputedStyle(el);
+        const symbolColor = toHex(styles.color);
+        if (!symbolColor) return;
+        const color = toHex(styles.backgroundColor) ?? "#00000000";
+        void window.api.setTitleBarOverlay({
+          color,
+          symbolColor,
+        });
       });
     };
 
@@ -107,13 +128,16 @@ export function TitleBar() {
       attributes: true,
       attributeFilter: ["class", "style", "data-theme"],
     });
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [isMac]);
 
   return (
     <div
       ref={titleBarRef}
-      className="bg-background/95 text-foreground relative z-30 flex h-9 shrink-0 items-center border-b select-none"
+      className="bg-background/95 text-foreground relative z-30 flex h-9 shrink-0 items-center select-none"
     >
       {/* Left: App Icon + Menubar */}
       <div

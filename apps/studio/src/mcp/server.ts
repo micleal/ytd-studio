@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -157,7 +157,12 @@ function getCandidatePairingPaths(): string[] {
   const override = processEnv.YTD_STUDIO_PAIRING_FILE?.trim();
   if (override) return [override];
 
-  const appNames = ["YTD Studio (Beta)", "YTD Studio", "@ytd/studio"];
+  const appNames = [
+    "YTD Studio Dev",
+    "YTD Studio (Beta)",
+    "YTD Studio",
+    "@ytd/studio",
+  ];
   if (process.platform === "win32") {
     const appData = processEnv.APPDATA ?? join(homedir(), "AppData", "Roaming");
     return appNames.map((name) => join(appData, name, "remote-control.json"));
@@ -177,8 +182,17 @@ function loadPairingConfig(): { baseUrl: string; token: string } {
     return { baseUrl: envUrl.replace(/\/+$/, ""), token: envToken };
   }
 
-  for (const filePath of getCandidatePairingPaths()) {
-    if (!existsSync(filePath)) continue;
+  const candidates = getCandidatePairingPaths()
+    .filter((filePath) => existsSync(filePath))
+    .sort((left, right) => {
+      try {
+        return statSync(right).mtimeMs - statSync(left).mtimeMs;
+      } catch {
+        return 0;
+      }
+    });
+
+  for (const filePath of candidates) {
     try {
       const raw = JSON.parse(readFileSync(filePath, "utf8")) as Partial<PairingConfig>;
       if (

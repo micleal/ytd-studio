@@ -13,6 +13,7 @@ import type {
   MediaPayload,
   PlayerMediaPlaylist,
   TaskbarProgressMode,
+  UpdateState,
 } from "@ytd/shared";
 import type {
   MediaLibraryFolder,
@@ -118,6 +119,27 @@ const api = {
   }> => ipcRenderer.invoke("remote:get-pairing"),
   getAboutInfo: (): Promise<AboutInfo> =>
     ipcRenderer.invoke("app:get-about-info"),
+  getUpdateState: (): Promise<UpdateState> =>
+    ipcRenderer.invoke("updater:get-state"),
+  checkForUpdates: (): Promise<UpdateState> =>
+    ipcRenderer.invoke("updater:check"),
+  downloadUpdate: (): Promise<UpdateState> =>
+    ipcRenderer.invoke("updater:download"),
+  installUpdate: (): Promise<void> => ipcRenderer.invoke("updater:install"),
+  onUpdateStateChanged: (
+    callback: (state: UpdateState) => void,
+  ): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      state: UpdateState,
+    ) => {
+      callback(state);
+    };
+    ipcRenderer.on("updater:state-changed", listener);
+    return () => {
+      ipcRenderer.removeListener("updater:state-changed", listener);
+    };
+  },
   openMetadataEditor: (filePath: string): Promise<void> =>
     ipcRenderer.invoke("metadata-editor:open", filePath),
   getEditableMetadata: (
@@ -249,8 +271,18 @@ const api = {
     ipcRenderer.invoke("library:add-folder", folderPath),
   removeLibraryFolder: (folderPath: string): Promise<MediaLibraryFolder[]> =>
     ipcRenderer.invoke("library:remove-folder", folderPath),
-  scanLibrary: (): Promise<MediaLibraryItem[]> =>
-    ipcRenderer.invoke("library:scan"),
+  scanLibrary: (options?: {
+    skipCloudCheck?: boolean;
+  }): Promise<MediaLibraryItem[]> => ipcRenderer.invoke("library:scan", options),
+  onLibraryChanged: (callback: () => void): (() => void) => {
+    const listener = () => {
+      callback();
+    };
+    ipcRenderer.on("library:changed", listener);
+    return () => {
+      ipcRenderer.removeListener("library:changed", listener);
+    };
+  },
 
   getTrayDownloads: (): Promise<DownloadItem[]> =>
     ipcRenderer.invoke("tray:get-downloads"),
