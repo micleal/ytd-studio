@@ -30,10 +30,10 @@ import { Toaster, toast } from "@ytd/ui/components/toast";
 
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
 import { DownloadsSection } from "@/components/download/DownloadsSection";
-import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
-import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
-import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
-import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
+import { ComposerMetadataPreview } from "@/components/composer/ComposerMetadataPreview";
+import { DownloaderComposer } from "@/components/composer/DownloaderComposer";
+import { DownloaderSavedQueue } from "@/components/composer/DownloaderSavedQueue";
+import { subtitleTrackKey } from "@/components/composer/MetadadaSubtitleLanguage";
 import { LibraryView } from "@/components/library/LibraryView";
 import { MainHeader } from "@/components/MainHeader";
 import { UpdateBanner } from "@/components/UpdateBanner";
