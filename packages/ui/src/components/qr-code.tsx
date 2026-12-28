@@ -1,8 +1,13 @@
-import { QRCodeSVG } from "qrdx";
 import type { ComponentProps } from "react";
+
+import { QRCodeSVG } from "qrdx";
+
 import { cn } from "../lib/utils";
 
-export interface QrCodeProps extends Omit<ComponentProps<typeof QRCodeSVG>, "value"> {
+export interface QrCodeProps extends Omit<
+  ComponentProps<typeof QRCodeSVG>,
+  "value"
+> {
   value: string;
   label?: string;
 }

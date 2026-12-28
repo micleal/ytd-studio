@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
+
 import { Smartphone, Wifi, WifiOff } from "lucide-react";
+
 import { Button } from "@ytd/ui/components/button";
 
-type RemoteDevice = Awaited<ReturnType<typeof window.api.getRemoteDevices>>[number];
+type RemoteDevice = Awaited<
+  ReturnType<typeof window.api.getRemoteDevices>
+>[number];
 
 function seenLabel(lastSeenAt: number): string {
   const seconds = Math.max(0, Math.floor((Date.now() - lastSeenAt) / 1000));
@@ -33,13 +37,16 @@ export function ConnectedDevicesCard() {
   }, []);
 
   return (
-    <section className="space-y-3 rounded-lg border p-4" aria-labelledby="connected-devices-title">
+    <section
+      className="space-y-3 rounded-lg border p-4"
+      aria-labelledby="connected-devices-title"
+    >
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 id="connected-devices-title" className="text-sm font-medium">
             Connected devices
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Devices that recently used the Studio remote server.
           </p>
         </div>
@@ -75,12 +82,14 @@ export function ConnectedDevicesCard() {
         <ul className="divide-y rounded-md border">
           {devices.map((device) => (
             <li key={device.id} className="flex items-center gap-3 p-3">
-              <Smartphone className="size-4 shrink-0 text-muted-foreground" />
+              <Smartphone className="text-muted-foreground size-4 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{device.name}</p>
-                <p className="truncate font-mono text-xs text-muted-foreground">{device.address}</p>
+                <p className="text-muted-foreground truncate font-mono text-xs">
+                  {device.address}
+                </p>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">
                 {device.connected ? (
                   <Wifi className="size-3.5 text-emerald-500" />
                 ) : (
@@ -109,7 +118,7 @@ export function ConnectedDevicesCard() {
           ))}
         </ul>
       ) : (
-        <p className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+        <p className="text-muted-foreground rounded-md border border-dashed p-4 text-center text-xs">
           No phones have connected yet. Pair a device using the QR code above.
         </p>
       )}

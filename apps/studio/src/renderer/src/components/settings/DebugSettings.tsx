@@ -1,12 +1,13 @@
-import { useDebugSettings } from "@/hooks/useDebugSettings";
-import { Label } from "@ytd/ui/components/label";
-import { Switch } from "@ytd/ui/components/switch";
 import {
   Item,
   ItemActions,
   ItemContent,
   ItemTitle,
 } from "@ytd/ui/components/item";
+import { Label } from "@ytd/ui/components/label";
+import { Switch } from "@ytd/ui/components/switch";
+
+import { useDebugSettings } from "@/hooks/useDebugSettings";
 
 export function DebugSettings() {
   const { prefs, isLoading, update } = useDebugSettings();
@@ -14,7 +15,7 @@ export function DebugSettings() {
   return (
     <>
       <div className="flex flex-col">
-        <h2 className="font-semibold text-lg">Debug</h2>
+        <h2 className="text-lg font-semibold">Debug</h2>
         <p className="text-muted-foreground">Debugging Tools</p>
       </div>
       <div className="space-y-2">

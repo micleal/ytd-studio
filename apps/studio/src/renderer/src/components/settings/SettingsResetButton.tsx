@@ -1,6 +1,7 @@
+import { RotateCcw } from "lucide-react";
+
 import type { AppSettings } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
-import { RotateCcw } from "lucide-react";
 
 interface SettingsResetButtonProps {
   onReset?: (settings: AppSettings) => void | Promise<void>;

@@ -1,5 +1,6 @@
 // oxlint-disable jsx-a11y/click-events-have-key-events jsx-a11y/no-static-element-interactions
 import type { ReactNode, RefObject } from "react";
+
 import {
   Check,
   AudioLines,
@@ -22,6 +23,7 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
+
 import {
   PLAYBACK_RATES,
   formatPlayerTime,
@@ -32,11 +34,12 @@ import {
   type PlaylistLoopMode,
   type SubtitleColor,
 } from "@ytd/shared";
-import { PlaylistMenu } from "./PlaylistMenu";
-import { SubtitlesMenu } from "./SubtitlesMenu";
+
 import { Badge } from "../badge";
 import { Button } from "../button";
+import { PlaylistMenu } from "./PlaylistMenu";
 import { PlaylistSidebarTrigger } from "./PlaylistSidebar";
+import { SubtitlesMenu } from "./SubtitlesMenu";
 
 interface PlayerVideoControlsProps {
   media: PlayerMediaState;
@@ -358,7 +361,7 @@ export function PlayerVideoControls({
                 step={0.01}
                 value={effectiveVolume}
                 onChange={(e) => onVolumeChange(Number(e.target.value))}
-                className="h-1 w-16 cursor-pointer accent-primary sm:w-20"
+                className="accent-primary h-1 w-16 cursor-pointer sm:w-20"
               />
             </div>
 
@@ -445,7 +448,7 @@ export function PlayerVideoControls({
                     >
                       <span className="font-mono">{rate}x</span>
                       {playbackRate === rate && (
-                        <Check className="h-3.5 w-3.5 text-primary" />
+                        <Check className="text-primary h-3.5 w-3.5" />
                       )}
                     </button>
                   ))}

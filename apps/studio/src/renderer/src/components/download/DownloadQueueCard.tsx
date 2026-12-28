@@ -11,7 +11,18 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
+
 import type { DownloadItem } from "@ytd/shared";
+import {
+  ButtonGroup,
+  ButtonGroupSeparator,
+  buttonVariants,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@ytd/ui";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 import {
@@ -23,17 +34,8 @@ import {
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
+
 import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
-import {
-  ButtonGroup,
-  ButtonGroupSeparator,
-  buttonVariants,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@ytd/ui";
 
 export type DownloadQueueBatch = {
   id: string;
@@ -88,17 +90,33 @@ export function DownloadQueueCard({
   );
   const progressValue = Math.round(
     batch.items.reduce(
-      (total, item) => total + (item.options.downloadPlaylist
-        ? item.playlistEntries?.length
-          ? item.playlistEntries.reduce((playlistTotal, _video, index) => {
-              const playlistIndex = index + 1;
-              const progress = item.playlistProgress?.find((entry) => entry.index === playlistIndex);
-              const filePath = item.playlistFiles?.some((file) => file.index === playlistIndex);
-              const isCurrent = playlistIndex === (item.currentPlaylistIndex ?? 1);
-              return playlistTotal + (filePath || progress?.status === "completed" ? 100 : progress?.progress ?? (isCurrent ? item.progress : 0));
-            }, 0) / item.playlistEntries.length
-          : item.status === "completed" ? 100 : item.progress
-        : item.status === "completed" ? 100 : item.progress),
+      (total, item) =>
+        total +
+        (item.options.downloadPlaylist
+          ? item.playlistEntries?.length
+            ? item.playlistEntries.reduce((playlistTotal, _video, index) => {
+                const playlistIndex = index + 1;
+                const progress = item.playlistProgress?.find(
+                  (entry) => entry.index === playlistIndex,
+                );
+                const filePath = item.playlistFiles?.some(
+                  (file) => file.index === playlistIndex,
+                );
+                const isCurrent =
+                  playlistIndex === (item.currentPlaylistIndex ?? 1);
+                return (
+                  playlistTotal +
+                  (filePath || progress?.status === "completed"
+                    ? 100
+                    : (progress?.progress ?? (isCurrent ? item.progress : 0)))
+                );
+              }, 0) / item.playlistEntries.length
+            : item.status === "completed"
+              ? 100
+              : item.progress
+          : item.status === "completed"
+            ? 100
+            : item.progress),
       0,
     ) / batch.items.length,
   );
@@ -172,7 +190,7 @@ export function DownloadQueueCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-destructive h-7 w-7 shrink-0"
               aria-label={`Remove ${label}`}
               title="Remove queue from history"
               onClick={() => onRemoveBatch(batch.items)}
@@ -195,7 +213,7 @@ export function DownloadQueueCard({
             />
             <Label
               htmlFor={`hide-all-queue-${batch.id}`}
-              className="cursor-pointer select-none text-xs font-normal text-muted-foreground"
+              className="text-muted-foreground cursor-pointer text-xs font-normal select-none"
             >
               Hide all
             </Label>
@@ -254,230 +272,299 @@ export function DownloadQueueCard({
                         ? "default"
                         : "secondary";
 
-            const rows = item.options.downloadPlaylist && item.playlistEntries?.length
-              ? item.playlistEntries.map((video, playlistIndex) => {
-                  const progress = item.playlistProgress?.find((entry) => entry.index === playlistIndex + 1);
-                  const filePath = item.playlistFiles?.find((file) => file.index === playlistIndex + 1)?.path;
-                  const isCurrent = playlistIndex + 1 === (item.currentPlaylistIndex ?? 1);
-                  return {
-                    ...item,
-                    id: `${item.id}:${video.id}`,
-                    url: video.url,
-                    title: video.title,
-                    thumbnail: video.thumbnail,
-                    uploader: video.uploader,
-                    status: progress?.status ?? (filePath ? "completed" as const : isCurrent ? item.status : "queued" as const),
-                    progress: progress?.progress ?? (filePath ? 100 : isCurrent ? item.progress : 0),
-                    speed: isCurrent ? item.speed : progress?.speed ?? "",
-                    eta: isCurrent ? item.eta : progress?.eta ?? "",
-                    filePath: filePath ?? (isCurrent ? item.filePath : null),
-                  };
-                })
-              : [item];
+            const rows =
+              item.options.downloadPlaylist && item.playlistEntries?.length
+                ? item.playlistEntries.map((video, playlistIndex) => {
+                    const progress = item.playlistProgress?.find(
+                      (entry) => entry.index === playlistIndex + 1,
+                    );
+                    const filePath = item.playlistFiles?.find(
+                      (file) => file.index === playlistIndex + 1,
+                    )?.path;
+                    const isCurrent =
+                      playlistIndex + 1 === (item.currentPlaylistIndex ?? 1);
+                    return {
+                      ...item,
+                      id: `${item.id}:${video.id}`,
+                      url: video.url,
+                      title: video.title,
+                      thumbnail: video.thumbnail,
+                      uploader: video.uploader,
+                      status:
+                        progress?.status ??
+                        (filePath
+                          ? ("completed" as const)
+                          : isCurrent
+                            ? item.status
+                            : ("queued" as const)),
+                      progress:
+                        progress?.progress ??
+                        (filePath ? 100 : isCurrent ? item.progress : 0),
+                      speed: isCurrent ? item.speed : (progress?.speed ?? ""),
+                      eta: isCurrent ? item.eta : (progress?.eta ?? ""),
+                      filePath: filePath ?? (isCurrent ? item.filePath : null),
+                    };
+                  })
+                : [item];
             return (
               <div
                 key={item.id}
-                className="space-y-1 rounded-md border bg-muted/20 p-1.5"
+                className="bg-muted/20 space-y-1 rounded-md border p-1.5"
               >
                 <div className="flex items-center gap-2 px-1">
-                <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
-                  {index + 1}
-                </span>
-                {item.thumbnail && (
-                  <img
-                    src={item.thumbnail}
-                    alt=""
-                    className="h-9 w-16 shrink-0 rounded object-cover"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {item.title}
-                  </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {item.uploader}
-                  </div>
-                  {isActiveDownloadStatus(item.status) && (
-                    <div className="mt-1 flex items-center gap-2">
-                      <Progress value={item.progress} className="h-1 flex-1" />
-                      {(item.status === "downloading" ||
-                        item.status === "post-processing") && (
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
-                          {item.speed || "Starting..."}
-                          {item.eta ? ` · ${item.eta}` : ""}
-                        </span>
-                      )}
+                  <span className="text-muted-foreground w-6 shrink-0 text-center text-xs">
+                    {index + 1}
+                  </span>
+                  {item.thumbnail && (
+                    <img
+                      src={item.thumbnail}
+                      alt=""
+                      className="h-9 w-16 shrink-0 rounded object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">
+                      {item.title}
                     </div>
-                  )}
-                </div>
-                <Badge variant={statusVariant} className="shrink-0 text-[10px]">
-                  {item.status === "downloading" && !paused
-                    ? `Downloading ${item.progress.toFixed(1)}%`
-                    : statusLabel}
-                </Badge>
-                <a
-                  href={item.url}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" }),
-                    "h-7 px-2.5 text-xs",
-                  )}
-                  target="_blank"
-                >
-                  <Globe />
-                </a>
-                {isActiveDownloadStatus(item.status) && (
-                  <Button
-                    variant="destructive"
-                    size="icon"
-                    className="h-7 w-7 shrink-0"
-                    title="Stop"
-                    aria-label={`Stop ${item.title}`}
-                    onClick={() => onCancel(item.id)}
+                    <div className="text-muted-foreground truncate text-xs">
+                      {item.uploader}
+                    </div>
+                    {isActiveDownloadStatus(item.status) && (
+                      <div className="mt-1 flex items-center gap-2">
+                        <Progress
+                          value={item.progress}
+                          className="h-1 flex-1"
+                        />
+                        {(item.status === "downloading" ||
+                          item.status === "post-processing") && (
+                          <span className="text-muted-foreground shrink-0 text-[10px]">
+                            {item.speed || "Starting..."}
+                            {item.eta ? ` · ${item.eta}` : ""}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <Badge
+                    variant={statusVariant}
+                    className="shrink-0 text-[10px]"
                   >
-                    <Square className="h-3 w-3" />
-                  </Button>
-                )}
-                {item.status === "completed" && item.filePath && (
-                  <>
-                    <ButtonGroup>
+                    {item.status === "downloading" && !paused
+                      ? `Downloading ${item.progress.toFixed(1)}%`
+                      : statusLabel}
+                  </Badge>
+                  <a
+                    href={item.url}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "h-7 px-2.5 text-xs",
+                    )}
+                    target="_blank"
+                  >
+                    <Globe />
+                  </a>
+                  {isActiveDownloadStatus(item.status) && (
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      className="h-7 w-7 shrink-0"
+                      title="Stop"
+                      aria-label={`Stop ${item.title}`}
+                      onClick={() => onCancel(item.id)}
+                    >
+                      <Square className="h-3 w-3" />
+                    </Button>
+                  )}
+                  {item.status === "completed" && item.filePath && (
+                    <>
+                      <ButtonGroup>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5 text-xs"
+                          title="Play"
+                          aria-label={`Play ${item.title}`}
+                          onClick={() =>
+                            void window.api.runPlayer({
+                              filePath: item.filePath!,
+                              title: item.title,
+                              uploader: item.uploader,
+                              thumbnail: item.thumbnail,
+                              mode: item.options.mode,
+                            })
+                          }
+                        >
+                          <Play className="size-3" />
+                        </Button>
+                        <ButtonGroupSeparator />
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={<Button variant="outline" size="sm" />}
+                          >
+                            <ChevronDownIcon />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            <DropdownMenuItem
+                              onClick={() => {
+                                if (item.filePath) {
+                                  void window.api.openPath(item.filePath);
+                                }
+                              }}
+                            >
+                              <Play className="size-3" /> MPC BE
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </ButtonGroup>
                       <Button
                         variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                        title="Play"
-                        aria-label={`Play ${item.title}`}
+                        size="icon"
+                        className="h-7 w-7 shrink-0"
+                        aria-label={`Edit metadata and subtitles for ${item.title}`}
+                        title="Edit metadata and subtitles"
+                        onClick={() => {
+                          if (item.filePath) {
+                            void window.api.openMetadataEditor(item.filePath);
+                          }
+                        }}
+                      >
+                        <FilePenLine className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-7 w-7 shrink-0"
+                        title="Show in folder"
+                        aria-label={`Show ${item.title} in folder`}
                         onClick={() =>
-                          void window.api.runPlayer({
-                            filePath: item.filePath!,
-                            title: item.title,
-                            uploader: item.uploader,
-                            thumbnail: item.thumbnail,
-                            mode: item.options.mode,
-                          })
+                          void window.api.showInFolder(item.filePath!)
                         }
                       >
-                        <Play className="size-3" />
+                        <FolderOpen className="h-3.5 w-3.5" />
                       </Button>
-                      <ButtonGroupSeparator />
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={<Button variant="outline" size="sm" />}
-                        >
-                          <ChevronDownIcon />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              if (item.filePath) {
-                                void window.api.openPath(item.filePath);
-                              }
-                            }}
-                          >
-                            <Play className="size-3" /> MPC BE
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </ButtonGroup>
+                    </>
+                  )}
+                  {item.options.downloadPlaylist && (
+                    <Badge variant="secondary" className="shrink-0 text-[10px]">
+                      {rows.filter((row) => row.status === "completed").length}/
+                      {rows.length} videos
+                    </Badge>
+                  )}
+                  {item.status === "completed" && !item.filePath && (
                     <Button
                       variant="outline"
                       size="icon"
                       className="h-7 w-7 shrink-0"
-                      aria-label={`Edit metadata and subtitles for ${item.title}`}
-                      title="Edit metadata and subtitles"
-                      onClick={() => {
-                        if (item.filePath) {
-                          void window.api.openMetadataEditor(item.filePath);
-                        }
-                      }}
-                    >
-                      <FilePenLine className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-7 w-7 shrink-0"
-                      title="Show in folder"
-                      aria-label={`Show ${item.title} in folder`}
-                      onClick={() =>
-                        void window.api.showInFolder(item.filePath!)
-                      }
+                      title="Open folder"
+                      aria-label={`Open folder for ${item.title}`}
+                      onClick={() => void window.api.openPath(item.outputDir)}
                     >
                       <FolderOpen className="h-3.5 w-3.5" />
                     </Button>
-                  </>
-                )}
-                {item.options.downloadPlaylist && (
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">
-                    {rows.filter((row) => row.status === "completed").length}/{rows.length} videos
-                  </Badge>
-                )}
-                {item.status === "completed" && !item.filePath && (
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-7 w-7 shrink-0"
-                    title="Open folder"
-                    aria-label={`Open folder for ${item.title}`}
-                    onClick={() => void window.api.openPath(item.outputDir)}
-                  >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-                {(item.status === "error" || item.status === "cancelled") && (
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-7 w-7 shrink-0"
-                    title="Retry"
-                    aria-label={`Retry ${item.title}`}
-                    onClick={() => onRetry(item)}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-                {!isActiveDownloadStatus(item.status) && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => onRemove(item.id)}
-                    title="Remove from list"
-                    aria-label={`Remove ${item.title}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-                <div className="flex shrink-0 items-center gap-1">
-                  <Checkbox
-                    id={`hide-queue-download-${item.id}`}
-                    checked={Boolean(item.hidden)}
-                    onCheckedChange={(checked) =>
-                      onToggleHidden(item.id, checked === true)
-                    }
-                  />
-                  <Label
-                    htmlFor={`hide-queue-download-${item.id}`}
-                    className="cursor-pointer select-none text-[10px] font-normal text-muted-foreground"
-                  >
-                    Hide
-                  </Label>
-                </div>
-                </div>
-                {item.options.downloadPlaylist && rows.map((row, playlistIndex) => (
-                  <div key={row.id} className="flex items-center gap-2 rounded border bg-background/50 px-2 py-1.5">
-                    <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">{playlistIndex + 1}</span>
-                    {row.thumbnail && <img src={row.thumbnail} alt="" className="h-9 w-16 shrink-0 rounded object-cover" />}
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{row.title}</div>
-                      <div className="truncate text-xs text-muted-foreground">{row.uploader}</div>
-                      {isActiveDownloadStatus(row.status) && <Progress value={row.progress} className="mt-1 h-1" />}
-                    </div>
-                    <Badge variant={row.status === "completed" ? "success" : row.status === "error" ? "destructive" : row.status === "downloading" ? "default" : "secondary"} className="shrink-0 text-[10px]">
-                      {row.status === "downloading" ? `Downloading ${row.progress.toFixed(1)}%` : row.status === "completed" ? "Completed" : row.status === "error" ? "Failed" : row.status === "cancelled" ? "Cancelled" : "Queued"}
-                    </Badge>
-                    <a href={row.url} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-7 px-2.5 text-xs")} target="_blank" rel="noreferrer" aria-label={`Open ${row.title}`}><Globe /></a>
+                  )}
+                  {(item.status === "error" || item.status === "cancelled") && (
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-7 w-7 shrink-0"
+                      title="Retry"
+                      aria-label={`Retry ${item.title}`}
+                      onClick={() => onRetry(item)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                  {!isActiveDownloadStatus(item.status) && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground hover:text-destructive h-7 w-7 shrink-0"
+                      onClick={() => onRemove(item.id)}
+                      title="Remove from list"
+                      aria-label={`Remove ${item.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Checkbox
+                      id={`hide-queue-download-${item.id}`}
+                      checked={Boolean(item.hidden)}
+                      onCheckedChange={(checked) =>
+                        onToggleHidden(item.id, checked === true)
+                      }
+                    />
+                    <Label
+                      htmlFor={`hide-queue-download-${item.id}`}
+                      className="text-muted-foreground cursor-pointer text-[10px] font-normal select-none"
+                    >
+                      Hide
+                    </Label>
                   </div>
-                ))}
+                </div>
+                {item.options.downloadPlaylist &&
+                  rows.map((row, playlistIndex) => (
+                    <div
+                      key={row.id}
+                      className="bg-background/50 flex items-center gap-2 rounded border px-2 py-1.5"
+                    >
+                      <span className="text-muted-foreground w-6 shrink-0 text-center text-xs">
+                        {playlistIndex + 1}
+                      </span>
+                      {row.thumbnail && (
+                        <img
+                          src={row.thumbnail}
+                          alt=""
+                          className="h-9 w-16 shrink-0 rounded object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">
+                          {row.title}
+                        </div>
+                        <div className="text-muted-foreground truncate text-xs">
+                          {row.uploader}
+                        </div>
+                        {isActiveDownloadStatus(row.status) && (
+                          <Progress value={row.progress} className="mt-1 h-1" />
+                        )}
+                      </div>
+                      <Badge
+                        variant={
+                          row.status === "completed"
+                            ? "success"
+                            : row.status === "error"
+                              ? "destructive"
+                              : row.status === "downloading"
+                                ? "default"
+                                : "secondary"
+                        }
+                        className="shrink-0 text-[10px]"
+                      >
+                        {row.status === "downloading"
+                          ? `Downloading ${row.progress.toFixed(1)}%`
+                          : row.status === "completed"
+                            ? "Completed"
+                            : row.status === "error"
+                              ? "Failed"
+                              : row.status === "cancelled"
+                                ? "Cancelled"
+                                : "Queued"}
+                      </Badge>
+                      <a
+                        href={row.url}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "h-7 px-2.5 text-xs",
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Open ${row.title}`}
+                      >
+                        <Globe />
+                      </a>
+                    </div>
+                  ))}
               </div>
             );
           })}

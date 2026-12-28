@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import CodeMirror, { EditorView } from "@uiw/react-codemirror";
+
 import { StreamLanguage } from "@codemirror/language";
+import CodeMirror, { EditorView } from "@uiw/react-codemirror";
 import { Plus, Save, Trash2, X } from "lucide-react";
+
 import { Button } from "@ytd/ui/components/button";
 import { Input } from "@ytd/ui/components/input";
 import { Label } from "@ytd/ui/components/label";
@@ -147,12 +149,12 @@ export function MetadataWindow() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <div className="app-drag relative flex h-9 shrink-0 items-center justify-between border-b bg-background/95">
-        <span className="pointer-events-none absolute inset-x-0 truncate text-center text-xs font-medium text-muted-foreground">
+    <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden">
+      <div className="app-drag bg-background/95 relative flex h-9 shrink-0 items-center justify-between border-b">
+        <span className="text-muted-foreground pointer-events-none absolute inset-x-0 truncate text-center text-xs font-medium">
           Metadata Editor
         </span>
-        <span className="ml-3 text-xs text-muted-foreground">YTD Studio</span>
+        <span className="text-muted-foreground ml-3 text-xs">YTD Studio</span>
         <Button
           variant="ghost"
           size="icon"
@@ -167,7 +169,7 @@ export function MetadataWindow() {
         <div className="space-y-5 p-5">
           <div>
             <h1 className="text-base font-semibold">Edit media metadata</h1>
-            <p className="mt-1 break-all text-xs text-muted-foreground">
+            <p className="text-muted-foreground mt-1 text-xs break-all">
               {filePath}
             </p>
           </div>
@@ -175,7 +177,7 @@ export function MetadataWindow() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold">Tags</h2>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   Edit any FFmpeg/yt-dlp metadata tag. Empty values remove a
                   tag.
                 </p>
@@ -237,7 +239,7 @@ export function MetadataWindow() {
               </div>
             ))}
             {Object.keys(tags).length === 0 && (
-              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+              <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
                 No embedded tags found. Add tags to set title, artist, album,
                 genre, date, and more.
               </p>
@@ -247,7 +249,7 @@ export function MetadataWindow() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold">Subtitles</h2>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   Edit embedded subtitle streams and create or edit SRT, VTT,
                   ASS, SSA, and LRC sidecar files.
                 </p>
@@ -275,7 +277,7 @@ export function MetadataWindow() {
                       className="w-full justify-start truncate text-xs"
                       onClick={() => setSelectedSubtitle(index)}
                     >
-                      <span className="mr-1 rounded bg-muted px-1 text-[9px]">
+                      <span className="bg-muted mr-1 rounded px-1 text-[9px]">
                         {subtitle.source === "embedded" ? "IN FILE" : "SIDE"}
                       </span>
                       {subtitle.name || `Subtitle ${index + 1}`}
@@ -324,12 +326,12 @@ export function MetadataWindow() {
                         </Button>
                       </div>
                       {subtitles[selectedSubtitle].editable === false && (
-                        <p className="rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">
+                        <p className="bg-muted text-muted-foreground rounded-md px-2 py-1.5 text-xs">
                           This is an image based subtitle. Its contents cannot
                           be edited as text, but it can be kept or removed.
                         </p>
                       )}
-                      <ScrollArea className="max-h-[52vh] min-h-80 rounded-md border bg-background">
+                      <ScrollArea className="bg-background max-h-[52vh] min-h-80 rounded-md border">
                         <CodeMirror
                           value={subtitles[selectedSubtitle].content}
                           onChange={(value) =>
@@ -351,7 +353,7 @@ export function MetadataWindow() {
                           aria-label="Subtitle code editor"
                         />
                       </ScrollArea>
-                      <div className="flex h-7 items-center justify-between border-t px-2.5 text-[10px] text-muted-foreground">
+                      <div className="text-muted-foreground flex h-7 items-center justify-between border-t px-2.5 text-[10px]">
                         <span>
                           {subtitles[selectedSubtitle].name
                             .toLowerCase()
@@ -375,7 +377,7 @@ export function MetadataWindow() {
               </div>
             )}
             {subtitles.length === 0 && (
-              <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+              <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
                 No subtitle files beside this media. Create a track to add one.
               </p>
             )}
@@ -391,7 +393,7 @@ export function MetadataWindow() {
           {error && (
             <p
               role="alert"
-              className="rounded-md bg-destructive/10 p-2 text-xs text-destructive"
+              className="bg-destructive/10 text-destructive rounded-md p-2 text-xs"
             >
               {error}
             </p>
@@ -399,7 +401,7 @@ export function MetadataWindow() {
         </div>
       </ScrollArea>
       <div className="flex shrink-0 items-center justify-between border-t px-5 py-3">
-        <span className="text-xs text-muted-foreground">
+        <span className="text-muted-foreground text-xs">
           {busy
             ? "Working…"
             : saved

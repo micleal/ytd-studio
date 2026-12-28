@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
+
 import { parseLrc } from "@ytd/shared";
+
 import { cn } from "../../lib/utils";
 import { ScrollArea } from "../scroll-area";
 
@@ -9,9 +11,16 @@ interface PlayerLyricsViewProps {
   onSeekTo: (time: number) => void;
 }
 
-export function PlayerLyricsView({ lyrics, currentTime, onSeekTo }: PlayerLyricsViewProps) {
+export function PlayerLyricsView({
+  lyrics,
+  currentTime,
+  onSeekTo,
+}: PlayerLyricsViewProps) {
   const lines = useMemo(() => parseLrc(lyrics), [lyrics]);
-  const hasTimestamps = useMemo(() => lines.some((line) => line.time !== null), [lines]);
+  const hasTimestamps = useMemo(
+    () => lines.some((line) => line.time !== null),
+    [lines],
+  );
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   const activeIndex = useMemo(() => {
@@ -30,7 +39,10 @@ export function PlayerLyricsView({ lyrics, currentTime, onSeekTo }: PlayerLyrics
 
   useEffect(() => {
     if (activeIndex < 0) return;
-    activeLineRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    activeLineRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
   }, [activeIndex]);
 
   if (lines.length === 0) {
@@ -42,7 +54,8 @@ export function PlayerLyricsView({ lyrics, currentTime, onSeekTo }: PlayerLyrics
       <div className="flex flex-col gap-3 px-3 py-10">
         {lines.map((line, index) => {
           const isActive = hasTimestamps && index === activeIndex;
-          const isPast = hasTimestamps && activeIndex >= 0 && index < activeIndex;
+          const isPast =
+            hasTimestamps && activeIndex >= 0 && index < activeIndex;
           const isSeekable = line.time !== null;
 
           return (
@@ -58,15 +71,15 @@ export function PlayerLyricsView({ lyrics, currentTime, onSeekTo }: PlayerLyrics
               }}
               className={cn(
                 "w-full rounded-md px-2 py-0.5 text-left transition-all duration-200",
-                isSeekable && "cursor-pointer hover:text-foreground",
+                isSeekable && "hover:text-foreground cursor-pointer",
                 !isSeekable && "cursor-default",
                 hasTimestamps
                   ? isActive
-                    ? "scale-[1.02] origin-left text-base font-semibold text-foreground"
+                    ? "text-foreground origin-left scale-[1.02] text-base font-semibold"
                     : isPast
-                      ? "text-sm font-medium text-muted-foreground/50"
-                      : "text-sm font-medium text-muted-foreground/75"
-                  : "text-sm leading-relaxed text-foreground/90",
+                      ? "text-muted-foreground/50 text-sm font-medium"
+                      : "text-muted-foreground/75 text-sm font-medium"
+                  : "text-foreground/90 text-sm leading-relaxed",
               )}
             >
               {line.text}

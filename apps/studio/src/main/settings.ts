@@ -1,3 +1,4 @@
+import { Context, Effect, Layer, Schema } from "effect";
 import { app } from "electron";
 import {
   existsSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { Context, Effect, Layer, Schema } from "effect";
+
 import {
   AppSettingsSchema,
   CookiesBrowserSchema,

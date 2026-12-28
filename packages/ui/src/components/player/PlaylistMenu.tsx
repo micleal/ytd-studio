@@ -1,5 +1,7 @@
 import { useState } from "react";
+
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
@@ -13,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+
 import {
   normalizeMediaPathForCompare,
   type MediaPayload,
@@ -20,8 +23,9 @@ import {
   type PlayerMediaState,
   type PlaylistLoopMode,
 } from "@ytd/shared";
-import { ScrollArea } from "../scroll-area";
+
 import { Button } from "../button";
+import { ScrollArea } from "../scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 
 export type { PlaylistLoopMode };
@@ -69,27 +73,47 @@ function PlaylistTrackRow({
   onMoveDown,
   onRemove,
 }: PlaylistTrackRowProps) {
-  const subtitle = track.uploader || track.author;
+  const subtitle = track.missing
+    ? "File missing"
+    : track.uploader || track.author;
   return (
     <div
       className={`group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-colors ${
         isActive
           ? "bg-primary/20 text-white"
-          : "text-white/85 hover:bg-white/10"
+          : track.missing
+            ? "text-white/50 hover:bg-white/10"
+            : "text-white/85 hover:bg-white/10"
       }`}
     >
       <button
         type="button"
         onClick={onPlay}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        disabled={track.missing}
+        title={track.missing ? `Missing file: ${track.filepath}` : track.title}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed"
       >
         <span className="w-4 shrink-0 text-center font-mono text-[10px] text-white/45">
-          {isActive ? "▶" : index + 1}
+          {track.missing ? (
+            <AlertTriangle className="mx-auto h-3 w-3 text-amber-400" />
+          ) : isActive ? (
+            "▶"
+          ) : (
+            index + 1
+          )}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{track.title}</p>
+          <p className={`truncate font-medium ${track.missing ? "line-through decoration-white/30" : ""}`}>
+            {track.title}
+          </p>
           {subtitle && (
-            <p className="truncate text-[10px] text-white/50">{subtitle}</p>
+            <p
+              className={`truncate text-[10px] ${
+                track.missing ? "text-amber-400/90" : "text-white/50"
+              }`}
+            >
+              {subtitle}
+            </p>
           )}
         </div>
       </button>
@@ -195,7 +219,7 @@ export function PlaylistMenu({
         title="Playlist"
         className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors ${
           activePlaylist && trackCount > 0
-            ? "bg-primary/25 text-white ring-1 ring-primary/60 hover:bg-primary/35"
+            ? "bg-primary/25 ring-primary/60 hover:bg-primary/35 text-white ring-1"
             : "text-white/85 hover:bg-white/15 hover:text-white"
         }`}
       >
@@ -287,7 +311,7 @@ export function PlaylistMenu({
                               {playlist.medias.length}
                             </span>
                             {selected && (
-                              <Check className="h-3 w-3 shrink-0 text-primary" />
+                              <Check className="text-primary h-3 w-3 shrink-0" />
                             )}
                           </button>
                           {currentMedia && (
@@ -354,12 +378,12 @@ export function PlaylistMenu({
                     }}
                     placeholder="Playlist name..."
                     autoFocus
-                    className="h-7 min-w-0 flex-1 rounded-md border border-white/15 bg-black/50 px-2 text-xs text-white placeholder:text-white/40 focus:border-primary focus:outline-none"
+                    className="focus:border-primary h-7 min-w-0 flex-1 rounded-md border border-white/15 bg-black/50 px-2 text-xs text-white placeholder:text-white/40 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleCreateSubmit}
-                    className="inline-flex h-7 items-center rounded-md bg-primary px-2 text-[11px] font-medium text-primary-foreground"
+                    className="bg-primary text-primary-foreground inline-flex h-7 items-center rounded-md px-2 text-[11px] font-medium"
                   >
                     Save
                   </button>
@@ -440,7 +464,7 @@ export function PlaylistMenu({
                     setShowListPicker(true);
                     setCreating(true);
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-primary transition-colors hover:bg-white/10"
+                  className="text-primary flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-white/10"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Save as named playlist...</span>

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
+
 import { Check, ChevronsUpDown, X } from "lucide-react";
+
 import type { SubtitleSource, SubtitleTrack } from "@ytd/shared";
 import {
   Command,
@@ -24,7 +26,9 @@ const GROUPS: ReadonlyArray<{ source: SubtitleSource; label: string }> = [
   { source: "generated", label: "Generated subtitles" },
 ];
 
-export function subtitleTrackKey(track: Pick<SubtitleTrack, "language" | "source">): string {
+export function subtitleTrackKey(
+  track: Pick<SubtitleTrack, "language" | "source">,
+): string {
   return `${track.source}:${track.language}`;
 }
 
@@ -40,7 +44,9 @@ export function MetadataSubtitleLanguageCombobox({
     () => tracks.map((track) => ({ ...track, value: subtitleTrackKey(track) })),
     [tracks],
   );
-  const selected = options.filter((track) => selectedTracks.includes(track.value));
+  const selected = options.filter((track) =>
+    selectedTracks.includes(track.value),
+  );
 
   const toggle = (value: string) => {
     onSelectedTracksChange(
@@ -57,7 +63,7 @@ export function MetadataSubtitleLanguageCombobox({
           {selected.map((track) => (
             <span
               key={track.value}
-              className="inline-flex h-6 max-w-full items-center gap-1 rounded-sm bg-muted px-1.5 text-xs font-medium text-foreground"
+              className="bg-muted text-foreground inline-flex h-6 max-w-full items-center gap-1 rounded-sm px-1.5 text-xs font-medium"
             >
               <span className="truncate">{track.label}</span>
               <button
@@ -65,7 +71,7 @@ export function MetadataSubtitleLanguageCombobox({
                 aria-label={`Remove ${track.label}`}
                 disabled={disabled}
                 onClick={() => toggle(track.value)}
-                className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-ring -mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 disabled:opacity-50"
               >
                 <X className="size-3" />
               </button>
@@ -86,16 +92,18 @@ export function MetadataSubtitleLanguageCombobox({
             setOpen((wasOpen) => !wasOpen);
             setQuery("");
           }}
-          className="flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 text-sm shadow-xs ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="border-input ring-offset-background focus:ring-ring flex h-9 w-full items-center justify-between rounded-md border bg-transparent px-3 text-sm whitespace-nowrap shadow-xs focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span className="truncate text-muted-foreground">
-            {selected.length ? `${selected.length} subtitle language${selected.length === 1 ? "" : "s"} selected` : "Select subtitle languages..."}
+          <span className="text-muted-foreground truncate">
+            {selected.length
+              ? `${selected.length} subtitle language${selected.length === 1 ? "" : "s"} selected`
+              : "Select subtitle languages..."}
           </span>
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </button>
 
         {open && (
-          <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md">
+          <div className="bg-popover text-popover-foreground absolute top-full right-0 left-0 z-50 mt-1 overflow-hidden rounded-md border shadow-md">
             <Command shouldFilter={false} className="rounded-md">
               <CommandInput
                 value={query}
@@ -106,12 +114,16 @@ export function MetadataSubtitleLanguageCombobox({
                 {options.filter((track) => {
                   const text = `${track.label} ${track.language}`.toLowerCase();
                   return text.includes(query.trim().toLowerCase());
-                }).length === 0 && <CommandEmpty>No subtitle languages found.</CommandEmpty>}
+                }).length === 0 && (
+                  <CommandEmpty>No subtitle languages found.</CommandEmpty>
+                )}
                 {GROUPS.map((group, index) => {
                   const groupTracks = options.filter(
                     (track) =>
                       track.source === group.source &&
-                      `${track.label} ${track.language}`.toLowerCase().includes(query.trim().toLowerCase()),
+                      `${track.label} ${track.language}`
+                        .toLowerCase()
+                        .includes(query.trim().toLowerCase()),
                   );
                   if (groupTracks.length === 0) return null;
                   return (
@@ -119,7 +131,9 @@ export function MetadataSubtitleLanguageCombobox({
                       {index > 0 && <CommandSeparator />}
                       <CommandGroup heading={group.label}>
                         {groupTracks.map((track) => {
-                          const isSelected = selectedTracks.includes(track.value);
+                          const isSelected = selectedTracks.includes(
+                            track.value,
+                          );
                           return (
                             <CommandItem
                               key={track.value}
@@ -127,8 +141,15 @@ export function MetadataSubtitleLanguageCombobox({
                               onSelect={() => toggle(track.value)}
                               className="text-xs"
                             >
-                              <span className="min-w-0 flex-1 truncate">{track.label}</span>
-                              <Check className={cn("ml-auto size-3.5", !isSelected && "opacity-0")} />
+                              <span className="min-w-0 flex-1 truncate">
+                                {track.label}
+                              </span>
+                              <Check
+                                className={cn(
+                                  "ml-auto size-3.5",
+                                  !isSelected && "opacity-0",
+                                )}
+                              />
                             </CommandItem>
                           );
                         })}

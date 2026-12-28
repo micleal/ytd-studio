@@ -1,6 +1,16 @@
-import type { DownloadItem, DownloadProgressEvent, StartDownloadPayload } from "@ytd/shared";
+import { Context, Effect, Layer } from "effect";
 
-const TERMINAL_STATUSES = new Set<DownloadItem["status"]>(["completed", "error", "cancelled"]);
+import type {
+  DownloadItem,
+  DownloadProgressEvent,
+  StartDownloadPayload,
+} from "@ytd/shared";
+
+const TERMINAL_STATUSES = new Set<DownloadItem["status"]>([
+  "completed",
+  "error",
+  "cancelled",
+]);
 
 function stripLogs(item: DownloadItem): DownloadItem {
   return item.logs.length === 0 ? item : { ...item, logs: [] };
@@ -11,7 +21,9 @@ export class TrayDownloadsStore {
 
   initFromHistory(history: readonly DownloadItem[]): void {
     const existingIds = new Set(this.items.map((item) => item.id));
-    const hydrated = history.filter((item) => !existingIds.has(item.id)).map(stripLogs);
+    const hydrated = history
+      .filter((item) => !existingIds.has(item.id))
+      .map(stripLogs);
     this.items = [...this.items, ...hydrated];
   }
 
@@ -36,7 +48,10 @@ export class TrayDownloadsStore {
               ...item,
               url: payload.url,
               title: payload.title ?? item.title,
-              thumbnail: payload.thumbnail !== undefined ? payload.thumbnail : item.thumbnail,
+              thumbnail:
+                payload.thumbnail !== undefined
+                  ? payload.thumbnail
+                  : item.thumbnail,
               uploader: payload.uploader ?? item.uploader,
               options: payload.options,
               outputDir: payload.options.outputDir,
@@ -83,8 +98,10 @@ export class TrayDownloadsStore {
       const nextProgress = event.progress ?? item.progress;
       const nextSpeed = event.speed !== undefined ? event.speed : item.speed;
       const nextEta = event.eta !== undefined ? event.eta : item.eta;
-      const nextTotalSize = event.totalSize !== undefined ? event.totalSize : item.totalSize;
-      const nextFilePath = event.filePath !== undefined ? event.filePath : item.filePath;
+      const nextTotalSize =
+        event.totalSize !== undefined ? event.totalSize : item.totalSize;
+      const nextFilePath =
+        event.filePath !== undefined ? event.filePath : item.filePath;
       const nextError = event.error !== undefined ? event.error : item.error;
 
       if (
@@ -152,10 +169,30 @@ export class TrayDownloadsStore {
   }
 
   clearFinished(): void {
-    this.items = this.items.filter((item) => !TERMINAL_STATUSES.has(item.status));
+    this.items = this.items.filter(
+      (item) => !TERMINAL_STATUSES.has(item.status),
+    );
   }
 
   setHidden(id: string, hidden: boolean): void {
-    this.items = this.items.map((item) => (item.id === id ? { ...item, hidden } : item));
+    this.items = this.items.map((item) =>
+      item.id === id ? { ...item, hidden } : item,
+    );
   }
 }
+
+export class TrayStoreService extends Context.Service<
+  TrayStoreService,
+  {
+    readonly store: TrayDownloadsStore;
+    readonly getAll: Effect.Effect<DownloadItem[]>;
+    readonly getFinishedItems: Effect.Effect<DownloadItem[]>;
+  }
+>()("TrayStoreService") {}
+
+export const makeTrayStoreServiceLive = (store = new TrayDownloadsStore()) =>
+  Layer.succeed(TrayStoreService, {
+    store,
+    getAll: Effect.sync(() => store.getAll()),
+    getFinishedItems: Effect.sync(() => store.getFinishedItems()),
+  });

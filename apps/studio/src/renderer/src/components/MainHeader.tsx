@@ -1,17 +1,24 @@
-import { AlertTriangle, Download, Film, Settings } from "lucide-react";
+import { AlertTriangle, Download, Film, Library, Settings } from "lucide-react";
+
 import type { BinaryStatus } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 
 interface MainHeaderProps {
   binaryStatus: BinaryStatus | null;
+  onOpenLibrary: () => void;
   onOpenMedia: () => void;
   onOpenSettings: () => void;
 }
 
-export function MainHeader({ binaryStatus, onOpenMedia, onOpenSettings }: MainHeaderProps) {
+export function MainHeader({
+  binaryStatus,
+  onOpenLibrary,
+  onOpenMedia,
+  onOpenSettings,
+}: MainHeaderProps) {
   return (
-    <header className="shrink-0 z-20 border-b bg-background/85 backdrop-blur-md">
+    <header className="bg-background/85 z-20 shrink-0 border-b backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
         <div className="flex items-center gap-2.5">
           <div
@@ -20,8 +27,10 @@ export function MainHeader({ binaryStatus, onOpenMedia, onOpenSettings }: MainHe
             <Download className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-sm font-semibold tracking-tight leading-none">YTD Studio</h1>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <h1 className="text-sm leading-none font-semibold tracking-tight">
+              YTD Studio
+            </h1>
+            <p className="text-muted-foreground mt-0.5 text-[11px]">
               Simple downloads with terminal-style logs
             </p>
           </div>
@@ -29,29 +38,34 @@ export function MainHeader({ binaryStatus, onOpenMedia, onOpenSettings }: MainHe
 
         <div className="flex items-center gap-2">
           {binaryStatus && (
-            <div className="hidden sm:flex items-center gap-1.5 mr-1">
+            <div className="mr-1 hidden items-center gap-1.5 sm:flex">
               {binaryStatus.ytDlpAvailable ?? (
                 <Badge variant={"destructive"}>
-                  <AlertTriangle className="h-3 w-3 mr-1" />
+                  <AlertTriangle className="mr-1 h-3 w-3" />
                   yt-dlp
                 </Badge>
               )}
               {binaryStatus.ffmpegAvailable ?? (
                 <Badge variant={"warning"}>
-                  <AlertTriangle className="h-3 w-3 mr-1" />
+                  <AlertTriangle className="mr-1 h-3 w-3" />
                   FFmpeg
                 </Badge>
               )}
             </div>
           )}
 
+          <Button variant="outline" size="sm" onClick={onOpenLibrary}>
+            <Library className="mr-1.5 h-4 w-4" />
+            Library
+          </Button>
+
           <Button variant="outline" size="sm" onClick={onOpenMedia}>
-            <Film className="h-4 w-4 mr-1.5" />
+            <Film className="mr-1.5 h-4 w-4" />
             Open File
           </Button>
 
           <Button variant="outline" size="sm" onClick={onOpenSettings}>
-            <Settings className="h-4 w-4 mr-1.5" />
+            <Settings className="mr-1.5 h-4 w-4" />
             Settings
           </Button>
         </div>

@@ -12,7 +12,18 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
+
 import type { DownloadItem } from "@ytd/shared";
+import {
+  ButtonGroup,
+  ButtonGroupSeparator,
+  buttonVariants,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@ytd/ui";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 import {
@@ -24,17 +35,8 @@ import {
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Progress } from "@ytd/ui/components/progress";
+
 import { DownloadLogTerminal } from "@/components/download/DownloadLogTerminal";
-import {
-  ButtonGroup,
-  ButtonGroupSeparator,
-  buttonVariants,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@ytd/ui";
 
 export type DownloadPlaylistBatch = {
   id: string;
@@ -103,9 +105,8 @@ export function DownloadPlaylistCard({
   const activePlaylistItems = isActiveDownloadStatus(playlist.jobItem.status)
     ? [playlist.jobItem]
     : [];
-  const failedPlaylistItems = playlist.jobItem.status === "error"
-    ? [playlist.jobItem]
-    : [];
+  const failedPlaylistItems =
+    playlist.jobItem.status === "error" ? [playlist.jobItem] : [];
   const paused = playlist.restored && currentIndex >= 0;
   const isPlaylistActive = isActiveDownloadStatus(playlist.jobItem.status);
 
@@ -114,7 +115,7 @@ export function DownloadPlaylistCard({
       <CardHeader className="space-y-3 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <ListMusic className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <ListMusic className="text-muted-foreground h-4 w-4 shrink-0" />
             <CardTitle className="truncate text-sm">{playlist.title}</CardTitle>
             <Badge variant="secondary" className="shrink-0">
               {resolvedCount}/{playlist.items.length} finished
@@ -166,7 +167,7 @@ export function DownloadPlaylistCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-destructive h-7 w-7 shrink-0"
               aria-label={`Remove ${playlist.title}`}
               title="Remove playlist from history"
               onClick={() => onRemove(playlist.jobItem.id)}
@@ -185,7 +186,7 @@ export function DownloadPlaylistCard({
             />
             <Label
               htmlFor={`hide-all-playlist-${playlist.id}`}
-              className="cursor-pointer select-none text-xs font-normal text-muted-foreground"
+              className="text-muted-foreground cursor-pointer text-xs font-normal select-none"
             >
               Hide all
             </Label>
@@ -195,9 +196,7 @@ export function DownloadPlaylistCard({
             size="icon"
             className="h-7 w-7"
             aria-label={
-              itemsCollapsed
-                ? "Show playlist items"
-                : "Collapse playlist items"
+              itemsCollapsed ? "Show playlist items" : "Collapse playlist items"
             }
             title={itemsCollapsed ? "Show items" : "Collapse items"}
             onClick={() => onToggleItemsCollapsed(playlist.id)}
@@ -247,12 +246,9 @@ export function DownloadPlaylistCard({
                         : "secondary";
 
             return (
-              <Card
-                key={item.id}
-                className="bg-muted/20 shadow-none"
-              >
+              <Card key={item.id} className="bg-muted/20 shadow-none">
                 <CardContent className="flex items-center gap-2 p-2">
-                  <span className="w-6 shrink-0 text-center text-xs text-muted-foreground">
+                  <span className="text-muted-foreground w-6 shrink-0 text-center text-xs">
                     {index + 1}
                   </span>
                   {item.thumbnail && (
@@ -266,15 +262,18 @@ export function DownloadPlaylistCard({
                     <div className="truncate text-sm font-medium">
                       {item.title}
                     </div>
-                    <div className="truncate text-xs text-muted-foreground">
+                    <div className="text-muted-foreground truncate text-xs">
                       {item.uploader}
                     </div>
                     {isActiveDownloadStatus(item.status) && (
                       <div className="mt-1 flex items-center gap-2">
-                        <Progress value={item.progress} className="h-1 flex-1" />
+                        <Progress
+                          value={item.progress}
+                          className="h-1 flex-1"
+                        />
                         {(item.status === "downloading" ||
                           item.status === "post-processing") && (
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                          <span className="text-muted-foreground shrink-0 text-[10px]">
                             {item.speed || "Starting..."}
                             {item.eta ? ` · ${item.eta}` : ""}
                           </span>
@@ -282,7 +281,10 @@ export function DownloadPlaylistCard({
                       </div>
                     )}
                   </div>
-                  <Badge variant={statusVariant} className="shrink-0 text-[10px]">
+                  <Badge
+                    variant={statusVariant}
+                    className="shrink-0 text-[10px]"
+                  >
                     {item.status === "downloading" && !paused
                       ? `Downloading ${item.progress.toFixed(1)}%`
                       : statusLabel}
@@ -301,90 +303,91 @@ export function DownloadPlaylistCard({
                   </a>
                   {index === currentIndex &&
                     isActiveDownloadStatus(item.status) && (
-                    <Button
-                      variant="destructive"
-                      size="icon"
-                      className="h-7 w-7 shrink-0"
-                      title="Stop playlist download"
-                      aria-label="Stop playlist download"
-                      onClick={() => onCancel(playlist.jobItem.id)}
-                    >
-                      <Square className="h-3 w-3" />
-                    </Button>
-                  )}
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        className="h-7 w-7 shrink-0"
+                        title="Stop playlist download"
+                        aria-label="Stop playlist download"
+                        onClick={() => onCancel(playlist.jobItem.id)}
+                      >
+                        <Square className="h-3 w-3" />
+                      </Button>
+                    )}
                   {index === currentIndex &&
                     item.status === "completed" &&
                     item.filePath && (
-                    <>
-                      <ButtonGroup>
+                      <>
+                        <ButtonGroup>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2.5 text-xs"
+                            title="Play"
+                            aria-label={`Play ${item.title}`}
+                            onClick={() =>
+                              void window.api.runPlayer({
+                                filePath: item.filePath!,
+                                title: item.title,
+                                uploader: item.uploader,
+                                thumbnail: item.thumbnail,
+                                mode: item.options.mode,
+                              })
+                            }
+                          >
+                            <Play className="size-3" />
+                          </Button>
+                          <ButtonGroupSeparator />
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={<Button variant="outline" size="sm" />}
+                            >
+                              <ChevronDownIcon />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  if (item.filePath) {
+                                    void window.api.openPath(item.filePath);
+                                  }
+                                }}
+                              >
+                                <Play className="size-3" /> MPC BE
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </ButtonGroup>
                         <Button
                           variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
-                          title="Play"
-                          aria-label={`Play ${item.title}`}
+                          size="icon"
+                          className="h-7 w-7 shrink-0"
+                          aria-label={`Edit metadata and subtitles for ${item.title}`}
+                          title="Edit metadata and subtitles"
+                          onClick={() => {
+                            if (item.filePath) {
+                              void window.api.openMetadataEditor(item.filePath);
+                            }
+                          }}
+                        >
+                          <FilePenLine className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-7 w-7 shrink-0"
+                          title="Show in folder"
+                          aria-label={`Show ${item.title} in folder`}
                           onClick={() =>
-                            void window.api.runPlayer({
-                              filePath: item.filePath!,
-                              title: item.title,
-                              uploader: item.uploader,
-                              thumbnail: item.thumbnail,
-                              mode: item.options.mode,
-                            })
+                            void window.api.showInFolder(item.filePath!)
                           }
                         >
-                          <Play className="size-3" />
+                          <FolderOpen className="h-3.5 w-3.5" />
                         </Button>
-                        <ButtonGroupSeparator />
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={<Button variant="outline" size="sm" />}
-                          >
-                            <ChevronDownIcon />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem
-                              onClick={() => {
-                                if (item.filePath) {
-                                  void window.api.openPath(item.filePath);
-                                }
-                              }}
-                            >
-                              <Play className="size-3" /> MPC BE
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </ButtonGroup>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-7 w-7 shrink-0"
-                        aria-label={`Edit metadata and subtitles for ${item.title}`}
-                        title="Edit metadata and subtitles"
-                        onClick={() => {
-                          if (item.filePath) {
-                            void window.api.openMetadataEditor(item.filePath);
-                          }
-                        }}
-                      >
-                        <FilePenLine className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="h-7 w-7 shrink-0"
-                        title="Show in folder"
-                        aria-label={`Show ${item.title} in folder`}
-                        onClick={() =>
-                          void window.api.showInFolder(item.filePath!)
-                        }
-                      >
-                        <FolderOpen className="h-3.5 w-3.5" />
-                      </Button>
-                    </>
-                  )}
+                      </>
+                    )}
                   {index === currentIndex &&
-                    (item.status === "error" || item.status === "cancelled") && (
+                    (item.status === "error" ||
+                      item.status === "cancelled") && (
                       <Button
                         variant="outline"
                         size="icon"

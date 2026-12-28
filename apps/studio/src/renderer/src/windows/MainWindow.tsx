@@ -1,6 +1,8 @@
 import type { SubmitEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import { FolderOpen, AlertTriangle } from "lucide-react";
+
 import type {
   AppSettings,
   AudioFormat,
@@ -14,6 +16,7 @@ import type {
   VideoMetadata,
   VideoQuality,
 } from "@ytd/shared";
+import { cn } from "@ytd/ui";
 import { Button } from "@ytd/ui/components/button";
 import {
   Card,
@@ -21,19 +24,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@ytd/ui/components/card";
-import { Skeleton } from "@ytd/ui/components/skeleton";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
+import { Skeleton } from "@ytd/ui/components/skeleton";
 import { Toaster, toast } from "@ytd/ui/components/toast";
-import { SettingsDialog } from "@/components/settings/SettingsDialog";
-import { TitleBar } from "@/components/TitleBar";
-import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
-import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
-import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
-import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
-import { MainHeader } from "@/components/MainHeader";
+
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
 import { DownloadsSection } from "@/components/download/DownloadsSection";
-import { cn } from "@ytd/ui";
+import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
+import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
+import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
+import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
+import { LibraryView } from "@/components/library/LibraryView";
+import { MainHeader } from "@/components/MainHeader";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { TitleBar } from "@/components/TitleBar";
 import { useSensitiveInfo } from "@/hooks/useHideSensitiveInfo";
 
 type DownloadTab =
@@ -147,6 +151,7 @@ export default function MainWindow() {
     volume: 1,
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
@@ -1207,29 +1212,33 @@ export default function MainWindow() {
     <Toaster>
       <div
         className={cn(
-          "h-screen overflow-hidden bg-background text-foreground flex flex-col",
+          "bg-background text-foreground flex h-screen flex-col overflow-hidden",
           "font-sans",
         )}
       >
         <TitleBar />
         <MainHeader
           binaryStatus={binaryStatus}
+          onOpenLibrary={() => setLibraryOpen((prev) => !prev)}
           onOpenMedia={() => void handleOpenMedia()}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <ScrollArea className="flex-1 min-h-0">
+        {libraryOpen ? (
+          <LibraryView onBack={() => setLibraryOpen(false)} />
+        ) : (
+          <ScrollArea className="min-h-0 flex-1">
           <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
             {/* Missing yt-dlp alert */}
             {binaryStatus && !binaryStatus.ytDlpAvailable && (
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+              <div className="border-destructive/40 bg-destructive/10 flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm">
                 <div className="flex items-center gap-3">
-                  <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
+                  <AlertTriangle className="text-destructive h-5 w-5 shrink-0" />
                   <div>
-                    <p className="font-medium text-destructive">
+                    <p className="text-destructive font-medium">
                       yt-dlp was not found on your system
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-muted-foreground text-xs">
                       Install yt-dlp (e.g.{" "}
                       <code className="font-mono">
                         winget install yt-dlp.yt-dlp
@@ -1312,8 +1321,8 @@ export default function MainWindow() {
                 />
 
                 {/* Destination & Primary Action */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -1321,12 +1330,12 @@ export default function MainWindow() {
                       onClick={handleBrowseOutputDir}
                       className="shrink-0"
                     >
-                      <FolderOpen className="h-4 w-4 mr-1.5" />
+                      <FolderOpen className="mr-1.5 h-4 w-4" />
                       Save To
                     </Button>
                     <span
                       className={cn(
-                        "truncate text-xs text-muted-foreground font-mono",
+                        "text-muted-foreground truncate font-mono text-xs",
                         isHidden && "blur-xs",
                       )}
                       title={settings.outputDir}
@@ -1337,7 +1346,7 @@ export default function MainWindow() {
                 </div>
 
                 {analyzeError && (
-                  <p className="text-xs text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono">
+                  <p className="text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono text-xs">
                     {analyzeError}
                   </p>
                 )}
@@ -1361,7 +1370,7 @@ export default function MainWindow() {
                 )}
                 {analyzing && !metadata && (
                   <div
-                    className="flex gap-4 rounded-xl border bg-muted/30 p-3.5"
+                    className="bg-muted/30 flex gap-4 rounded-xl border p-3.5"
                     aria-label="Loading metadata"
                   >
                     <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
@@ -1414,6 +1423,7 @@ export default function MainWindow() {
             />
           </main>
         </ScrollArea>
+        )}
 
         <SettingsDialog
           open={settingsOpen}

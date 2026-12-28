@@ -3,5 +3,11 @@
   "compilerOptions": {
     "paths": { "@env": ["./src/env.ts"] }
   },
-  "include": ["electron.vite.config.*", "src/main/**/*", "src/preload/**/*", "env.ts"]
+  "include": [
+    "electron.vite.config.*",
+    "src/main/**/*",
+    "src/mcp/**/*",
+    "src/preload/**/*",
+    "env.ts"
+  ]
 }

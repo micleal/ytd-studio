@@ -1,17 +1,21 @@
 import React, { useEffect } from "react";
+
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import { AboutWindow } from "./windows/AboutWindow";
-import { PlayerWindow } from "./windows/PlayerWindow";
-import { SettingsWindow } from "./windows/SettingsWindow";
-import { MetadataWindow } from "./windows/MetadataWindow";
-import { TrayPopover } from "./components/TrayPopover";
-import { useTypographySettings } from "./hooks/useTypographySettings";
-import "@ytd/ui/globals.css";
+
 import {
   ThemeProvider,
   useTheme,
 } from "@ytd/ui/components/providers/theme-provider";
+
+import App from "./App";
+import { TrayPopover } from "./components/TrayPopover";
+import { useTypographySettings } from "./hooks/useTypographySettings";
+import { AboutWindow } from "./windows/AboutWindow";
+import { MetadataWindow } from "./windows/MetadataWindow";
+import { PlayerWindow } from "./windows/PlayerWindow";
+import "@ytd/ui/globals.css";
+
+import { SettingsWindow } from "./windows/SettingsWindow";
 
 if (import.meta.env.DEV) {
   await import("@ytd/ui/globals.dev.css");

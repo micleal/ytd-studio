@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+
 import {
   Bug,
   Download,
@@ -8,6 +9,7 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
+
 import type {
   AppSettings,
   BinaryStatus,
@@ -19,11 +21,14 @@ import { cn } from "@ytd/ui";
 import { Button } from "@ytd/ui/components/button";
 import { Dialog, DialogClose, DialogContent } from "@ytd/ui/components/dialog";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
+import { McpIcon as Mcp } from "@ytd/ui";
+
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DebugSettings } from "./DebugSettings";
 import { DevicesSettings } from "./DevicesSettings";
 import { DownloadsSettings } from "./DownloadsSettings";
 import { GeneralSettings } from "./GeneralSettings";
+import { MCPSettings } from "./MCPSettings";
 import { SettingsResetButton } from "./SettingsResetButton";
 import { ToolsSettings } from "./ToolsSettings";
 import { WindowSettings } from "./WindowSettings";
@@ -62,7 +67,7 @@ export function SettingsPanel({
     <div
       className={cn(
         "flex flex-col overflow-hidden",
-        asWindow && " h-screen select-none bg-background text-foreground",
+        asWindow && "bg-background text-foreground h-screen select-none",
       )}
     >
       <div
@@ -174,6 +179,7 @@ export function SettingsForm({
     | "behavior"
     | "devices"
     | "debug"
+    | "mcp"
   >("general");
   const [outputDir, setOutputDir] = useState(settings.outputDir);
   const [domainFolders, setDomainFolders] = useState(
@@ -268,7 +274,7 @@ export function SettingsForm({
     <div className={`flex flex-col md:flex-row ${className}`}>
       <nav
         aria-label="Settings sections"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b p-2 md:w-48 md:flex-col md:overflow-visible md:border-b-0 md:border-r"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b p-2 md:w-48 md:flex-col md:overflow-visible md:border-r md:border-b-0"
       >
         {(
           [
@@ -277,6 +283,7 @@ export function SettingsForm({
             ["tools", "Tools", SlidersHorizontal],
             ["appearance", "Appearance", Palette],
             ["behavior", "Window", Settings2],
+            ["mcp", "MCP", Mcp],
             ["devices", "Devices", Smartphone],
             ["debug", "Debug", Bug],
           ] as const
@@ -340,6 +347,7 @@ export function SettingsForm({
             />
           )}
           {section === "debug" && <DebugSettings />}
+          {section === "mcp" && <MCPSettings />}
         </div>
       </ScrollArea>
     </div>

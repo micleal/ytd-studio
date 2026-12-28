@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+
 import { Copy, Download, X } from "lucide-react";
+
 import { Button } from "@ytd/ui/components/button";
 
 type AboutInfo = Awaited<ReturnType<Window["api"]["getAboutInfo"]>>;
@@ -55,16 +57,14 @@ export function AboutWindow() {
     { label: "V8 Version", value: info ? `v${info.v8Version}` : "—" },
   ];
 
-  const handleCopy = () => {
-    
-  }
+  const handleCopy = () => {};
 
   return (
-    <div className="flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
+    <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden select-none">
       {/* Titlebar */}
-      <div className="app-drag relative flex h-9 shrink-0 items-center justify-between border-b bg-background/95">
+      <div className="app-drag bg-background/95 relative flex h-9 shrink-0 items-center justify-between border-b">
         <div className="pointer-events-none absolute inset-x-0 flex justify-center">
-          <span className="truncate text-xs font-medium text-muted-foreground">
+          <span className="text-muted-foreground truncate text-xs font-medium">
             About {info?.name ?? "YTD Studio"}
           </span>
         </div>
@@ -76,7 +76,7 @@ export function AboutWindow() {
               onClick={() => void window.api.closeWindow()}
               aria-label="Close"
               title="Close"
-              className="app-no-drag inline-flex h-full w-11 items-center justify-center text-muted-foreground transition-colors hover:bg-destructive hover:text-destructive-foreground"
+              className="app-no-drag text-muted-foreground hover:bg-destructive hover:text-destructive-foreground inline-flex h-full w-11 items-center justify-center transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -85,7 +85,7 @@ export function AboutWindow() {
       </div>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col gap-1 items-center justify-between px-6 py-5 text-center">
+      <div className="flex flex-1 flex-col items-center justify-between gap-1 px-6 py-5 text-center">
         <div className="flex flex-col items-center text-center">
           <div
             className={`mb-3 flex h-12 w-12 items-center justify-center rounded-xl ${import.meta.env.DEV ? "bg-sky-400" : "bg-primary"} text-primary-foreground shadow-sm`}
@@ -100,14 +100,14 @@ export function AboutWindow() {
           </p> */}
         </div>
 
-        <div className="w-full divide-y rounded-lg border bg-card/50 text-center text-xs">
+        <div className="bg-card/50 w-full divide-y rounded-lg border text-center text-xs">
           {rows.map((row) => (
             <div
               key={row.label}
               className="flex flex-col items-center gap-0.5 px-3.5 py-2.5"
             >
               <span className="text-muted-foreground">{row.label}</span>
-              <span className="select-text font-mono font-medium text-foreground">
+              <span className="text-foreground font-mono font-medium select-text">
                 {row.value}
               </span>
             </div>

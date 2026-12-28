@@ -13,7 +13,10 @@ function parseFfmetadataLyrics(ffmetadata: string): string | null {
 
   for (const line of lines) {
     if (!collecting) {
-      const match = /^(?:lyrics|LYRICS|USLT|unsyncedlyrics)(?:-[a-z]{2,3})?=(.*)$/i.exec(line);
+      const match =
+        /^(?:lyrics|LYRICS|USLT|unsyncedlyrics)(?:-[a-z]{2,3})?=(.*)$/i.exec(
+          line,
+        );
       if (match) {
         const value = match[1] ?? "";
         if (value.endsWith("\\")) {
@@ -48,7 +51,10 @@ export async function readLyricsForAudio(
   ffmpegBin: string,
 ): Promise<string | null> {
   const ext = extname(audioFilePath);
-  const lrcPath = join(dirname(audioFilePath), `${basename(audioFilePath, ext)}.lrc`);
+  const lrcPath = join(
+    dirname(audioFilePath),
+    `${basename(audioFilePath, ext)}.lrc`,
+  );
   if (existsSync(lrcPath)) {
     const content = await readFile(lrcPath, "utf8");
     const trimmed = content.trim();

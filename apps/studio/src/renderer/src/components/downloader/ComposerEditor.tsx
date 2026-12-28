@@ -1,10 +1,17 @@
-import { Button, cn } from "@ytd/ui";
-import { Textarea } from "@ytd/ui/components/textarea";
 import type { Dispatch, SetStateAction } from "react";
 import React, { useCallback, useRef } from "react";
-import type { DownloaderComposerProps } from "./DownloaderComposer";
+
 import { ClipboardPaste, History } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ytd/ui/components/tooltip";
+
+import { Button, cn } from "@ytd/ui";
+import { Textarea } from "@ytd/ui/components/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ytd/ui/components/tooltip";
+
+import type { DownloaderComposerProps } from "./DownloaderComposer";
 
 export function ComposerEditor({
   ref,
@@ -38,7 +45,11 @@ export function ComposerEditor({
         <Tooltip>
           <TooltipTrigger
             render={
-              <Button variant="outline" size="icon-sm" onClick={() => setHistoryOpen(!historyOpen)}>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={() => setHistoryOpen(!historyOpen)}
+              >
                 <History />
               </Button>
             }
@@ -46,7 +57,7 @@ export function ComposerEditor({
           <TooltipContent>Fetched Metadata history</TooltipContent>
         </Tooltip>
       </div>
-      <div className="flex-1 flex">
+      <div className="flex flex-1">
         <Textarea
           ref={setRefs}
           rows={1}
@@ -57,7 +68,7 @@ export function ComposerEditor({
             if (e.key === "Enter") onAnalyze();
           }}
           className={cn(
-            "block w-full resize-none bg-transparent! px-0 ring-0! border-none text-foreground outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed disabled:opacity-50 min-h-7 text-[13px]/relaxed sm:text-sm/relaxed max-h-80",
+            "text-foreground placeholder:text-muted-foreground/80 block max-h-80 min-h-7 w-full resize-none border-none bg-transparent! px-0 text-[13px]/relaxed ring-0! outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm/relaxed",
           )}
         />
       </div>

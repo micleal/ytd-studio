@@ -1,4 +1,7 @@
+import type { DragEndEvent } from "@dnd-kit/core";
+
 import type { Dispatch, SetStateAction } from "react";
+
 import {
   closestCenter,
   DndContext,
@@ -7,7 +10,6 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { DragEndEvent } from "@dnd-kit/core";
 import {
   arrayMove,
   SortableContext,
@@ -16,6 +18,13 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  ChevronDown,
+  ChevronRight,
+  Download,
+  GripVertical,
+} from "lucide-react";
+
 import type { DownloadItem } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
@@ -28,7 +37,6 @@ import {
 import { Checkbox } from "@ytd/ui/components/checkbox";
 import { Label } from "@ytd/ui/components/label";
 import { Switch } from "@ytd/ui/components/switch";
-import { ChevronDown, ChevronRight, Download, GripVertical } from "lucide-react";
 
 interface SortableQueueItemProps {
   item: DownloadItem;
@@ -50,7 +58,9 @@ function SortableQueueItem({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.id });
+  } = useSortable({
+    id: item.id,
+  });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -61,20 +71,22 @@ function SortableQueueItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-2 rounded-md border bg-muted/20 px-2 py-1 ${
-        isDragging ? "z-10 border-primary bg-accent/50 opacity-80 shadow-sm" : ""
+      className={`bg-muted/20 flex items-center gap-2 rounded-md border px-2 py-1 ${
+        isDragging
+          ? "border-primary bg-accent/50 z-10 opacity-80 shadow-sm"
+          : ""
       }`}
     >
       <button
         type="button"
-        className="cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing"
+        className="text-muted-foreground hover:text-foreground cursor-grab touch-none active:cursor-grabbing"
         aria-label={`Reorder ${item.title}`}
         {...attributes}
         {...listeners}
       >
         <GripVertical className="size-4 shrink-0" aria-hidden="true" />
       </button>
-      <span className="w-5 shrink-0 text-center text-[11px] text-muted-foreground">
+      <span className="text-muted-foreground w-5 shrink-0 text-center text-[11px]">
         {index + 1}
       </span>
       {item.thumbnail && (
@@ -86,7 +98,7 @@ function SortableQueueItem({
       )}
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium">{item.title}</div>
-        <div className="truncate text-[11px] text-muted-foreground">
+        <div className="text-muted-foreground truncate text-[11px]">
           {item.uploader}
         </div>
       </div>
@@ -121,7 +133,7 @@ function SortableQueueItem({
         />
         <Label
           htmlFor={`hide-saved-queue-${item.id}`}
-          className="cursor-pointer select-none text-[10px] font-normal text-muted-foreground"
+          className="text-muted-foreground cursor-pointer text-[10px] font-normal select-none"
         >
           Hide
         </Label>
@@ -217,7 +229,7 @@ export function DownloaderSavedQueue({
           />
           <Label
             htmlFor="show-hidden-saved-queue"
-            className="cursor-pointer text-xs font-normal text-muted-foreground"
+            className="text-muted-foreground cursor-pointer text-xs font-normal"
           >
             Show hidden queue items (
             {savedQueue.filter((item) => item.hidden).length})
@@ -252,7 +264,7 @@ export function DownloaderSavedQueue({
                 />
                 <Label
                   htmlFor="hide-all-saved-queue"
-                  className="cursor-pointer select-none text-xs font-normal text-muted-foreground"
+                  className="text-muted-foreground cursor-pointer text-xs font-normal select-none"
                 >
                   Hide all
                 </Label>

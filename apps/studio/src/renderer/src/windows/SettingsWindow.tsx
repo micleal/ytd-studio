@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+
 import type { AppSettings, BinaryStatus } from "@ytd/shared";
 import { useTheme } from "@ytd/ui/components/providers/theme-provider";
+
 import { SettingsPanel } from "../components/settings/SettingsDialog";
 
 export function SettingsWindow() {
@@ -65,7 +67,7 @@ export function SettingsWindow() {
   };
 
   if (!settings) {
-    return <div className="h-screen bg-background" />;
+    return <div className="bg-background h-screen" />;
   }
 
   return (

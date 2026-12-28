@@ -1,8 +1,11 @@
 import { useCallback, useEffect } from "react";
+
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+
 import { DEFAULT_TYPOGRAPHY } from "@ytd/shared";
 import type { FontTarget, TypographyPreferences } from "@ytd/shared";
+
 import {
   loadSystemFontsAtom,
   typographyPrefsAtom,
@@ -84,10 +87,7 @@ export function useTypographySettings() {
     [setPrefs],
   );
 
-  const resetAll = useCallback(
-    () => setPrefs(DEFAULT_TYPOGRAPHY),
-    [setPrefs],
-  );
+  const resetAll = useCallback(() => setPrefs(DEFAULT_TYPOGRAPHY), [setPrefs]);
 
   return {
     prefs,

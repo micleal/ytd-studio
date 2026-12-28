@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect";
+
 import {
   LocalFontsError,
   MetadataFetchError,
@@ -37,7 +38,9 @@ export const StudioApiLive = Layer.succeed(StudioApi, {
         new MetadataFetchError({
           url,
           message:
-            cause instanceof Error ? cause.message : "Failed to fetch video info",
+            cause instanceof Error
+              ? cause.message
+              : "Failed to fetch video info",
           cause,
         }),
     }),

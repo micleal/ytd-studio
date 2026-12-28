@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-YTD Studio and its companion `@ytd/player` app are currently in beta. Security updates are applied to the latest release on the default branch.
+YTD Studio is currently in beta. Security updates are applied to the latest release on the default branch.
 
-| Version | Supported |
-| ------- | --------- |
+| Version               | Supported          |
+| --------------------- | ------------------ |
 | `0.8.x` (latest beta) | :white_check_mark: |
-| `< 0.8.0` | :x: |
+| `< 0.8.0`             | :x:                |
 
 ## Reporting a Vulnerability
 
@@ -22,7 +22,7 @@ Instead, report them privately using one of the following channels:
 
 To help us reproduce and resolve the issue quickly, please include:
 
-- The affected app or package (`@ytd/studio`, `@ytd/player`, `@ytd/shared`, or `@ytd/ui`) and version.
+- The affected app or package (`@ytd/studio`, `@ytd/shared`, or `@ytd/ui`) and version.
 - Operating system and version (Windows, macOS, or Linux).
 - Step-by-step reproduction instructions or a minimal proof of concept.
 - Potential impact and any suggested remediation.
@@ -37,7 +37,7 @@ To help us reproduce and resolve the issue quickly, please include:
 
 ### In Scope
 
-- Electron main process, preload scripts, IPC handlers, and custom protocol handlers in `apps/studio` and `apps/player`.
+- Electron main process, preload scripts, IPC handlers, and custom protocol handlers in `apps/studio`.
 - Shared media, subtitle, playlist, and schema logic in `packages/shared`.
 - Build and packaging configurations (`electron-builder.yml`).
 - Renderer-to-main privilege boundaries, command/argument construction for external binaries, and local file access controls.
@@ -50,7 +50,7 @@ To help us reproduce and resolve the issue quickly, please include:
 
 ## Security Considerations for Users
 
-- **Browser cookies:** The optional *Cookies from Browser* setting passes `--cookies-from-browser` to `yt-dlp` using the selected browser profile. Only enable this when needed for authenticated downloads, and be aware that profile paths may appear in download command logs.
+- **Browser cookies:** The optional _Cookies from Browser_ setting passes `--cookies-from-browser` to `yt-dlp` using the selected browser profile. Only enable this when needed for authenticated downloads, and be aware that profile paths may appear in download command logs.
 - **External binaries:** `yt-dlp` and `ffmpeg` paths are user-configurable. Only point these settings to trusted, official executables.
 - **Downloaded media & paths:** The app uses Electron's `contextIsolation: true` and `nodeIntegration: false`, and restricts its custom media protocol to explicitly allowlisted local file paths. Only open or download content from sources you trust.
 

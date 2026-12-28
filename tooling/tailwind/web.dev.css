@@ -4,7 +4,6 @@
 @import "tailwindcss";
 @import "./theme.dev.css";
 @custom-variant dark (&:is(.dark *));
-@source "../../apps/player/**/*.{ts,tsx}";
 @source "../../apps/studio/**/*.{ts,tsx}";
 @source "../../packages/ui/src/**/*.{ts,tsx}";
 @layer base {

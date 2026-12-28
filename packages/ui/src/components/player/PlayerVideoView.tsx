@@ -1,10 +1,12 @@
 // oxlint-disable jsx-a11y/media-has-caption
 import { useEffect, useRef, type SyntheticEvent } from "react";
+
 import type {
   PlayerMediaState,
   PlayerSubtitleTrack,
   SubtitleColor,
 } from "@ytd/shared";
+
 import { SubtitleRenderer, SubtitleTrack } from "./Subtitles";
 
 interface PlayerProps {

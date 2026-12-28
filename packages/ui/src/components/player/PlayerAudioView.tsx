@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from "react";
+
 import {
   Check,
   Clapperboard,
@@ -15,6 +16,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+
 import {
   PLAYBACK_RATES,
   formatPlayerTime,
@@ -23,6 +25,7 @@ import {
   type PlayerMediaState,
   type PlaylistLoopMode,
 } from "@ytd/shared";
+
 import { Badge } from "../badge";
 import { Button } from "../button";
 import { PlayerLyricsView } from "./PlayerLyricsView";
@@ -181,10 +184,10 @@ export function PlayerAudioView({
         />
       )}
 
-      <div className="w-full rounded-2xl border bg-card/80 p-6 shadow-xl backdrop-blur">
+      <div className="bg-card/80 w-full rounded-2xl border p-6 shadow-xl backdrop-blur">
         <div className="flex flex-col items-center gap-4 text-center">
           {showLyrics && lyrics ? (
-            <div className="w-full overflow-hidden rounded-2xl border bg-muted/40 shadow-inner">
+            <div className="bg-muted/40 w-full overflow-hidden rounded-2xl border shadow-inner">
               <PlayerLyricsView
                 lyrics={lyrics}
                 currentTime={displayedTime}
@@ -192,7 +195,7 @@ export function PlayerAudioView({
               />
             </div>
           ) : (
-            <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border bg-muted shadow-lg">
+            <div className="bg-muted relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-2xl border shadow-lg">
               {media.thumbnail ? (
                 <img
                   src={media.thumbnail}
@@ -200,18 +203,18 @@ export function PlayerAudioView({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <Music className="h-14 w-14 text-muted-foreground" />
+                <Music className="text-muted-foreground h-14 w-14" />
               )}
             </div>
           )}
 
           <div className="max-w-full min-w-0 space-y-0.5">
-            <h2 className="truncate text-sm font-semibold text-foreground">
+            <h2 className="text-foreground truncate text-sm font-semibold">
               {media.title}
             </h2>
             <div className="flex items-center justify-center gap-2">
               {media.uploader && (
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-muted-foreground truncate text-xs">
                   {media.uploader}
                 </p>
               )}
@@ -229,7 +232,7 @@ export function PlayerAudioView({
 
           <div className="w-full space-y-1.5 pt-1">
             {seekBar}
-            <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+            <div className="text-muted-foreground flex items-center justify-between font-mono text-[11px] tabular-nums">
               <span>{formatPlayerTime(displayedTime)}</span>
               <span>{formatPlayerTime(duration)}</span>
             </div>
@@ -244,7 +247,7 @@ export function PlayerAudioView({
                 type="button"
                 onClick={onToggleMute}
                 aria-label={isMuted ? "Unmute" : "Mute"}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors"
               >
                 <VolumeIcon className="h-4 w-4" />
               </button>
@@ -256,7 +259,7 @@ export function PlayerAudioView({
                 step={0.01}
                 value={effectiveVolume}
                 onChange={(e) => onVolumeChange(Number(e.target.value))}
-                className="h-1 w-12 cursor-pointer accent-primary"
+                className="accent-primary h-1 w-12 cursor-pointer"
               />
             </div>
 
@@ -330,7 +333,7 @@ export function PlayerAudioView({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground h-8 w-8"
                   onClick={onToggleVideoMode}
                   title="Switch to video mode"
                   aria-label="Switch to video mode"
@@ -343,7 +346,7 @@ export function PlayerAudioView({
                   type="button"
                   variant={showLyrics ? "secondary" : "ghost"}
                   size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground h-8 w-8"
                   onClick={onToggleLyrics}
                   title={showLyrics ? "Hide lyrics" : "Show lyrics"}
                   aria-label={showLyrics ? "Hide lyrics" : "Show lyrics"}
@@ -377,24 +380,24 @@ export function PlayerAudioView({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-8 px-2 font-mono text-xs text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground h-8 px-2 font-mono text-xs"
                   onClick={() => onToggleMenu("speed")}
                   title="Playback speed"
                 >
                   {playbackRate}x
                 </Button>
                 {activeMenu === "speed" && (
-                  <div className="absolute right-0 bottom-full z-40 mb-2 w-28 rounded-xl border bg-popover p-1 shadow-xl">
+                  <div className="bg-popover absolute right-0 bottom-full z-40 mb-2 w-28 rounded-xl border p-1 shadow-xl">
                     {PLAYBACK_RATES.map((rate) => (
                       <button
                         key={rate}
                         type="button"
                         onClick={() => onSelectPlaybackRate(rate)}
-                        className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs text-popover-foreground transition-colors hover:bg-accent"
+                        className="text-popover-foreground hover:bg-accent flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-colors"
                       >
                         <span className="font-mono">{rate}x</span>
                         {playbackRate === rate && (
-                          <Check className="h-3.5 w-3.5 text-primary" />
+                          <Check className="text-primary h-3.5 w-3.5" />
                         )}
                       </button>
                     ))}

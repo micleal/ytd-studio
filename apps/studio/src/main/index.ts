@@ -1,3 +1,6 @@
+import type { OpenDialogOptions } from "electron";
+
+import { Effect, Layer, ManagedRuntime } from "effect";
 import {
   app,
   BrowserWindow,
@@ -6,15 +9,15 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   protocol,
   screen,
   shell,
   Tray,
 } from "electron";
-import type { OpenDialogOptions } from "electron";
 import { existsSync } from "fs";
 import path, { basename, join, resolve } from "path";
-import { Effect, Layer, ManagedRuntime } from "effect";
+
 import {
   MEDIA_PROTOCOL,
   PLAYER_MEDIA_DIALOG_EXTENSIONS,
@@ -35,6 +38,7 @@ import type {
   TaskbarProgressMode,
 } from "@ytd/shared";
 import {
+  MediaLibraryService,
   PlaylistService,
   buildPlayerMediaState as buildSharedPlayerMediaState,
   buildSidecarSubtitleTrack,
@@ -42,43 +46,58 @@ import {
   discoverSubtitlesForVideo,
   extractWebVttContent,
   getMediaFileFromArgs,
+  makeMediaLibraryServiceLive,
   makePlaylistServiceLive,
   normalizeMediaPath,
   readEmbeddedMediaMetadata,
   resolvePlayerMediaState as resolveSharedPlayerMediaState,
 } from "@ytd/shared/node";
-import { HistoryService, HistoryServiceLive } from "./history";
-import { readLyricsForAudio } from "./lyrics";
-import {
-  getDefaultSettings,
-  SettingsService,
-  SettingsServiceLive,
-} from "./settings";
-import {
-  loadQueueProgress,
-  loadSavedQueue,
-  saveQueueProgress,
-  saveSavedQueue,
-} from "./saved-queue";
-import { TrayDownloadsStore } from "./tray-store";
-import { startRemoteServer } from "./remote-server";
-import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 import {
   metadataEditorTitle,
   readEditableMetadata,
   saveEditableMetadata,
 } from "@ytd/shared/node";
 
+import type { QueueProgressSnapshot } from "./saved-queue";
+
 import { env } from "../../env";
+import { BrowserCookiesServiceLive } from "./browserCookies";
+import { HistoryService, HistoryServiceLive } from "./history";
+import { LyricsServiceLive, readLyricsForAudio } from "./lyrics";
+import { RemoteServerServiceLive, startRemoteServer } from "./remote-server";
+import { SavedQueueService, SavedQueueServiceLive } from "./saved-queue";
+import {
+  getDefaultSettings,
+  SettingsService,
+  SettingsServiceLive,
+} from "./settings";
+import { makeTrayStoreServiceLive, TrayDownloadsStore } from "./tray-store";
+import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 
 const PlaylistServiceLive = makePlaylistServiceLive(() =>
-  join(app.getPath("appData"), "YTD Player", "playlists"),
+  join(app.getPath("userData"), "playlists"),
 );
+
+const MediaLibraryServiceLive = makeMediaLibraryServiceLive({
+  getDefaultFolders: () => [
+    app.getPath("videos"),
+    app.getPath("music"),
+    app.getPath("pictures"),
+    app.getPath("downloads"),
+  ],
+  getConfigFile: () => join(app.getPath("userData"), "media-folders.json"),
+});
 
 const AppLayer = Layer.mergeAll(
   SettingsServiceLive,
   HistoryServiceLive,
+  SavedQueueServiceLive,
+  BrowserCookiesServiceLive,
+  LyricsServiceLive,
+  RemoteServerServiceLive,
+  makeTrayStoreServiceLive(),
   PlaylistServiceLive,
+  MediaLibraryServiceLive,
   YtDlpServiceLive.pipe(Layer.provide(SettingsServiceLive)),
 );
 
@@ -398,7 +417,7 @@ function createTrayWindow(): BrowserWindow {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -592,6 +611,16 @@ function attachWindowStateListeners(win: BrowserWindow): void {
 }
 const iconPath = resolveAppIconPath();
 
+const TITLEBAR_HEIGHT = 36;
+
+function getTitleBarOverlayOptions(): Electron.TitleBarOverlayOptions {
+  return {
+    color: "#00000000",
+    symbolColor: nativeTheme.shouldUseDarkColors ? "#fafafa" : "#09090b",
+    height: TITLEBAR_HEIGHT,
+  };
+}
+
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1080,
@@ -602,7 +631,7 @@ function createMainWindow(): void {
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+      : { titleBarOverlay: getTitleBarOverlayOptions() }),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: APP_TITLE,
@@ -610,7 +639,7 @@ function createMainWindow(): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -700,7 +729,7 @@ function createAboutWindow(): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -762,7 +791,7 @@ function createSettingsWindow(): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -824,7 +853,7 @@ function openMetadataWindow(filePath: string): void {
       : {}),
     title: metadataEditorTitle(metadataFilePath),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -970,7 +999,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
-      : {}),
+      : { titleBarOverlay: getTitleBarOverlayOptions() }),
     autoHideMenuBar: true,
     backgroundColor: "#09090b",
     title: nextMedia?.title
@@ -980,7 +1009,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       ? { icon: tintDevIcon(nativeImage.createFromPath(iconPath)) }
       : {}),
     webPreferences: {
-      preload: join(__dirname, "../preload/index.js"),
+      preload: join(__dirname, "../preload/index.mjs"),
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -1017,7 +1046,7 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
       appId: PLAYER_APP_ID,
       ...(playerIcoPath ? { appIconPath: playerIcoPath } : {}),
       relaunchCommand,
-      relaunchDisplayName: IS_DEV ? "YTD Player [DEV]" : "YTD Player",
+      relaunchDisplayName: IS_DEV ? "YTD Studio [DEV]" : "YTD Studio",
     });
   }
 
@@ -1118,6 +1147,11 @@ function startDownloadFromMain(
       );
     }),
   );
+}
+
+function applyLoginItem(openAtLogin: boolean, args?: string[]) {
+  if (process.platform !== "win32" || !app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin, path: process.execPath, args });
 }
 
 function registerIpcHandlers(): void {
@@ -1228,6 +1262,26 @@ function registerIpcHandlers(): void {
             ? 2
             : Math.min(1, Math.max(0, progress));
       win.setProgressBar(clampedProgress, { mode });
+    },
+  );
+
+  ipcMain.handle(
+    "window:set-title-bar-overlay",
+    (event, options: { color?: string; symbolColor?: string }) => {
+      if (process.platform === "darwin") return;
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (
+        !win ||
+        win.isDestroyed() ||
+        typeof win.setTitleBarOverlay !== "function"
+      ) {
+        return;
+      }
+      win.setTitleBarOverlay({
+        color: options.color ?? "#00000000",
+        ...(options.symbolColor ? { symbolColor: options.symbolColor } : {}),
+        height: TITLEBAR_HEIGHT,
+      });
     },
   );
 
@@ -1639,6 +1693,50 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle("library:get-folders", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        return yield* svc.getFolders;
+      }),
+    ),
+  );
+
+  ipcMain.handle("library:add-folder", (_event, folderPath: string) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        return yield* svc.addFolder(folderPath);
+      }),
+    ),
+  );
+
+  ipcMain.handle("library:remove-folder", (_event, folderPath: string) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        return yield* svc.removeFolder(folderPath);
+      }),
+    ),
+  );
+
+  ipcMain.handle("library:scan", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const svc = yield* MediaLibraryService;
+        const items = yield* svc.scan;
+        return items.map((item) => {
+          if (item.kind !== "image" || item.storage === "cloud") return item;
+          allowedMediaPaths.add(normalizeMediaPath(item.filepath));
+          return {
+            ...item,
+            previewUrl: `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`,
+          };
+        });
+      }),
+    ),
+  );
+
   ipcMain.handle("settings:get", () =>
     runtime.runPromise(
       Effect.gen(function* () {
@@ -1665,11 +1763,10 @@ function registerIpcHandlers(): void {
       startMinimizedToTray = updated.startMinimizedToTray;
       launchAtStartup = updated.launchAtStartup;
       if (process.platform === "win32" && app.isPackaged) {
-        app.setLoginItemSettings({
-          openAtLogin: launchAtStartup,
-          path: process.execPath,
-          args: [path.join(process.argv[1] ?? "")],
-        });
+        applyLoginItem(
+          launchAtStartup,
+          process.argv[1] ? [path.join(process.argv[1])] : [],
+        );
       }
       broadcastSettingsChanged(updated);
       return updated;
@@ -1687,7 +1784,7 @@ function registerIpcHandlers(): void {
     startMinimizedToTray = updated.startMinimizedToTray;
     launchAtStartup = updated.launchAtStartup;
     if (process.platform === "win32" && app.isPackaged) {
-      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+      applyLoginItem(launchAtStartup);
     }
     broadcastSettingsChanged(updated);
     return updated;
@@ -1733,18 +1830,42 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle("saved-queue:get", () => loadSavedQueue());
-  ipcMain.handle("saved-queue:save", (_event, items: DownloadItem[]) => {
-    saveSavedQueue(items);
-    if (trayWindow && !trayWindow.isDestroyed()) {
-      trayWindow.webContents.send("saved-queue:updated", items);
-    }
-  });
-  ipcMain.handle("download-queue-progress:get", () => loadQueueProgress());
+  ipcMain.handle("saved-queue:get", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const savedQueue = yield* SavedQueueService;
+        return yield* savedQueue.get;
+      }),
+    ),
+  );
+  ipcMain.handle("saved-queue:save", (_event, items: DownloadItem[]) =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const savedQueue = yield* SavedQueueService;
+        yield* savedQueue.save(items);
+        if (trayWindow && !trayWindow.isDestroyed()) {
+          trayWindow.webContents.send("saved-queue:updated", items);
+        }
+      }),
+    ),
+  );
+  ipcMain.handle("download-queue-progress:get", () =>
+    runtime.runPromise(
+      Effect.gen(function* () {
+        const savedQueue = yield* SavedQueueService;
+        return yield* savedQueue.getProgress;
+      }),
+    ),
+  );
   ipcMain.handle(
     "download-queue-progress:save",
-    (_event, snapshot: Parameters<typeof saveQueueProgress>[0]) =>
-      saveQueueProgress(snapshot),
+    (_event, snapshot: QueueProgressSnapshot) =>
+      runtime.runPromise(
+        Effect.gen(function* () {
+          const savedQueue = yield* SavedQueueService;
+          yield* savedQueue.saveProgress(snapshot);
+        }),
+      ),
   );
 
   ipcMain.handle("system:check-binaries", () =>
@@ -1877,7 +1998,7 @@ async function hydrateMainState(): Promise<void> {
     startMinimizedToTray = settings.startMinimizedToTray;
     launchAtStartup = settings.launchAtStartup;
     if (process.platform === "win32" && app.isPackaged) {
-      app.setLoginItemSettings({ openAtLogin: launchAtStartup });
+      applyLoginItem(launchAtStartup);
     }
     if (history.length > 0) {
       trayStore.initFromHistory(history);

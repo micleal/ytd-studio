@@ -84,13 +84,13 @@ Paths under `renderer/` are relative to the app root. Adjust them here if the la
 
 This codebase uses `effect` for business logic, API calls, services, and `ManagedRuntime`. Use `@effect/atom-react` as the primary bridge between Effect workflows and React UI.
 
-| State type | Tool | Rule |
-| --- | --- | --- |
-| Async data, services, and domain state | `@effect/atom-react` | **Default choice.** Anything backed by an `Effect`, `Stream`, `Layer`, or `ManagedRuntime` uses atoms (`runtime.atom`, `runtime.fn`, `Atom.family`), never manual `useEffect` + `runPromise` glue. |
-| Shared client and cross-component UI state | `@effect/atom-react` | Use synchronous `Atom.make` for shared UI state (active filters, selected IDs, sidebar open state) so derived atoms can combine UI state with Effect workflows. |
-| Ephemeral local component state | `useState` / `useReducer` | Keep strictly local, transient state (text inputs before submit, hover states, local modal toggles) inside the component. |
-| Static dependency and subtree overrides | React Context / `RegistryProvider` | Use `RegistryProvider` to scope or override atom runtimes and layers in subtrees or tests. Never use `useContext` for reactive state updates. |
-| Jotai / Zustand | Do not use | Redundant in an Effect-native stack. Migrate existing stores to `@effect/atom-react` when you touch those modules. |
+| State type                                 | Tool                               | Rule                                                                                                                                                                                               |
+| ------------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Async data, services, and domain state     | `@effect/atom-react`               | **Default choice.** Anything backed by an `Effect`, `Stream`, `Layer`, or `ManagedRuntime` uses atoms (`runtime.atom`, `runtime.fn`, `Atom.family`), never manual `useEffect` + `runPromise` glue. |
+| Shared client and cross-component UI state | `@effect/atom-react`               | Use synchronous `Atom.make` for shared UI state (active filters, selected IDs, sidebar open state) so derived atoms can combine UI state with Effect workflows.                                    |
+| Ephemeral local component state            | `useState` / `useReducer`          | Keep strictly local, transient state (text inputs before submit, hover states, local modal toggles) inside the component.                                                                          |
+| Static dependency and subtree overrides    | React Context / `RegistryProvider` | Use `RegistryProvider` to scope or override atom runtimes and layers in subtrees or tests. Never use `useContext` for reactive state updates.                                                      |
+| Jotai / Zustand                            | Do not use                         | Redundant in an Effect-native stack. Migrate existing stores to `@effect/atom-react` when you touch those modules.                                                                                 |
 
 - **Bind to the client runtime.** Define atoms on the application's shared runtime (`const runtimeAtom = Atom.runtime(AppLive)`) so every Effect service is available without manual `runPromise` calls.
 - **Never run effects in `useEffect`.** Do not call `Effect.runPromise` or `runtime.runPromise` inside a `useEffect` to fetch or sync data. Use `runtimeAtom.atom(...)` for queries and `runtimeAtom.fn(...)` for mutations.

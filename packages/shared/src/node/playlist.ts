@@ -1,8 +1,20 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "fs";
-import { join, resolve } from "path";
 import { Context, Effect, Layer, Schema } from "effect";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+
 import { PlaylistWriteError } from "../errors";
-import { PlayerMediaPlaylistSchema, type PlayerMediaPlaylist } from "../schemas";
+import {
+  PlayerMediaPlaylistSchema,
+  type PlayerMediaPlaylist,
+} from "../schemas";
 
 const decodePlaylist = Schema.decodeUnknownSync(PlayerMediaPlaylistSchema);
 
@@ -16,15 +28,38 @@ function getPlaylistFilePath(playlistsDir: string, id: string): string {
   return join(playlistsDir, `${safeId}.json`);
 }
 
-function writePlaylistToDisk(playlistsDir: string, playlist: PlayerMediaPlaylist): void {
+function withHealthStatus(playlist: PlayerMediaPlaylist): PlayerMediaPlaylist {
+  return {
+    ...playlist,
+    medias: playlist.medias.map((media) => ({
+      ...media,
+      missing: !existsSync(media.filepath),
+    })),
+  };
+}
+
+function writePlaylistToDisk(
+  playlistsDir: string,
+  playlist: PlayerMediaPlaylist,
+): void {
   if (!existsSync(playlistsDir)) {
     mkdirSync(playlistsDir, { recursive: true });
   }
-  writeFileSync(
-    getPlaylistFilePath(playlistsDir, playlist.id),
-    JSON.stringify(playlist, null, 2),
-    "utf-8",
-  );
+  const targetPath = getPlaylistFilePath(playlistsDir, playlist.id);
+  const tempPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    writeFileSync(tempPath, JSON.stringify(playlist, null, 2), "utf-8");
+    renameSync(tempPath, targetPath);
+  } catch (error) {
+    if (existsSync(tempPath)) {
+      try {
+        unlinkSync(tempPath);
+      } catch {
+        // Ignore temp cleanup failures
+      }
+    }
+    throw error;
+  }
 }
 
 function makeLoadPlaylistsEffect(
@@ -43,9 +78,12 @@ function makeLoadPlaylistsEffect(
           continue;
         }
         try {
-          const raw = readFileSync(join(playlistsDir, entry.name), "utf-8").replace(/^\uFEFF/, "");
+          const raw = readFileSync(
+            join(playlistsDir, entry.name),
+            "utf-8",
+          ).replace(/^\uFEFF/, "");
           const parsed = JSON.parse(raw);
-          playlists.push(decodePlaylist(parsed));
+          playlists.push(withHealthStatus(decodePlaylist(parsed)));
         } catch {
           // Skip malformed playlist files without discarding valid ones
         }
@@ -61,7 +99,9 @@ export class PlaylistService extends Context.Service<
   PlaylistService,
   {
     readonly getAll: Effect.Effect<readonly PlayerMediaPlaylist[]>;
-    readonly getByMedia: (filePath: string) => Effect.Effect<PlayerMediaPlaylist | null>;
+    readonly getByMedia: (
+      filePath: string,
+    ) => Effect.Effect<PlayerMediaPlaylist | null>;
     readonly save: (
       playlist: PlayerMediaPlaylist,
     ) => Effect.Effect<PlayerMediaPlaylist, PlaylistWriteError>;
@@ -79,7 +119,9 @@ export function makePlaylistServiceLive(getPlaylistsDir: () => string) {
         const target = normalizeMediaPath(filePath);
         return (
           playlists.find((playlist) =>
-            playlist.medias.some((media) => normalizeMediaPath(media.filepath) === target),
+            playlist.medias.some(
+              (media) => normalizeMediaPath(media.filepath) === target,
+            ),
           ) ?? null
         );
       }),
@@ -89,13 +131,13 @@ export function makePlaylistServiceLive(getPlaylistsDir: () => string) {
           const decoded = decodePlaylist({
             ...playlist,
             label: playlist.label.trim() || "Untitled Playlist",
-            medias: playlist.medias.map((media) => ({
+            medias: playlist.medias.map(({ missing: _missing, ...media }) => ({
               ...media,
               filepath: resolve(media.filepath),
             })),
           });
           writePlaylistToDisk(getPlaylistsDir(), decoded);
-          return decoded;
+          return withHealthStatus(decoded);
         },
         catch: (cause) =>
           new PlaylistWriteError({
