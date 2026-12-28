@@ -1,11 +1,13 @@
 import { Context, Effect, Layer } from "effect";
 import { execFile } from "node:child_process";
 import {
+  type FSWatcher,
   existsSync,
   mkdirSync,
   readFileSync,
   renameSync,
   unlinkSync,
+  watch,
   writeFileSync,
 } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
@@ -43,7 +45,8 @@ const IMAGE_EXTENSIONS = new Set([
 ]);
 
 const MAX_SCAN_DEPTH = 4;
-const MAX_SCAN_ITEMS = 5000;
+const MAX_SCAN_ITEMS_PER_FOLDER = 5000;
+const WATCH_DEBOUNCE_MS = 500;
 
 function normalizeFolderKey(folderPath: string): string {
   return resolve(folderPath).toLowerCase();
@@ -177,9 +180,11 @@ async function scanFolder(
   items: MediaLibraryItem[],
   seenFiles: Set<string>,
   cloudFiles: Set<string>,
+  folderState: { count: number },
   depth = 0,
 ): Promise<void> {
-  if (depth > MAX_SCAN_DEPTH || items.length >= MAX_SCAN_ITEMS) return;
+  if (depth > MAX_SCAN_DEPTH || folderState.count >= MAX_SCAN_ITEMS_PER_FOLDER)
+    return;
   let entries;
   try {
     entries = await readdir(rootDir, { withFileTypes: true });
@@ -188,10 +193,17 @@ async function scanFolder(
   }
 
   for (const entry of entries) {
-    if (items.length >= MAX_SCAN_ITEMS) return;
+    if (folderState.count >= MAX_SCAN_ITEMS_PER_FOLDER) return;
     const fullPath = join(rootDir, entry.name);
     if (entry.isDirectory()) {
-      await scanFolder(fullPath, items, seenFiles, cloudFiles, depth + 1);
+      await scanFolder(
+        fullPath,
+        items,
+        seenFiles,
+        cloudFiles,
+        folderState,
+        depth + 1,
+      );
       continue;
     }
     if (!entry.isFile()) continue;
@@ -214,6 +226,7 @@ async function scanFolder(
         mtimeMs: stats.mtimeMs,
         storage: cloudFiles.has(key) ? "cloud" : "local",
       });
+      folderState.count += 1;
     } catch {
       // Skip files that vanish or cannot be stat'd during scan
     }
@@ -230,7 +243,10 @@ export class MediaLibraryService extends Context.Service<
     readonly removeFolder: (
       folderPath: string,
     ) => Effect.Effect<readonly MediaLibraryFolder[]>;
-    readonly scan: Effect.Effect<readonly MediaLibraryItem[]>;
+    readonly scan: (options?: {
+      readonly skipCloudCheck?: boolean;
+    }) => Effect.Effect<readonly MediaLibraryItem[]>;
+    readonly watch: (onChange: () => void) => Effect.Effect<() => void>;
   }
 >()("MediaLibraryService") {}
 
@@ -238,6 +254,78 @@ export function makeMediaLibraryServiceLive(options: {
   readonly getDefaultFolders: () => readonly string[];
   readonly getConfigFile: () => string;
 }) {
+  const activeWatchers = new Map<string, FSWatcher>();
+  const listeners = new Set<() => void>();
+  let cachedCloudFiles: Set<string> | null = null;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const isRelevantWatchEvent = (filename: string | Buffer | null): boolean => {
+    if (!filename) return true;
+    const name = typeof filename === "string" ? filename : filename.toString();
+    const ext = extname(name).toLowerCase();
+    // Keep extensionless events (folders) and media files; ignore temp files (.part, .ytdl, etc.)
+    return ext === "" || classifyMediaKind(name) !== null;
+  };
+
+  const notifyChange = () => {
+    if (listeners.size === 0) return;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      for (const listener of listeners) {
+        listener();
+      }
+    }, WATCH_DEBOUNCE_MS);
+  };
+
+  const syncWatchers = (folders: readonly MediaLibraryFolder[]) => {
+    if (listeners.size === 0) return;
+
+    const desired = new Set<string>();
+    for (const folder of folders) {
+      if (!folder.exists) continue;
+      const key = normalizeFolderKey(folder.path);
+      desired.add(key);
+      if (activeWatchers.has(key)) continue;
+      try {
+        const watcher = watch(
+          folder.path,
+          { recursive: true },
+          (_eventType, filename) => {
+            if (isRelevantWatchEvent(filename)) {
+              notifyChange();
+            }
+          },
+        );
+        watcher.on("error", () => {
+          watcher.close();
+          activeWatchers.delete(key);
+        });
+        activeWatchers.set(key, watcher);
+      } catch {
+        // Ignore folders that cannot be watched on this platform/filesystem
+      }
+    }
+
+    for (const [key, watcher] of activeWatchers) {
+      if (!desired.has(key)) {
+        watcher.close();
+        activeWatchers.delete(key);
+      }
+    }
+  };
+
+  const stopAllWatchers = () => {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    for (const watcher of activeWatchers.values()) {
+      watcher.close();
+    }
+    activeWatchers.clear();
+  };
+
   const getFoldersEffect = Effect.sync(() =>
     collectFolders(
       options.getDefaultFolders(),
@@ -262,7 +350,9 @@ export function makeMediaLibraryServiceLive(options: {
         if (!alreadyPresent) {
           writeExtraFolders(configFile, next);
         }
-        return collectFolders(defaults, next);
+        const folders = collectFolders(defaults, next);
+        syncWatchers(folders);
+        return folders;
       }),
     removeFolder: (folderPath) =>
       Effect.sync(() => {
@@ -276,21 +366,46 @@ export function makeMediaLibraryServiceLive(options: {
         if (next.length !== current.length) {
           writeExtraFolders(configFile, next);
         }
-        return collectFolders(defaults, next);
+        const folders = collectFolders(defaults, next);
+        syncWatchers(folders);
+        return folders;
       }),
-    scan: Effect.promise(async () => {
-      const folders = collectFolders(
-        options.getDefaultFolders(),
-        readExtraFolders(options.getConfigFile()),
-      );
-      const existingPaths = folders.filter((f) => f.exists).map((f) => f.path);
-      const cloudFiles = await detectCloudOnlyFiles(existingPaths);
-      const items: MediaLibraryItem[] = [];
-      const seenFiles = new Set<string>();
-      for (const folderPath of existingPaths) {
-        await scanFolder(folderPath, items, seenFiles, cloudFiles);
-      }
-      return items;
-    }),
+    scan: (scanOptions) =>
+      Effect.promise(async () => {
+        const folders = collectFolders(
+          options.getDefaultFolders(),
+          readExtraFolders(options.getConfigFile()),
+        );
+        const existingPaths = folders.filter((f) => f.exists).map((f) => f.path);
+        const cloudFiles =
+          scanOptions?.skipCloudCheck && cachedCloudFiles !== null
+            ? cachedCloudFiles
+            : await detectCloudOnlyFiles(existingPaths);
+        cachedCloudFiles = cloudFiles;
+        const items: MediaLibraryItem[] = [];
+        const seenFiles = new Set<string>();
+        for (const folderPath of existingPaths) {
+          await scanFolder(folderPath, items, seenFiles, cloudFiles, {
+            count: 0,
+          });
+        }
+        return items;
+      }),
+    watch: (onChange) =>
+      Effect.sync(() => {
+        listeners.add(onChange);
+        syncWatchers(
+          collectFolders(
+            options.getDefaultFolders(),
+            readExtraFolders(options.getConfigFile()),
+          ),
+        );
+        return () => {
+          listeners.delete(onChange);
+          if (listeners.size === 0) {
+            stopAllWatchers();
+          }
+        };
+      }),
   });
 }

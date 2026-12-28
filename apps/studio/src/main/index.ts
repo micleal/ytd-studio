@@ -1738,22 +1738,43 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle("library:scan", () =>
-    runtime.runPromise(
+  ipcMain.handle(
+    "library:scan",
+    (_event, options?: { skipCloudCheck?: boolean }) =>
+      runtime.runPromise(
+        Effect.gen(function* () {
+          const svc = yield* MediaLibraryService;
+          const items = yield* svc.scan(options);
+          return items.map((item) => {
+            if (item.kind !== "image" || item.storage === "cloud") return item;
+            allowedMediaPaths.add(normalizeMediaPath(item.filepath));
+            return {
+              ...item,
+              previewUrl: `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`,
+            };
+          });
+        }),
+      ),
+  );
+
+  void runtime
+    .runPromise(
       Effect.gen(function* () {
         const svc = yield* MediaLibraryService;
-        const items = yield* svc.scan;
-        return items.map((item) => {
-          if (item.kind !== "image" || item.storage === "cloud") return item;
-          allowedMediaPaths.add(normalizeMediaPath(item.filepath));
-          return {
-            ...item,
-            previewUrl: `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`,
-          };
+        return yield* svc.watch(() => {
+          for (const win of BrowserWindow.getAllWindows()) {
+            if (!win.isDestroyed()) {
+              win.webContents.send("library:changed");
+            }
+          }
         });
       }),
-    ),
-  );
+    )
+    .then((stopWatching) => {
+      app.once("before-quit", () => {
+        stopWatching();
+      });
+    });
 
   ipcMain.handle("settings:get", () =>
     runtime.runPromise(

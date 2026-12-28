@@ -271,8 +271,18 @@ const api = {
     ipcRenderer.invoke("library:add-folder", folderPath),
   removeLibraryFolder: (folderPath: string): Promise<MediaLibraryFolder[]> =>
     ipcRenderer.invoke("library:remove-folder", folderPath),
-  scanLibrary: (): Promise<MediaLibraryItem[]> =>
-    ipcRenderer.invoke("library:scan"),
+  scanLibrary: (options?: {
+    skipCloudCheck?: boolean;
+  }): Promise<MediaLibraryItem[]> => ipcRenderer.invoke("library:scan", options),
+  onLibraryChanged: (callback: () => void): (() => void) => {
+    const listener = () => {
+      callback();
+    };
+    ipcRenderer.on("library:changed", listener);
+    return () => {
+      ipcRenderer.removeListener("library:changed", listener);
+    };
+  },
 
   getTrayDownloads: (): Promise<DownloadItem[]> =>
     ipcRenderer.invoke("tray:get-downloads"),

@@ -25,7 +25,7 @@ import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 import { Input } from "@ytd/ui/components/input";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
-import { Spinner } from "@ytd/ui/components/spinner";
+import { Skeleton } from "@ytd/ui/components/skeleton";
 
 interface LibraryViewProps {
   onBack: () => void;
@@ -101,6 +101,58 @@ function MediaThumbnail({
   );
 }
 
+function LibrarySkeleton({ viewMode }: { viewMode: ViewMode }) {
+  const placeholders = Array.from({ length: 10 }, (_, index) => index);
+
+  if (viewMode === "list") {
+    return (
+      <div
+        aria-label="Scanning media folders"
+        className="bg-card divide-y overflow-hidden rounded-xl border"
+      >
+        {placeholders.map((key) => (
+          <div key={key} className="flex items-center gap-3 px-3 py-2.5">
+            <Skeleton className="h-10 w-16 shrink-0 rounded-md" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-3 w-3/5" />
+            </div>
+            <Skeleton className="hidden h-5 w-12 rounded-full sm:block" />
+            <Skeleton className="hidden h-3.5 w-16 sm:block" />
+            <div className="flex shrink-0 items-center gap-1">
+              <Skeleton className="h-7 w-7 rounded-md" />
+              <Skeleton className="h-7 w-7 rounded-md" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-label="Scanning media folders"
+      className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+    >
+      {placeholders.map((key) => (
+        <div
+          key={key}
+          className="bg-card flex flex-col overflow-hidden rounded-xl border"
+        >
+          <Skeleton className="aspect-16/10 w-full rounded-none" />
+          <div className="flex items-start justify-between gap-2 p-2.5">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-4/5" />
+              <Skeleton className="h-3 w-3/5" />
+            </div>
+            <Skeleton className="h-6 w-6 shrink-0 rounded-md" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LibraryView({ onBack }: LibraryViewProps) {
   const [folders, setFolders] = useState<MediaLibraryFolder[]>([]);
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
@@ -110,12 +162,12 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { skipCloudCheck?: boolean }) => {
     setLoading(true);
     try {
       const [nextFolders, nextItems] = await Promise.all([
         window.api.getLibraryFolders(),
-        window.api.scanLibrary(),
+        window.api.scanLibrary(options),
       ]);
       setFolders(nextFolders);
       setItems(nextItems);
@@ -126,6 +178,9 @@ export function LibraryView({ onBack }: LibraryViewProps) {
 
   useEffect(() => {
     void refresh();
+    return window.api.onLibraryChanged(() => {
+      void refresh({ skipCloudCheck: true });
+    });
   }, [refresh]);
 
   const handleAddFolder = async () => {
@@ -336,10 +391,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
       <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto h-full max-w-6xl px-6 py-6">
           {loading && items.length === 0 ? (
-            <div className="text-muted-foreground flex flex-1 flex-col items-center gap-1 py-16 text-center text-sm">
-              <Spinner className="size-8" />
-              <span>Scanning media folders...</span>
-            </div>
+            <LibrarySkeleton viewMode={viewMode} />
           ) : filteredItems.length === 0 ? (
             <div className="text-muted-foreground py-16 text-center text-sm">
               No media files found matching the current filter.
