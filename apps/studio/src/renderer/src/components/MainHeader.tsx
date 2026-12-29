@@ -18,7 +18,7 @@ export function MainHeader({
   onOpenSettings,
 }: MainHeaderProps) {
   return (
-    <header className="bg-background/85 z-20 shrink-0 border-b backdrop-blur-md">
+    <header className="bg-background/85 z-20 shrink-0 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
         <div className="flex items-center gap-2.5">
           <div

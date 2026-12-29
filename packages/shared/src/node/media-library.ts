@@ -46,7 +46,15 @@ const IMAGE_EXTENSIONS = new Set([
 
 const MAX_SCAN_DEPTH = 4;
 const MAX_SCAN_ITEMS_PER_FOLDER = 5000;
+const DIR_CONCURRENCY = 16;
+const STAT_CONCURRENCY = 64;
 const WATCH_DEBOUNCE_MS = 500;
+
+const ALL_MEDIA_EXTENSIONS = new Set([
+  ...AUDIO_EXTENSIONS,
+  ...IMAGE_EXTENSIONS,
+  ...PLAYER_FILE_EXTENSIONS,
+]);
 
 function normalizeFolderKey(folderPath: string): string {
   return resolve(folderPath).toLowerCase();
@@ -135,19 +143,44 @@ const CLOUD_ATTRIBUTE_MASK = 0x441000;
 
 function detectCloudOnlyFiles(folders: readonly string[]): Promise<Set<string>> {
   const cloudFiles = new Set<string>();
-  if (folders.length === 0) return Promise.resolve(cloudFiles);
+  if (process.platform !== "win32" || folders.length === 0) {
+    return Promise.resolve(cloudFiles);
+  }
 
-  const escaped = folders.map((f) => `'${f.replace(/'/g, "''")}'`).join(",");
+  const escapedRoots = folders
+    .map((f) => `'${f.replace(/'/g, "''")}'`)
+    .join(",");
+  const escapedExts = [...ALL_MEDIA_EXTENSIONS]
+    .map((ext) => `'${ext}'`)
+    .join(",");
+  // Avoid PowerShell's Get-ChildItem pipeline overhead on large OneDrive folders
   const script = [
     `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`,
     `$mask = ${CLOUD_ATTRIBUTE_MASK}`,
-    `foreach ($root in @(${escaped})) {`,
-    `  if (Test-Path -LiteralPath $root) {`,
-    `    Get-ChildItem -LiteralPath $root -File -Recurse -Depth ${MAX_SCAN_DEPTH} -ErrorAction SilentlyContinue |`,
-    `      Where-Object { (([int]$_.Attributes) -band $mask) -ne 0 } |`,
-    `      ForEach-Object { $_.FullName }`,
+    `$exts = [System.Collections.Generic.HashSet[string]]::new([string[]]@(${escapedExts}), [System.StringComparer]::OrdinalIgnoreCase)`,
+    `$stack = [System.Collections.Generic.Stack[object]]::new()`,
+    `$sb = [System.Text.StringBuilder]::new()`,
+    `foreach ($root in @(${escapedRoots})) {`,
+    `  if ([System.IO.Directory]::Exists($root)) {`,
+    `    $stack.Push([pscustomobject]@{ Path = $root; Depth = 0 })`,
     `  }`,
     `}`,
+    `while ($stack.Count -gt 0) {`,
+    `  $item = $stack.Pop()`,
+    `  $di = [System.IO.DirectoryInfo]::new($item.Path)`,
+    `  try {`,
+    `    foreach ($f in $di.EnumerateFileSystemInfos()) {`,
+    `      if (($f.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {`,
+    `        if ($item.Depth -lt ${MAX_SCAN_DEPTH}) {`,
+    `          $stack.Push([pscustomobject]@{ Path = $f.FullName; Depth = $item.Depth + 1 })`,
+    `        }`,
+    `      } elseif ($exts.Contains($f.Extension) -and (([int]$f.Attributes) -band $mask) -ne 0) {`,
+    `        [void]$sb.AppendLine($f.FullName)`,
+    `      }`,
+    `    }`,
+    `  } catch {}`,
+    `}`,
+    `[Console]::Write($sb.ToString())`,
   ].join("\n");
 
   return new Promise((resolvePromise) => {
@@ -175,62 +208,85 @@ function detectCloudOnlyFiles(folders: readonly string[]): Promise<Set<string>> 
   });
 }
 
-async function scanFolder(
-  rootDir: string,
-  items: MediaLibraryItem[],
-  seenFiles: Set<string>,
-  cloudFiles: Set<string>,
-  folderState: { count: number },
-  depth = 0,
-): Promise<void> {
-  if (depth > MAX_SCAN_DEPTH || folderState.count >= MAX_SCAN_ITEMS_PER_FOLDER)
-    return;
-  let entries;
-  try {
-    entries = await readdir(rootDir, { withFileTypes: true });
-  } catch {
-    return;
-  }
+async function scanFolder(rootDir: string): Promise<MediaLibraryItem[]> {
+  const items: MediaLibraryItem[] = [];
+  const queue: Array<{ dir: string; depth: number }> = [
+    { dir: rootDir, depth: 0 },
+  ];
 
-  for (const entry of entries) {
-    if (folderState.count >= MAX_SCAN_ITEMS_PER_FOLDER) return;
-    const fullPath = join(rootDir, entry.name);
-    if (entry.isDirectory()) {
-      await scanFolder(
-        fullPath,
-        items,
-        seenFiles,
-        cloudFiles,
-        folderState,
-        depth + 1,
+  while (queue.length > 0 && items.length < MAX_SCAN_ITEMS_PER_FOLDER) {
+    const batch = queue.splice(0, DIR_CONCURRENCY);
+    const readResults = await Promise.all(
+      batch.map(async ({ dir, depth }) => {
+        try {
+          const entries = await readdir(dir, { withFileTypes: true });
+          return { dir, depth, entries };
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    const candidates: Array<{
+      fullPath: string;
+      folder: string;
+      kind: MediaLibraryKind;
+    }> = [];
+
+    for (const result of readResults) {
+      if (!result) continue;
+      for (const entry of result.entries) {
+        const fullPath = join(result.dir, entry.name);
+        if (entry.isDirectory()) {
+          if (result.depth < MAX_SCAN_DEPTH) {
+            queue.push({ dir: fullPath, depth: result.depth + 1 });
+          }
+          continue;
+        }
+        if (!entry.isFile()) continue;
+
+        const kind = classifyMediaKind(fullPath);
+        if (!kind) continue;
+        candidates.push({ fullPath, folder: result.dir, kind });
+      }
+    }
+
+    for (
+      let i = 0;
+      i < candidates.length && items.length < MAX_SCAN_ITEMS_PER_FOLDER;
+      i += STAT_CONCURRENCY
+    ) {
+      const remaining = MAX_SCAN_ITEMS_PER_FOLDER - items.length;
+      const slice = candidates.slice(i, i + Math.min(STAT_CONCURRENCY, remaining));
+      const statResults = await Promise.all(
+        slice.map(async (candidate) => {
+          try {
+            const stats = await stat(candidate.fullPath);
+            return {
+              filepath: candidate.fullPath,
+              filename: basename(candidate.fullPath),
+              folder: candidate.folder,
+              kind: candidate.kind,
+              size: stats.size,
+              mtimeMs: stats.mtimeMs,
+              storage: "local" as const,
+            };
+          } catch {
+            // Skip files that vanish or cannot be stat'd during scan
+            return null;
+          }
+        }),
       );
-      continue;
-    }
-    if (!entry.isFile()) continue;
 
-    const kind = classifyMediaKind(fullPath);
-    if (!kind) continue;
-
-    const key = fullPath.toLowerCase();
-    if (seenFiles.has(key)) continue;
-    seenFiles.add(key);
-
-    try {
-      const stats = await stat(fullPath);
-      items.push({
-        filepath: fullPath,
-        filename: basename(fullPath),
-        folder: rootDir,
-        kind,
-        size: stats.size,
-        mtimeMs: stats.mtimeMs,
-        storage: cloudFiles.has(key) ? "cloud" : "local",
-      });
-      folderState.count += 1;
-    } catch {
-      // Skip files that vanish or cannot be stat'd during scan
+      for (const item of statResults) {
+        if (item && items.length < MAX_SCAN_ITEMS_PER_FOLDER) {
+          items.push(item);
+        }
+      }
     }
   }
+
+  return items;
 }
 
 export class MediaLibraryService extends Context.Service<
@@ -377,17 +433,31 @@ export function makeMediaLibraryServiceLive(options: {
           readExtraFolders(options.getConfigFile()),
         );
         const existingPaths = folders.filter((f) => f.exists).map((f) => f.path);
-        const cloudFiles =
+        const cloudFilesPromise =
           scanOptions?.skipCloudCheck && cachedCloudFiles !== null
-            ? cachedCloudFiles
-            : await detectCloudOnlyFiles(existingPaths);
+            ? Promise.resolve(cachedCloudFiles)
+            : detectCloudOnlyFiles(existingPaths);
+        const perFolderItemsPromise = Promise.all(
+          existingPaths.map((folderPath) => scanFolder(folderPath)),
+        );
+        const [cloudFiles, perFolderItems] = await Promise.all([
+          cloudFilesPromise,
+          perFolderItemsPromise,
+        ]);
         cachedCloudFiles = cloudFiles;
+
         const items: MediaLibraryItem[] = [];
         const seenFiles = new Set<string>();
-        for (const folderPath of existingPaths) {
-          await scanFolder(folderPath, items, seenFiles, cloudFiles, {
-            count: 0,
-          });
+        for (const folderItems of perFolderItems) {
+          for (const item of folderItems) {
+            const key = item.filepath.toLowerCase();
+            if (seenFiles.has(key)) continue;
+            seenFiles.add(key);
+            items.push({
+              ...item,
+              storage: cloudFiles.has(key) ? "cloud" : "local",
+            });
+          }
         }
         return items;
       }),

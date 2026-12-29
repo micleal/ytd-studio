@@ -638,6 +638,10 @@ function createMainWindow(): void {
     minWidth: 860,
     minHeight: 620,
     show: false,
+    windowStatePersistence: {
+      bounds: true,
+      displayMode: true,
+    },
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
@@ -1005,6 +1009,10 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     resizable: true,
     minimizable: true,
     maximizable: true,
+    windowStatePersistence: {
+      bounds: true,
+      displayMode: true,
+    },
     show: false,
     titleBarStyle: "hidden",
     ...(process.platform === "darwin"

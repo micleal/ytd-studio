@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ArrowLeft,
@@ -153,6 +153,8 @@ function LibrarySkeleton({ viewMode }: { viewMode: ViewMode }) {
   );
 }
 
+const RENDER_PAGE_SIZE = 120;
+
 export function LibraryView({ onBack }: LibraryViewProps) {
   const [folders, setFolders] = useState<MediaLibraryFolder[]>([]);
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
@@ -161,6 +163,8 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   const [storageFilter, setStorageFilter] = useState<StorageFilter>("all");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(RENDER_PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const refresh = useCallback(async (options?: { skipCloudCheck?: boolean }) => {
     setLoading(true);
@@ -177,7 +181,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh({ skipCloudCheck: true });
     return window.api.onLibraryChanged(() => {
       void refresh({ skipCloudCheck: true });
     });
@@ -232,6 +236,28 @@ export function LibraryView({ onBack }: LibraryViewProps) {
     });
   }, [items, filter, storageFilter, query]);
 
+  const visibleItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount],
+  );
+  const hasMore = visibleCount < filteredItems.length;
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const node = sentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => prev + RENDER_PAGE_SIZE);
+        }
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, visibleItems.length]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Toolbar */}
@@ -256,7 +282,10 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                 <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
                 <Input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setVisibleCount(RENDER_PAGE_SIZE);
+                  }}
                   placeholder="Search library..."
                   className="h-8 pl-8 text-xs"
                 />
@@ -319,7 +348,10 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   variant={filter === value ? "default" : "ghost"}
                   size="sm"
                   className="h-7 px-2.5 text-xs"
-                  onClick={() => setFilter(value)}
+                  onClick={() => {
+                    setFilter(value);
+                    setVisibleCount(RENDER_PAGE_SIZE);
+                  }}
                 >
                   {label}
                 </Button>
@@ -338,7 +370,10 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                       variant={storageFilter === value ? "secondary" : "ghost"}
                       size="sm"
                       className="h-6 px-2 text-[11px]"
-                      onClick={() => setStorageFilter(value)}
+                      onClick={() => {
+                        setStorageFilter(value);
+                        setVisibleCount(RENDER_PAGE_SIZE);
+                      }}
                     >
                       {value === "cloud" && (
                         <Cloud className="mr-1 h-3 w-3 text-sky-500" />
@@ -398,7 +433,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
             </div>
           ) : viewMode === "grid" ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {filteredItems.map((item) => (
+              {visibleItems.map((item) => (
                 <div
                   key={item.filepath}
                   className="group bg-card hover:border-primary/40 flex flex-col overflow-hidden rounded-xl border transition-colors"
@@ -462,7 +497,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
             </div>
           ) : (
             <div className="bg-card divide-y overflow-hidden rounded-xl border">
-              {filteredItems.map((item) => (
+              {visibleItems.map((item) => (
                 <div
                   key={item.filepath}
                   className="group hover:bg-muted/40 flex items-center gap-3 px-3 py-2.5 transition-colors"
@@ -518,6 +553,23 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {hasMore && (
+            <div
+              ref={sentinelRef}
+              className="flex justify-center pt-6 pb-2"
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setVisibleCount((prev) => prev + RENDER_PAGE_SIZE)
+                }
+              >
+                Load more ({filteredItems.length - visibleItems.length}{" "}
+                remaining)
+              </Button>
             </div>
           )}
         </div>

@@ -28,17 +28,17 @@ import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { Toaster, toast } from "@ytd/ui/components/toast";
 
+import { Composer } from "@/components/composer/Composer";
+import { DownloaderSavedQueue } from "@/components/composer/DownloaderSavedQueue";
+import { subtitleTrackKey } from "@/components/composer/MetadadaSubtitleLanguage";
+import { MetadataPreview } from "@/components/composer/MetadataPreview";
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
 import { DownloadsSection } from "@/components/download/DownloadsSection";
-import { ComposerMetadataPreview } from "@/components/downloader/ComposerMetadataPreview";
-import { DownloaderComposer } from "@/components/downloader/DownloaderComposer";
-import { DownloaderSavedQueue } from "@/components/downloader/DownloaderSavedQueue";
-import { subtitleTrackKey } from "@/components/downloader/MetadadaSubtitleLanguage";
 import { LibraryView } from "@/components/library/LibraryView";
 import { MainHeader } from "@/components/MainHeader";
-import { UpdateBanner } from "@/components/UpdateBanner";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { useSensitiveInfo } from "@/hooks/useHideSensitiveInfo";
 
 type DownloadTab =
@@ -754,13 +754,6 @@ export default function MainWindow() {
     await runAnalyze(cleanUrl);
   };
 
-  const handleBrowseOutputDir = async () => {
-    const dir = await window.api.selectDirectory();
-    if (dir) {
-      await handleSaveSettings({ outputDir: dir });
-    }
-  };
-
   const handleOpenMedia = async () => {
     const filePath = await window.api.pickPlayerMedia();
     if (filePath) {
@@ -1230,201 +1223,166 @@ export default function MainWindow() {
           <LibraryView onBack={() => setLibraryOpen(false)} />
         ) : (
           <ScrollArea className="min-h-0 flex-1">
-          <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
-            {/* Missing yt-dlp alert */}
-            {binaryStatus && !binaryStatus.ytDlpAvailable && (
-              <div className="border-destructive/40 bg-destructive/10 flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm">
-                <div className="flex items-center gap-3">
-                  <AlertTriangle className="text-destructive h-5 w-5 shrink-0" />
-                  <div>
-                    <p className="text-destructive font-medium">
-                      yt-dlp was not found on your system
-                    </p>
-                    <p className="text-muted-foreground text-xs">
-                      Install yt-dlp (e.g.{" "}
-                      <code className="font-mono">
-                        winget install yt-dlp.yt-dlp
-                      </code>
-                      ) or set its path in Settings.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSettingsOpen(true)}
-                >
-                  Configure
-                </Button>
-              </div>
-            )}
-
-            {/* Composer Card */}
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base">New Download</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <DownloaderComposer
-                  url={url}
-                  onUrlChange={(nextUrl) => {
-                    const trimmed = nextUrl.trim();
-                    setUrl(nextUrl);
-                    if (!trimmed) {
-                      analyzeRequestIdRef.current += 1;
-                      lastAnalyzedUrlRef.current = null;
-                      setAnalyzing(false);
-                      setAnalyzeError(null);
-                      setMetadata(null);
-                    } else if (trimmed !== lastAnalyzedUrlRef.current) {
-                      setAnalyzeError(null);
-                      if (metadata && trimmed !== metadata.webpageUrl)
-                        setMetadata(null);
-                    }
-                  }}
-                  onAnalyze={() => void handleAnalyze()}
-                  onPaste={() => void handlePaste()}
-                  analyzing={analyzing}
-                  canAnalyze={Boolean(binaryStatus?.ytDlpAvailable)}
-                  metadataHistory={metadataHistory}
-                  onSelectHistoryItem={handleSelectMetadataHistory}
-                  onDeleteHistoryItem={handleDeleteMetadataHistory}
-                  mode={mode}
-                  onModeChange={setMode}
-                  videoQuality={videoQuality}
-                  onVideoQualityChange={handleVideoQualityChange}
-                  videoFormat={videoFormat}
-                  onVideoFormatChange={setVideoFormat}
-                  audioFormat={audioFormat}
-                  onAudioFormatChange={setAudioFormat}
-                  audioQuality={audioQuality}
-                  onAudioQualityChange={setAudioQuality}
-                  embedThumbnail={embedThumbnail}
-                  onEmbedThumbnailChange={setEmbedThumbnail}
-                  embedMetadata={embedMetadata}
-                  onEmbedMetadataChange={setEmbedMetadata}
-                  embedSubtitles={embedSubtitles}
-                  onEmbedSubtitlesChange={setEmbedSubtitles}
-                  sponsorBlock={sponsorBlock}
-                  onSponsorBlockChange={setSponsorBlock}
-                  downloadPlaylist={downloadPlaylist}
-                  onDownloadPlaylistChange={(enabled) => {
-                    setDownloadPlaylist(enabled);
-                    const cleanUrl = url.trim();
-                    if (
-                      cleanUrl &&
-                      hasPlaylistSearchParam(cleanUrl) &&
-                      binaryStatus?.ytDlpAvailable &&
-                      isValidHttpUrl(cleanUrl)
-                    ) {
-                      void runAnalyze(cleanUrl, enabled);
-                    }
-                  }}
-                />
-
-                {/* Destination & Primary Action */}
-                <div className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleBrowseOutputDir}
-                      className="shrink-0"
-                    >
-                      <FolderOpen className="mr-1.5 h-4 w-4" />
-                      Save To
-                    </Button>
-                    <span
-                      className={cn(
-                        "text-muted-foreground truncate font-mono text-xs",
-                        isHidden && "blur-xs",
-                      )}
-                      title={settings.outputDir}
-                    >
-                      {outputDir || <Skeleton className="animate-bounce" />}
-                    </span>
-                  </div>
-                </div>
-
-                {analyzeError && (
-                  <p className="text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono text-xs">
-                    {analyzeError}
-                  </p>
-                )}
-
-                {/* Metadata Preview */}
-                {metadata && (
-                  <ComposerMetadataPreview
-                    metadata={metadata}
-                    onSave={saveCurrentToQueue}
-                    onDownload={async () => {
-                      const cleanUrl = url.trim();
-                      if (!cleanUrl || !settings.outputDir) return;
-                      await launchDownload(
-                        makeDownloadItem(cleanUrl, metadata),
-                      );
-                    }}
-                    alreadySaved={currentUrlAlreadyQueued}
-                    selectedSubtitleTracks={selectedSubtitleTracks}
-                    onSelectedSubtitleTracksChange={setSelectedSubtitleTracks}
-                  />
-                )}
-                {analyzing && !metadata && (
-                  <div
-                    className="bg-muted/30 flex gap-4 rounded-xl border p-3.5"
-                    aria-label="Loading metadata"
-                  >
-                    <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
-                    <div className="min-w-0 flex-1 space-y-2 py-1">
-                      <Skeleton className="h-4 w-3/4" />
-                      <Skeleton className="h-3 w-1/3" />
-                      <Skeleton className="mt-3 h-3 w-1/2" />
+            <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
+              {/* Missing yt-dlp alert */}
+              {binaryStatus && !binaryStatus.ytDlpAvailable && (
+                <div className="border-destructive/40 bg-destructive/10 flex items-center justify-between gap-4 rounded-xl border px-4 py-3 text-sm">
+                  <div className="flex items-center gap-3">
+                    <AlertTriangle className="text-destructive h-5 w-5 shrink-0" />
+                    <div>
+                      <p className="text-destructive font-medium">
+                        yt-dlp was not found on your system
+                      </p>
+                      <p className="text-muted-foreground text-xs">
+                        Install yt-dlp (e.g.{" "}
+                        <code className="font-mono">
+                          winget install yt-dlp.yt-dlp
+                        </code>
+                        ) or set its path in Settings.
+                      </p>
                     </div>
                   </div>
-                )}
-                <DownloaderSavedQueue
-                  savedQueue={savedQueue}
-                  savedQueueAllHidden={savedQueueAllHidden}
-                  showHidden={showHidden}
-                  onShowHiddenChange={setShowHidden}
-                  onSavedQueueChange={setSavedQueue}
-                  collapsed={savedQueueCollapsed}
-                  onCollapsedChange={setSavedQueueCollapsed}
-                  onDownloadQueue={handleStartDownload}
-                  canDownload={Boolean(binaryStatus?.ytDlpAvailable)}
-                />
-              </CardContent>
-            </Card>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSettingsOpen(true)}
+                  >
+                    Configure
+                  </Button>
+                </div>
+              )}
 
-            <DownloadsSection
-              downloads={downloads}
-              visibleDownloads={visibleDownloads}
-              visibleDownloadBatches={visibleDownloadBatches}
-              individualFilteredDownloads={individualFilteredDownloads}
-              tabCounts={tabCounts}
-              downloadTab={activeDownloadTab}
-              setDownloadTab={setDownloadTab}
-              activeTabMeta={activeTabMeta}
-              hiddenCount={hiddenCount}
-              showHidden={showHidden}
-              setShowHidden={setShowHidden}
-              hasFinished={hasFinished}
-              handleClearCompleted={handleClearCompleted}
-              expandedBatchLogs={expandedBatchLogs}
-              setExpandedBatchLogs={setExpandedBatchLogs}
-              collapsedBatchItems={collapsedBatchItems}
-              setCollapsedBatchItems={setCollapsedBatchItems}
-              handleToggleHidden={handleToggleHidden}
-              handleCancel={handleCancel}
-              handleCancelBatch={handleCancelBatch}
-              handleRetry={handleRetry}
-              handleRetryFailed={handleRetryFailed}
-              handleRemove={handleRemove}
-              handleRemoveBatch={handleRemoveBatch}
-            />
-          </main>
-        </ScrollArea>
+              <Composer
+                url={url}
+                onUrlChange={(nextUrl) => {
+                  const trimmed = nextUrl.trim();
+                  setUrl(nextUrl);
+                  if (!trimmed) {
+                    analyzeRequestIdRef.current += 1;
+                    lastAnalyzedUrlRef.current = null;
+                    setAnalyzing(false);
+                    setAnalyzeError(null);
+                    setMetadata(null);
+                  } else if (trimmed !== lastAnalyzedUrlRef.current) {
+                    setAnalyzeError(null);
+                    if (metadata && trimmed !== metadata.webpageUrl)
+                      setMetadata(null);
+                  }
+                }}
+                onAnalyze={() => void handleAnalyze()}
+                onPaste={() => void handlePaste()}
+                analyzing={analyzing}
+                canAnalyze={Boolean(binaryStatus?.ytDlpAvailable)}
+                metadataHistory={metadataHistory}
+                onSelectHistoryItem={handleSelectMetadataHistory}
+                onDeleteHistoryItem={handleDeleteMetadataHistory}
+                mode={mode}
+                onModeChange={setMode}
+                videoQuality={videoQuality}
+                onVideoQualityChange={handleVideoQualityChange}
+                videoFormat={videoFormat}
+                onVideoFormatChange={setVideoFormat}
+                audioFormat={audioFormat}
+                onAudioFormatChange={setAudioFormat}
+                audioQuality={audioQuality}
+                onAudioQualityChange={setAudioQuality}
+                embedThumbnail={embedThumbnail}
+                onEmbedThumbnailChange={setEmbedThumbnail}
+                embedMetadata={embedMetadata}
+                onEmbedMetadataChange={setEmbedMetadata}
+                embedSubtitles={embedSubtitles}
+                onEmbedSubtitlesChange={setEmbedSubtitles}
+                sponsorBlock={sponsorBlock}
+                onSponsorBlockChange={setSponsorBlock}
+                downloadPlaylist={downloadPlaylist}
+                onDownloadPlaylistChange={(enabled) => {
+                  setDownloadPlaylist(enabled);
+                  const cleanUrl = url.trim();
+                  if (
+                    cleanUrl &&
+                    hasPlaylistSearchParam(cleanUrl) &&
+                    binaryStatus?.ytDlpAvailable &&
+                    isValidHttpUrl(cleanUrl)
+                  ) {
+                    void runAnalyze(cleanUrl, enabled);
+                  }
+                }}
+              />
+
+              {analyzeError && (
+                <p className="text-destructive bg-destructive/10 rounded-md px-3 py-2 font-mono text-xs">
+                  {analyzeError}
+                </p>
+              )}
+
+              {/* Metadata Preview */}
+              {metadata && (
+                <MetadataPreview
+                  metadata={metadata}
+                  onSave={saveCurrentToQueue}
+                  onDownload={async () => {
+                    const cleanUrl = url.trim();
+                    if (!cleanUrl || !settings.outputDir) return;
+                    await launchDownload(makeDownloadItem(cleanUrl, metadata));
+                  }}
+                  alreadySaved={currentUrlAlreadyQueued}
+                  selectedSubtitleTracks={selectedSubtitleTracks}
+                  onSelectedSubtitleTracksChange={setSelectedSubtitleTracks}
+                />
+              )}
+              {analyzing && !metadata && (
+                <div
+                  className="bg-muted/30 flex gap-4 rounded-xl border p-3.5"
+                  aria-label="Loading metadata"
+                >
+                  <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
+                  <div className="min-w-0 flex-1 space-y-2 py-1">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/3" />
+                    <Skeleton className="mt-3 h-3 w-1/2" />
+                  </div>
+                </div>
+              )}
+              <DownloaderSavedQueue
+                savedQueue={savedQueue}
+                savedQueueAllHidden={savedQueueAllHidden}
+                showHidden={showHidden}
+                onShowHiddenChange={setShowHidden}
+                onSavedQueueChange={setSavedQueue}
+                collapsed={savedQueueCollapsed}
+                onCollapsedChange={setSavedQueueCollapsed}
+                onDownloadQueue={handleStartDownload}
+                canDownload={Boolean(binaryStatus?.ytDlpAvailable)}
+              />
+
+              <DownloadsSection
+                downloads={downloads}
+                visibleDownloads={visibleDownloads}
+                visibleDownloadBatches={visibleDownloadBatches}
+                individualFilteredDownloads={individualFilteredDownloads}
+                tabCounts={tabCounts}
+                downloadTab={activeDownloadTab}
+                setDownloadTab={setDownloadTab}
+                activeTabMeta={activeTabMeta}
+                hiddenCount={hiddenCount}
+                showHidden={showHidden}
+                setShowHidden={setShowHidden}
+                hasFinished={hasFinished}
+                handleClearCompleted={handleClearCompleted}
+                expandedBatchLogs={expandedBatchLogs}
+                setExpandedBatchLogs={setExpandedBatchLogs}
+                collapsedBatchItems={collapsedBatchItems}
+                setCollapsedBatchItems={setCollapsedBatchItems}
+                handleToggleHidden={handleToggleHidden}
+                handleCancel={handleCancel}
+                handleCancelBatch={handleCancelBatch}
+                handleRetry={handleRetry}
+                handleRetryFailed={handleRetryFailed}
+                handleRemove={handleRemove}
+                handleRemoveBatch={handleRemoveBatch}
+              />
+            </main>
+          </ScrollArea>
         )}
 
         <SettingsDialog

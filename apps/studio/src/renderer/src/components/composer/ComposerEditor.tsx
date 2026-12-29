@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
 } from "@ytd/ui/components/tooltip";
 
-import type { DownloaderComposerProps } from "./DownloaderComposer";
+import type { ComposerProps } from "./Composer";
 
 export function ComposerEditor({
   ref,
@@ -21,7 +21,7 @@ export function ComposerEditor({
   onPaste,
   historyOpen,
   setHistoryOpen,
-}: DownloaderComposerProps & {
+}: ComposerProps & {
   readonly ref?: React.Ref<HTMLTextAreaElement>;
   readonly historyOpen: boolean;
   readonly setHistoryOpen: Dispatch<SetStateAction<boolean>>;

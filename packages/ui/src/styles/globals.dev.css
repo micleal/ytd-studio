@@ -1,4 +1,5 @@
 @import "@ytd/tailwind/web.dev.css";
+@import "shadcn/tailwind.css";
 
 .app-drag {
   -webkit-app-region: drag;
