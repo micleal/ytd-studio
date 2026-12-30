@@ -223,13 +223,25 @@ export function SettingsForm({
     settings.directCompositionOverlays ?? true,
   );
   const [dismissedRestartAlert, setDismissedRestartAlert] = useState(false);
-  const [initialGraphics] = useState(() => ({
-    hardwareAcceleration: settings.hardwareAcceleration ?? true,
-    directCompositionOverlays: settings.directCompositionOverlays ?? true,
-  }));
+  const [startupGraphics, setStartupGraphics] = useState<{
+    hardwareAcceleration: boolean;
+    directCompositionOverlays: boolean;
+  } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void window.api.getStartupGraphicsSettings().then((snapshot) => {
+      if (active) {
+        setStartupGraphics(snapshot);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const needsRestart =
-    hardwareAcceleration !== initialGraphics.hardwareAcceleration ||
-    directCompositionOverlays !== initialGraphics.directCompositionOverlays;
+    startupGraphics !== null &&
+    (hardwareAcceleration !== startupGraphics.hardwareAcceleration ||
+      directCompositionOverlays !== startupGraphics.directCompositionOverlays);
   const onSaveRef = useRef(onSave);
   const isInitialMountRef = useRef(true);
   useEffect(() => {

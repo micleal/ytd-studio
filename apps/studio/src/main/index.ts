@@ -1857,6 +1857,8 @@ function registerIpcHandlers(): void {
     ),
   );
 
+  ipcMain.handle("settings:get-startup-graphics", () => startupGraphicsSettings);
+
   ipcMain.handle(
     "settings:update",
     async (_event, partial: Partial<AppSettings>) => {

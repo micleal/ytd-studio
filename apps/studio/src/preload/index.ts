@@ -322,6 +322,10 @@ const api = {
   },
 
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke("settings:get"),
+  getStartupGraphicsSettings: (): Promise<{
+    hardwareAcceleration: boolean;
+    directCompositionOverlays: boolean;
+  }> => ipcRenderer.invoke("settings:get-startup-graphics"),
   updateSettings: (partial: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke("settings:update", partial),
   resetSettings: (): Promise<AppSettings> =>
