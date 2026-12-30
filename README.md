@@ -16,7 +16,7 @@ The desktop apps use Electron, electron-vite, React, and TypeScript. Download an
 
 ## Requirements
 
-- Node.js **26.15.0** (see the root `package.json` `engines` field).
+- Node.js **26.15.1** (see the root `package.json` `engines` field).
 - pnpm **12.29.0**. Corepack can activate the pinned version with `corepack enable` and `corepack prepare pnpm@12.29.0 --activate`.
 - Git and a supported desktop environment for the app you are developing.
 
