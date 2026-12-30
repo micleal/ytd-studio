@@ -1815,7 +1815,7 @@ function registerIpcHandlers(): void {
           const items = yield* svc.scan(options);
           return items.map((item) => {
             if (item.storage === "cloud") return item;
-            allowedMediaPaths.add(normalizeMediaPath(item.filepath));
+            allowedMediaPaths.add(resolve(item.filepath));
             const previewUrl =
               item.kind === "image"
                 ? `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`

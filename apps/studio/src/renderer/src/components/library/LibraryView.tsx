@@ -52,6 +52,11 @@ function getExtension(filename: string): string {
   return dot >= 0 ? filename.slice(dot + 1).toUpperCase() : "FILE";
 }
 
+function getTitle(filename: string): string {
+  const dot = filename.lastIndexOf(".");
+  return dot > 0 ? filename.slice(0, dot) : filename;
+}
+
 function getFolderName(folderPath: string): string {
   const parts = folderPath.split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] ?? folderPath;
@@ -475,7 +480,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                         className="truncate text-xs font-medium"
                         title={item.filename}
                       >
-                        {item.filename}
+                        {getTitle(item.filename)}
                       </p>
                       <p className="text-muted-foreground mt-0.5 truncate text-[11px]">
                         {formatBytes(item.size)} · {getFolderName(item.folder)}
@@ -507,7 +512,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
-                      {item.filename}
+                      {getTitle(item.filename)}
                     </p>
                     <p className="text-muted-foreground truncate text-xs">
                       {item.folder}
