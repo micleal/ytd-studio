@@ -1287,7 +1287,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle("app:restart", () => {
     app.relaunch();
     isQuitting = true;
-    app.exit(0);
+    app.quit();
   });
 
   ipcMain.handle("app:get-about-info", () => ({
