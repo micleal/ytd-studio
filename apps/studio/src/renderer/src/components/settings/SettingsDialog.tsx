@@ -207,6 +207,12 @@ export function SettingsForm({
   const [launchAtStartup, setLaunchAtStartup] = useState(
     settings.launchAtStartup,
   );
+  const [hardwareAcceleration, setHardwareAcceleration] = useState(
+    settings.hardwareAcceleration,
+  );
+  const [directCompositionOverlays, setDirectCompositionOverlays] = useState(
+    settings.directCompositionOverlays,
+  );
   const onSaveRef = useRef(onSave);
   const isInitialMountRef = useRef(true);
   useEffect(() => {
@@ -247,6 +253,8 @@ export function SettingsForm({
         closeToTaskbar,
         startMinimizedToTray,
         launchAtStartup,
+        hardwareAcceleration,
+        directCompositionOverlays,
       });
     }, 300);
     return () => window.clearTimeout(timeout);
@@ -263,6 +271,8 @@ export function SettingsForm({
     closeToTaskbar,
     startMinimizedToTray,
     launchAtStartup,
+    hardwareAcceleration,
+    directCompositionOverlays,
   ]);
 
   const handleRecheck = async () => {
@@ -344,6 +354,10 @@ export function SettingsForm({
               onStartMinimizedToTrayChange={setStartMinimizedToTray}
               closeToTaskbar={closeToTaskbar}
               onCloseToTaskbarChange={setCloseToTaskbar}
+              hardwareAcceleration={hardwareAcceleration}
+              onHardwareAccelerationChange={setHardwareAcceleration}
+              directCompositionOverlays={directCompositionOverlays}
+              onDirectCompositionOverlaysChange={setDirectCompositionOverlays}
             />
           )}
           {section === "debug" && <DebugSettings />}

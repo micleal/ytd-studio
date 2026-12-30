@@ -69,6 +69,7 @@ import { RemoteServerServiceLive, startRemoteServer } from "./remote-server";
 import { SavedQueueService, SavedQueueServiceLive } from "./saved-queue";
 import {
   getDefaultSettings,
+  readStartupGraphicsSettings,
   SettingsService,
   SettingsServiceLive,
 } from "./settings";
@@ -2124,6 +2125,17 @@ if (process.platform === "win32") {
 
 function hasPlayerFlag(args: string[]): boolean {
   return args.some((arg) => arg === PLAYER_MODE_FLAG);
+}
+
+const startupGraphicsSettings = readStartupGraphicsSettings();
+if (!startupGraphicsSettings.hardwareAcceleration) {
+  app.disableHardwareAcceleration();
+} else if (
+  process.platform === "win32" &&
+  !startupGraphicsSettings.directCompositionOverlays
+) {
+  // Keep video inside Chromium's layer tree so frames don't drift during resize drags.
+  app.commandLine.appendSwitch("disable-direct-composition-video-overlays");
 }
 
 const gotTheLock = IS_DEV ? true : app.requestSingleInstanceLock();

@@ -244,6 +244,8 @@ export const AppSettingsSchema = Schema.Struct({
   subtitleBackgroundEnabled: Schema.Boolean,
   subtitleColor: SubtitleColorSchema,
   volume: Schema.Number,
+  hardwareAcceleration: Schema.Boolean,
+  directCompositionOverlays: Schema.Boolean,
 });
 export type AppSettings = typeof AppSettingsSchema.Type;
 
@@ -268,6 +270,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   subtitleColor: "white",
   theme: "system",
   volume: 1,
+  hardwareAcceleration: true,
+  directCompositionOverlays: true,
 };
 
 export interface StartDownloadPayload {

@@ -15,6 +15,10 @@ interface WindowSettingsProps {
   onStartMinimizedToTrayChange: (checked: boolean) => void;
   closeToTaskbar: boolean;
   onCloseToTaskbarChange: (checked: boolean) => void;
+  hardwareAcceleration: boolean;
+  onHardwareAccelerationChange: (checked: boolean) => void;
+  directCompositionOverlays: boolean;
+  onDirectCompositionOverlaysChange: (checked: boolean) => void;
 }
 
 export function WindowSettings({
@@ -24,6 +28,10 @@ export function WindowSettings({
   onStartMinimizedToTrayChange,
   closeToTaskbar,
   onCloseToTaskbarChange,
+  hardwareAcceleration,
+  onHardwareAccelerationChange,
+  directCompositionOverlays,
+  onDirectCompositionOverlaysChange,
 }: WindowSettingsProps) {
   return (
     <>
@@ -84,6 +92,63 @@ export function WindowSettings({
             id="close-to-taskbar"
             checked={closeToTaskbar}
             onCheckedChange={onCloseToTaskbarChange}
+          />
+        </ItemActions>
+      </Item>
+
+      <Item variant="outline" className="bg-muted/20">
+        <ItemContent>
+          <ItemTitle>
+            <Label htmlFor="hardware-acceleration" className="cursor-pointer">
+              Hardware Acceleration
+            </Label>
+          </ItemTitle>
+          <ItemDescription>
+            Use the GPU for video decoding and rendering. Takes effect after
+            restarting the app.
+          </ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <Switch
+            id="hardware-acceleration"
+            checked={hardwareAcceleration}
+            onCheckedChange={onHardwareAccelerationChange}
+          />
+        </ItemActions>
+      </Item>
+
+      <Item
+        variant="outline"
+        className={`bg-muted/20 ${!hardwareAcceleration ? "opacity-60" : ""}`}
+      >
+        <ItemContent>
+          <ItemTitle>
+            <Label
+              htmlFor="direct-composition-overlays"
+              className={
+                hardwareAcceleration ? "cursor-pointer" : "cursor-not-allowed"
+              }
+            >
+              DirectComposition Video Overlays
+            </Label>
+          </ItemTitle>
+          <ItemDescription className="space-y-1">
+            <span className="block">
+              Use a separate Windows hardware overlay plane for video playback.
+              Takes effect after restarting the app.
+            </span>
+            <span className="block text-amber-600 dark:text-amber-400">
+              Disabling fixes video drift while resizing, but may increase GPU
+              work and battery usage.
+            </span>
+          </ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <Switch
+            id="direct-composition-overlays"
+            checked={directCompositionOverlays}
+            disabled={!hardwareAcceleration}
+            onCheckedChange={onDirectCompositionOverlaysChange}
           />
         </ItemActions>
       </Item>

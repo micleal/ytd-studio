@@ -48,7 +48,41 @@ export function getDefaultSettings(): AppSettings {
     subtitleBackgroundEnabled: DEFAULT_APP_SETTINGS.subtitleBackgroundEnabled,
     subtitleColor: DEFAULT_APP_SETTINGS.subtitleColor,
     volume: DEFAULT_APP_SETTINGS.volume,
+    hardwareAcceleration: DEFAULT_APP_SETTINGS.hardwareAcceleration,
+    directCompositionOverlays: DEFAULT_APP_SETTINGS.directCompositionOverlays,
   };
+}
+
+export function readStartupGraphicsSettings(): {
+  hardwareAcceleration: boolean;
+  directCompositionOverlays: boolean;
+} {
+  const defaults = {
+    hardwareAcceleration: DEFAULT_APP_SETTINGS.hardwareAcceleration,
+    directCompositionOverlays: DEFAULT_APP_SETTINGS.directCompositionOverlays,
+  };
+  const settingsFile = getSettingsFilePath();
+  try {
+    if (!existsSync(settingsFile)) {
+      return defaults;
+    }
+    const parsed = JSON.parse(readFileSync(settingsFile, "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    return {
+      hardwareAcceleration:
+        typeof parsed.hardwareAcceleration === "boolean"
+          ? parsed.hardwareAcceleration
+          : defaults.hardwareAcceleration,
+      directCompositionOverlays:
+        typeof parsed.directCompositionOverlays === "boolean"
+          ? parsed.directCompositionOverlays
+          : defaults.directCompositionOverlays,
+    };
+  } catch {
+    return defaults;
+  }
 }
 
 export class SettingsService extends Context.Service<
@@ -177,6 +211,14 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         typeof parsed.volume === "number" && Number.isFinite(parsed.volume)
           ? Math.min(1, Math.max(0, parsed.volume))
           : defaults.volume,
+      hardwareAcceleration:
+        typeof parsed.hardwareAcceleration === "boolean"
+          ? parsed.hardwareAcceleration
+          : defaults.hardwareAcceleration,
+      directCompositionOverlays:
+        typeof parsed.directCompositionOverlays === "boolean"
+          ? parsed.directCompositionOverlays
+          : defaults.directCompositionOverlays,
     };
     return merged;
   } catch (error) {
