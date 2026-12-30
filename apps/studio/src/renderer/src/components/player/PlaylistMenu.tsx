@@ -24,9 +24,9 @@ import {
   type PlaylistLoopMode,
 } from "@ytd/shared";
 
-import { Button } from "../button";
-import { ScrollArea } from "../scroll-area";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
+import { Button } from "@ytd/ui/components/button";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ytd/ui/components/tooltip";
 
 export type { PlaylistLoopMode };
 

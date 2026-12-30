@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@ytd/ui/lib/utils";
 import { AlertTriangle, ListMusic, Trash2, X } from "lucide-react";
 
 import {
@@ -8,9 +8,9 @@ import {
   type PlayerMediaState,
 } from "@ytd/shared";
 
-import { Badge } from "../badge";
-import { Button } from "../button";
-import { ScrollArea } from "../scroll-area";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import {
   Sidebar,
   SidebarContent,
@@ -20,7 +20,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "../sidebar";
+} from "@ytd/ui/components/sidebar";
 
 export interface PlaylistSidebarTriggerProps {
   activePlaylist: PlayerMediaPlaylist | null;

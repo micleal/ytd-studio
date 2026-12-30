@@ -1,4 +1,4 @@
-import { MediaPlayerView } from "@ytd/ui";
+import { MediaPlayerView } from "../components/player/MediaPlayerView";
 
 export function PlayerWindow() {
   return (

@@ -26,8 +26,8 @@ import {
   type PlaylistLoopMode,
 } from "@ytd/shared";
 
-import { Badge } from "../badge";
-import { Button } from "../button";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
 import { PlayerLyricsView } from "./PlayerLyricsView";
 import { PlaylistMenu } from "./PlaylistMenu";
 

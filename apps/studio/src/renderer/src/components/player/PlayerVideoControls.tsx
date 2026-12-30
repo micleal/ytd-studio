@@ -35,8 +35,8 @@ import {
   type SubtitleColor,
 } from "@ytd/shared";
 
-import { Badge } from "../badge";
-import { Button } from "../button";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
 import { PlaylistMenu } from "./PlaylistMenu";
 import { PlaylistSidebarTrigger } from "./PlaylistSidebar";
 import { SubtitlesMenu } from "./SubtitlesMenu";

@@ -23,7 +23,7 @@ import {
   type TaskbarProgressMode,
 } from "@ytd/shared";
 
-import { SidebarProvider } from "../sidebar";
+import { SidebarProvider } from "@ytd/ui/components/sidebar";
 import { PlayerAudioView } from "./PlayerAudioView";
 import { PlayerEmptyState } from "./PlayerEmptyState";
 import { PlayerErrorState } from "./PlayerErrorState";
