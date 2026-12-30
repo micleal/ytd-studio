@@ -216,6 +216,7 @@ export function PlayerTitleBar({
     return (
       <div
         ref={barRef}
+        inert={!visible}
         className={`pointer-events-none absolute inset-x-0 top-0 z-30 bg-linear-to-b from-black/80 via-black/40 to-transparent pb-6 transition-opacity duration-200 ${
           visible ? "opacity-100" : "opacity-0"
         }`}
