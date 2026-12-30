@@ -66,7 +66,7 @@ function MediaThumbnail({
 }) {
   const [imgFailed, setImgFailed] = useState(false);
 
-  if (item.kind === "image" && item.previewUrl && !imgFailed) {
+  if (item.previewUrl && !imgFailed) {
     return (
       <img
         src={item.previewUrl}

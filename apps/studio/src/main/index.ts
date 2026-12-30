@@ -1814,11 +1814,15 @@ function registerIpcHandlers(): void {
           const svc = yield* MediaLibraryService;
           const items = yield* svc.scan(options);
           return items.map((item) => {
-            if (item.kind !== "image" || item.storage === "cloud") return item;
+            if (item.storage === "cloud") return item;
             allowedMediaPaths.add(normalizeMediaPath(item.filepath));
+            const previewUrl =
+              item.kind === "image"
+                ? `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`
+                : `${MEDIA_PROTOCOL}://file/thumbnail?path=${encodeURIComponent(item.filepath)}`;
             return {
               ...item,
-              previewUrl: `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`,
+              previewUrl,
             };
           });
         }),

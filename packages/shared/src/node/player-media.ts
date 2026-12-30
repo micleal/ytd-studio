@@ -494,6 +494,74 @@ export function createMediaProtocolHandler({
       }
     }
 
+    if (parsed.pathname === "/thumbnail") {
+      if (!allowedMediaPaths.has(resolvedPath)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+
+      let fileStat;
+      try {
+        fileStat = await stat(resolvedPath);
+      } catch {
+        return new Response("Not Found", { status: 404 });
+      }
+
+      if (!fileStat.isFile()) {
+        return new Response("Not Found", { status: 404 });
+      }
+
+      const ffmpegBin = await getFfmpegBin();
+      const extractFrame = (seekSeconds: number) =>
+        new Promise<Buffer | null>((resolvePromise) => {
+          const args = [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            ...(seekSeconds > 0 ? ["-ss", String(seekSeconds)] : []),
+            "-i",
+            resolvedPath,
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=320:-2",
+            "-q:v",
+            "4",
+            "-f",
+            "image2",
+            "pipe:1",
+          ];
+
+          const proc = spawn(ffmpegBin, args, {
+            windowsHide: true,
+            stdio: ["ignore", "pipe", "ignore"],
+          });
+
+          const chunks: Buffer[] = [];
+          proc.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+          proc.on("error", () => resolvePromise(null));
+          proc.on("close", (code) => {
+            if (code === 0 && chunks.length > 0) {
+              resolvePromise(Buffer.concat(chunks));
+            } else {
+              resolvePromise(null);
+            }
+          });
+        });
+
+      const jpeg = (await extractFrame(1)) ?? (await extractFrame(0));
+      if (!jpeg) {
+        return new Response("Not Found", { status: 404 });
+      }
+
+      return new Response(new Uint8Array(jpeg), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "public, max-age=86400",
+        },
+      });
+    }
+
     if (!allowedMediaPaths.has(resolvedPath)) {
       return new Response("Forbidden", { status: 403 });
     }
