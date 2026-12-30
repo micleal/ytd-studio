@@ -30,6 +30,7 @@ export interface PlaylistSidebarTriggerProps {
 }
 
 export interface PlaylistSidebarProps extends PlaylistSidebarTriggerProps {
+  overlayTitleBar?: boolean;
   onPlayTrack: (track: MediaPayload) => void;
 }
 
@@ -67,6 +68,8 @@ export function PlaylistSidebarTrigger({
 export function PlaylistSidebar({
   activePlaylist,
   currentMedia,
+  isPlayerFullscreen,
+  overlayTitleBar = false,
   onPlayTrack,
 }: PlaylistSidebarProps) {
   const { open, setOpen } = useSidebar();
@@ -91,6 +94,9 @@ export function PlaylistSidebar({
         collapsible="none"
         className="h-full w-96 bg-transparent text-white"
       >
+        {overlayTitleBar && !isPlayerFullscreen && (
+          <div className="app-drag h-9 shrink-0" aria-hidden="true" />
+        )}
         <SidebarHeader className="flex flex-row items-center justify-between border-b border-white/10 px-4 py-3">
           <span className="flex items-center justify-center gap-2 truncate text-sm font-medium text-white">
             <ListMusic className="size-5" />

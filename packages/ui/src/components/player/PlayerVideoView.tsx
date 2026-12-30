@@ -98,7 +98,9 @@ export function PlayerVideoView({
   }, [onPictureInPictureChange, videoSrc]);
 
   return (
-    <>
+    <div
+      className={`pointer-events-none absolute inset-0 overflow-hidden ${hidden ? "z-0 opacity-0" : "z-0 bg-black"}`}
+    >
       <video
         key={videoSrc}
         ref={(video) => {
@@ -109,7 +111,7 @@ export function PlayerVideoView({
         autoPlay
         playsInline
         poster={media.thumbnail ?? undefined}
-        className={`pointer-events-none ${hidden ? "absolute inset-0 z-0 h-full w-full opacity-0" : "relative z-20 h-full w-full"} bg-black object-contain outline-none`}
+        className="block h-full w-full object-contain object-center outline-none"
         onPlay={onPlay}
         onPause={onPause}
         onWaiting={onWaiting}
@@ -145,6 +147,6 @@ export function PlayerVideoView({
         controlsVisible={subtitleControlsVisible}
         onPgsError={onSubtitleError}
       />
-    </>
+    </div>
   );
 }

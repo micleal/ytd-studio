@@ -187,11 +187,15 @@ const api = {
   ): Promise<void> =>
     ipcRenderer.invoke("window:set-progress-bar", progress, mode),
   onWindowStateChange: (
-    callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
+    callback: (state: {
+      isMaximized: boolean;
+      isFullScreen: boolean;
+      isMoving?: boolean;
+    }) => void,
   ): (() => void) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
-      state: { isMaximized: boolean; isFullScreen: boolean },
+      state: { isMaximized: boolean; isFullScreen: boolean; isMoving?: boolean },
     ) => {
       callback(state);
     };

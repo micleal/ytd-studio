@@ -180,44 +180,48 @@ export function PlayerVideoControls({
         className="absolute inset-0 z-10"
       />
       {/* Playlist sheet and Fullscreen Top Overlay Bar */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-linear-to-b from-black/80 via-black/40 to-transparent px-5 py-4 transition-opacity duration-200 ${
-          showHud ? "opacity-100" : "opacity-0"
-        }`}
-      >
-        <div className="min-w-0 pr-4">
-          {isPlayerFullscreen && (
-            <>
-              <p className="truncate text-sm font-medium text-white drop-shadow">
-                {media.title}
-              </p>
-              {media.uploader && (
-                <p className="truncate text-xs text-white/70">
-                  {media.uploader}
+      {(isPlayerFullscreen || (activePlaylist && media.mode !== "audio")) && (
+        <div
+          className={`pointer-events-none absolute inset-x-0 z-20 flex items-center justify-between transition-opacity duration-200 ${
+            isPlayerFullscreen
+              ? "top-0 bg-linear-to-b from-black/80 via-black/40 to-transparent px-5 py-4"
+              : "top-10 px-4"
+          } ${showHud ? "opacity-100" : "opacity-0"}`}
+        >
+          <div className="min-w-0 pr-4">
+            {isPlayerFullscreen && (
+              <>
+                <p className="truncate text-sm font-medium text-white drop-shadow">
+                  {media.title}
                 </p>
-              )}
-            </>
-          )}
+                {media.uploader && (
+                  <p className="truncate text-xs text-white/70">
+                    {media.uploader}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+          <div className="flex gap-1">
+            <PlaylistSidebarTrigger
+              activePlaylist={activePlaylist}
+              currentMedia={media}
+              isPlayerFullscreen={isPlayerFullscreen}
+              showHud={showHud}
+            />
+            {isPlayerFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+              >
+                <Minimize className="h-3.5 w-3.5" />
+                Exit Fullscreen
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex gap-1">
-          <PlaylistSidebarTrigger
-            activePlaylist={activePlaylist}
-            currentMedia={media}
-            isPlayerFullscreen={isPlayerFullscreen}
-            showHud={showHud}
-          />
-          {isPlayerFullscreen && (
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-            >
-              <Minimize className="h-3.5 w-3.5" />
-              Exit Fullscreen
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Center Buffering / Paused Overlay */}
       {(isBuffering || !isPlaying) && (

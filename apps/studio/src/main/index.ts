@@ -605,19 +605,71 @@ function createTray(): void {
 }
 
 function attachWindowStateListeners(win: BrowserWindow): void {
+  let isMoving = false;
+  let moveEndTimer: NodeJS.Timeout | null = null;
+
+  const clearMoveEndTimer = () => {
+    if (moveEndTimer) {
+      clearTimeout(moveEndTimer);
+      moveEndTimer = null;
+    }
+  };
+
   const emitWindowState = () => {
     if (!win.isDestroyed()) {
       win.webContents.send("window:state-change", {
         isMaximized: win.isMaximized(),
         isFullScreen: win.isFullScreen(),
+        isMoving,
       });
     }
   };
 
-  win.on("maximize", emitWindowState);
-  win.on("unmaximize", emitWindowState);
-  win.on("enter-full-screen", emitWindowState);
-  win.on("leave-full-screen", emitWindowState);
+  const handleStateTransition = () => {
+    clearMoveEndTimer();
+    isMoving = false;
+    emitWindowState();
+  };
+
+  const handleMove = () => {
+    if (
+      win.isDestroyed() ||
+      win.isMaximized() ||
+      win.isMinimized() ||
+      win.isFullScreen()
+    ) {
+      return;
+    }
+    if (!isMoving) {
+      isMoving = true;
+      emitWindowState();
+    }
+    if (process.platform === "linux") {
+      clearMoveEndTimer();
+      moveEndTimer = setTimeout(() => {
+        moveEndTimer = null;
+        if (isMoving) {
+          isMoving = false;
+          emitWindowState();
+        }
+      }, 300);
+    }
+  };
+
+  const handleMoved = () => {
+    clearMoveEndTimer();
+    if (!isMoving) return;
+    isMoving = false;
+    emitWindowState();
+  };
+
+  win.on("maximize", handleStateTransition);
+  win.on("unmaximize", handleStateTransition);
+  win.on("enter-full-screen", handleStateTransition);
+  win.on("leave-full-screen", handleStateTransition);
+  win.on("move", handleMove);
+  win.on("moved", handleMoved);
+  win.on("closed", clearMoveEndTimer);
 }
 const iconPath = resolveAppIconPath();
 
