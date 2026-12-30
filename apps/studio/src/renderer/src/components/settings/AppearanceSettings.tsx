@@ -49,7 +49,7 @@ function ThemePreviewCard({ mode }: { mode: "light" | "dark" }) {
           />
         </div>
         <div className="flex items-center gap-1">
-          <span
+          {/* <span
             className={cn(
               "h-0.5 w-1.5 rounded-full",
               isDark ? "bg-zinc-600" : "bg-zinc-400",
@@ -66,7 +66,7 @@ function ThemePreviewCard({ mode }: { mode: "light" | "dark" }) {
               "h-0.5 w-1.5 rounded-full",
               isDark ? "bg-zinc-600" : "bg-zinc-400",
             )}
-          />
+          /> */}
         </div>
       </div>
 
