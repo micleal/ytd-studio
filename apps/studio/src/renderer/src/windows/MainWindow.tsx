@@ -141,6 +141,7 @@ export default function MainWindow() {
     videoQuality: "1080",
     videoFormat: "mp4",
     theme: "dark",
+    playerTitleBarStyle: "overlay",
     saveDownloadHistory: true,
     autoAnalyzeUrl: true,
     closeToTaskbar: false,
@@ -150,6 +151,8 @@ export default function MainWindow() {
     subtitleBackgroundEnabled: true,
     subtitleColor: "white",
     volume: 1,
+    hardwareAcceleration: true,
+    directCompositionOverlays: true,
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);

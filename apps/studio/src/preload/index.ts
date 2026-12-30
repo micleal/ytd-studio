@@ -119,6 +119,7 @@ const api = {
   }> => ipcRenderer.invoke("remote:get-pairing"),
   getAboutInfo: (): Promise<AboutInfo> =>
     ipcRenderer.invoke("app:get-about-info"),
+  restartApp: (): Promise<void> => ipcRenderer.invoke("app:restart"),
   getUpdateState: (): Promise<UpdateState> =>
     ipcRenderer.invoke("updater:get-state"),
   checkForUpdates: (): Promise<UpdateState> =>
@@ -187,11 +188,15 @@ const api = {
   ): Promise<void> =>
     ipcRenderer.invoke("window:set-progress-bar", progress, mode),
   onWindowStateChange: (
-    callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
+    callback: (state: {
+      isMaximized: boolean;
+      isFullScreen: boolean;
+      isMoving?: boolean;
+    }) => void,
   ): (() => void) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
-      state: { isMaximized: boolean; isFullScreen: boolean },
+      state: { isMaximized: boolean; isFullScreen: boolean; isMoving?: boolean },
     ) => {
       callback(state);
     };
@@ -317,6 +322,10 @@ const api = {
   },
 
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke("settings:get"),
+  getStartupGraphicsSettings: (): Promise<{
+    hardwareAcceleration: boolean;
+    directCompositionOverlays: boolean;
+  }> => ipcRenderer.invoke("settings:get-startup-graphics"),
   updateSettings: (partial: Partial<AppSettings>): Promise<AppSettings> =>
     ipcRenderer.invoke("settings:update", partial),
   resetSettings: (): Promise<AppSettings> =>
@@ -363,8 +372,8 @@ const api = {
 
   checkBinaries: (): Promise<BinaryStatus> =>
     ipcRenderer.invoke("system:check-binaries"),
-  selectDirectory: (): Promise<string | null> =>
-    ipcRenderer.invoke("system:select-directory"),
+  selectDirectory: (actualOutputDir?: string): Promise<string | null> =>
+    ipcRenderer.invoke("system:select-directory", actualOutputDir),
   openPath: (targetPath: string): Promise<void> =>
     ipcRenderer.invoke("system:open-path", targetPath),
   openStudio: (): Promise<void> => ipcRenderer.invoke("system:open-studio"),

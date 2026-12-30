@@ -5,6 +5,7 @@ import type {
   PlayerMediaPlaylist,
   PlayerMediaState,
   PlayerSubtitleTrack,
+  PlayerTitleBarStyle,
   SubtitleColor,
   ThemeMode,
 } from "./schemas";
@@ -30,6 +31,7 @@ export interface WindowState {
 
 export interface PlayerPreferences {
   theme: ThemeMode;
+  playerTitleBarStyle?: PlayerTitleBarStyle;
   subtitleFontSize: number;
   subtitleBackgroundEnabled: boolean;
   subtitleColor: SubtitleColor;
@@ -41,12 +43,20 @@ export interface PlayerWindowApi {
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<void>;
   closeWindow: () => Promise<void>;
+  setTitleBarOverlay?: (options: {
+    color?: string;
+    symbolColor?: string;
+  }) => Promise<void>;
   setTaskbarProgress?: (
     progress: number,
     mode?: TaskbarProgressMode,
   ) => Promise<void>;
   onWindowStateChange: (
-    callback: (state: { isMaximized: boolean; isFullScreen: boolean }) => void,
+    callback: (state: {
+      isMaximized: boolean;
+      isFullScreen: boolean;
+      isMoving?: boolean;
+    }) => void,
   ) => () => void;
   getPlayerMedia: () => Promise<PlayerMediaState | null>;
   onPlayerMediaChanged: (

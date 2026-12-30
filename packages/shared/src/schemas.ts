@@ -47,6 +47,12 @@ export type AudioQuality = typeof AudioQualitySchema.Type;
 export const ThemeModeSchema = Schema.Literals(["system", "dark", "light"]);
 export type ThemeMode = typeof ThemeModeSchema.Type;
 
+export const PlayerTitleBarStyleSchema = Schema.Literals([
+  "overlay",
+  "classic",
+]);
+export type PlayerTitleBarStyle = typeof PlayerTitleBarStyleSchema.Type;
+
 export const CookiesBrowserSchema = Schema.Literals([
   "none",
   "brave",
@@ -235,6 +241,7 @@ export const AppSettingsSchema = Schema.Struct({
   videoQuality: VideoQualitySchema,
   videoFormat: VideoFormatSchema,
   theme: ThemeModeSchema,
+  playerTitleBarStyle: PlayerTitleBarStyleSchema,
   saveDownloadHistory: Schema.Boolean,
   autoAnalyzeUrl: Schema.Boolean,
   closeToTaskbar: Schema.Boolean,
@@ -244,6 +251,8 @@ export const AppSettingsSchema = Schema.Struct({
   subtitleBackgroundEnabled: Schema.Boolean,
   subtitleColor: SubtitleColorSchema,
   volume: Schema.Number,
+  hardwareAcceleration: Schema.Boolean,
+  directCompositionOverlays: Schema.Boolean,
 });
 export type AppSettings = typeof AppSettingsSchema.Type;
 
@@ -267,7 +276,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   subtitleBackgroundEnabled: true,
   subtitleColor: "white",
   theme: "system",
+  playerTitleBarStyle: "overlay",
   volume: 1,
+  hardwareAcceleration: true,
+  directCompositionOverlays: true,
 };
 
 export interface StartDownloadPayload {

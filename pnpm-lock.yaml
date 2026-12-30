@@ -519,9 +519,6 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
-      libpgs:
-        specifier: ^0.9.0
-        version: 0.9.0
       lucide-react:
         specifier: ^1.91.0
         version: 1.91.0(@types/react@19.3.0)(react@19.3.1)

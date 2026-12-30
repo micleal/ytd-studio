@@ -13,6 +13,7 @@ import { join } from "node:path";
 import {
   AppSettingsSchema,
   CookiesBrowserSchema,
+  PlayerTitleBarStyleSchema,
   SettingsWriteError,
   SubtitleColorSchema,
   ThemeModeSchema,
@@ -39,6 +40,7 @@ export function getDefaultSettings(): AppSettings {
     videoQuality: DEFAULT_APP_SETTINGS.videoQuality,
     videoFormat: DEFAULT_APP_SETTINGS.videoFormat,
     theme: DEFAULT_APP_SETTINGS.theme,
+    playerTitleBarStyle: DEFAULT_APP_SETTINGS.playerTitleBarStyle,
     saveDownloadHistory: DEFAULT_APP_SETTINGS.saveDownloadHistory,
     autoAnalyzeUrl: DEFAULT_APP_SETTINGS.autoAnalyzeUrl,
     closeToTaskbar: DEFAULT_APP_SETTINGS.closeToTaskbar,
@@ -48,7 +50,41 @@ export function getDefaultSettings(): AppSettings {
     subtitleBackgroundEnabled: DEFAULT_APP_SETTINGS.subtitleBackgroundEnabled,
     subtitleColor: DEFAULT_APP_SETTINGS.subtitleColor,
     volume: DEFAULT_APP_SETTINGS.volume,
+    hardwareAcceleration: DEFAULT_APP_SETTINGS.hardwareAcceleration,
+    directCompositionOverlays: DEFAULT_APP_SETTINGS.directCompositionOverlays,
   };
+}
+
+export function readStartupGraphicsSettings(): {
+  hardwareAcceleration: boolean;
+  directCompositionOverlays: boolean;
+} {
+  const defaults = {
+    hardwareAcceleration: DEFAULT_APP_SETTINGS.hardwareAcceleration,
+    directCompositionOverlays: DEFAULT_APP_SETTINGS.directCompositionOverlays,
+  };
+  const settingsFile = getSettingsFilePath();
+  try {
+    if (!existsSync(settingsFile)) {
+      return defaults;
+    }
+    const parsed = JSON.parse(readFileSync(settingsFile, "utf-8")) as Record<
+      string,
+      unknown
+    >;
+    return {
+      hardwareAcceleration:
+        typeof parsed.hardwareAcceleration === "boolean"
+          ? parsed.hardwareAcceleration
+          : defaults.hardwareAcceleration,
+      directCompositionOverlays:
+        typeof parsed.directCompositionOverlays === "boolean"
+          ? parsed.directCompositionOverlays
+          : defaults.directCompositionOverlays,
+    };
+  } catch {
+    return defaults;
+  }
 }
 
 export class SettingsService extends Context.Service<
@@ -139,6 +175,11 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         defaults.videoFormat,
       ),
       theme: decodeOrDefault(ThemeModeSchema, parsed.theme, defaults.theme),
+      playerTitleBarStyle: decodeOrDefault(
+        PlayerTitleBarStyleSchema,
+        parsed.playerTitleBarStyle,
+        defaults.playerTitleBarStyle,
+      ),
       saveDownloadHistory:
         typeof parsed.saveDownloadHistory === "boolean"
           ? parsed.saveDownloadHistory
@@ -177,6 +218,14 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         typeof parsed.volume === "number" && Number.isFinite(parsed.volume)
           ? Math.min(1, Math.max(0, parsed.volume))
           : defaults.volume,
+      hardwareAcceleration:
+        typeof parsed.hardwareAcceleration === "boolean"
+          ? parsed.hardwareAcceleration
+          : defaults.hardwareAcceleration,
+      directCompositionOverlays:
+        typeof parsed.directCompositionOverlays === "boolean"
+          ? parsed.directCompositionOverlays
+          : defaults.directCompositionOverlays,
     };
     return merged;
   } catch (error) {
@@ -190,7 +239,10 @@ export const SettingsServiceLive = Layer.succeed(SettingsService, {
   update: (partial) =>
     Effect.gen(function* () {
       const current = yield* loadSettingsEffect;
-      const candidate = { ...current, ...partial };
+      const definedPartial = Object.fromEntries(
+        Object.entries(partial).filter(([, value]) => value !== undefined),
+      );
+      const candidate = { ...current, ...definedPartial };
       const next = yield* Effect.try({
         try: () => Schema.decodeUnknownSync(AppSettingsSchema)(candidate),
         catch: (cause) =>

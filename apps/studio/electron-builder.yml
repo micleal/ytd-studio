@@ -127,4 +127,5 @@ linux:
 publish:
   provider: github
   owner: micleal
-  repo: yt-dlp-app
+  repo: ytd-studio
+  releaseType: draft

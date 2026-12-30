@@ -2,7 +2,7 @@ import { AlertTriangle, ExternalLink, FolderOpen } from "lucide-react";
 
 import type { PlayerMediaState } from "@ytd/shared";
 
-import { Button } from "../button";
+import { Button } from "@ytd/ui/components/button";
 
 interface PlayerErrorStateProps {
   media: PlayerMediaState;

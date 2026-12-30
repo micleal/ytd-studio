@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { parseLrc } from "@ytd/shared";
 
-import { cn } from "../../lib/utils";
-import { ScrollArea } from "../scroll-area";
+import { cn } from "@ytd/ui/lib/utils";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
 
 interface PlayerLyricsViewProps {
   lyrics: string;

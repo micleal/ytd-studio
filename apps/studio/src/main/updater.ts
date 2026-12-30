@@ -8,6 +8,15 @@ type StateListener = (state: UpdateState) => void;
 const STARTUP_CHECK_DELAY_MS = 10_000;
 const PERIODIC_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
+export type UpdateChannel = "alpha" | "beta" | "release";
+
+function getUpdateChannel(version: string): UpdateChannel {
+  const prerelease = version.split("-")[1]?.toLowerCase();
+  if (prerelease?.startsWith("alpha")) return "alpha";
+  if (prerelease?.startsWith("beta")) return "beta";
+  return "release";
+}
+
 let state: UpdateState = {
   status: "idle",
   currentVersion: app.getVersion(),
@@ -40,9 +49,13 @@ export function initAutoUpdater(onStateChanged: StateListener): void {
     return;
   }
 
+  const channel = getUpdateChannel(app.getVersion());
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowPrerelease = app.getVersion().includes("-");
+  autoUpdater.allowPrerelease = channel !== "release";
+  if (channel !== "release") {
+    autoUpdater.channel = channel;
+  }
 
   autoUpdater.on("checking-for-update", () => {
     setState({ status: "checking", error: null });

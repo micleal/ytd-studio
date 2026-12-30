@@ -13,8 +13,7 @@
     "./lib/highlighter": "./src/lib/highlighter.tsx",
     "./lib/*": "./src/lib/*.ts",
     "./hooks/*": "./src/hooks/*.ts",
-    "./components/*": "./src/components/*.tsx",
-    "./components/player/*": "./src/components/player/*.tsx"
+    "./components/*": "./src/components/*.tsx"
   },
   "scripts": {
     "build": "tsc --noEmit",
@@ -30,7 +29,6 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
-    "libpgs": "^0.9.0",
     "lucide-react": "^1.91.0",
     "qrdx": "^0.0.70",
     "recharts": "3.8.0",

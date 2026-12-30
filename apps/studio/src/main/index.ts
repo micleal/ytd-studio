@@ -69,6 +69,7 @@ import { RemoteServerServiceLive, startRemoteServer } from "./remote-server";
 import { SavedQueueService, SavedQueueServiceLive } from "./saved-queue";
 import {
   getDefaultSettings,
+  readStartupGraphicsSettings,
   SettingsService,
   SettingsServiceLive,
 } from "./settings";
@@ -605,19 +606,72 @@ function createTray(): void {
 }
 
 function attachWindowStateListeners(win: BrowserWindow): void {
+  let isMoving = false;
+  let moveEndTimer: NodeJS.Timeout | null = null;
+
+  const clearMoveEndTimer = () => {
+    if (moveEndTimer) {
+      clearTimeout(moveEndTimer);
+      moveEndTimer = null;
+    }
+  };
+
   const emitWindowState = () => {
     if (!win.isDestroyed()) {
       win.webContents.send("window:state-change", {
         isMaximized: win.isMaximized(),
         isFullScreen: win.isFullScreen(),
+        isMoving,
       });
     }
   };
 
-  win.on("maximize", emitWindowState);
-  win.on("unmaximize", emitWindowState);
-  win.on("enter-full-screen", emitWindowState);
-  win.on("leave-full-screen", emitWindowState);
+  const handleStateTransition = () => {
+    clearMoveEndTimer();
+    isMoving = false;
+    emitWindowState();
+  };
+
+  const handleMove = () => {
+    if (
+      win.isDestroyed() ||
+      win.isMaximized() ||
+      win.isMinimized() ||
+      win.isFullScreen()
+    ) {
+      return;
+    }
+    if (!isMoving) {
+      isMoving = true;
+      emitWindowState();
+    }
+    if (process.platform === "linux") {
+      clearMoveEndTimer();
+      moveEndTimer = setTimeout(() => {
+        moveEndTimer = null;
+        if (isMoving) {
+          isMoving = false;
+          emitWindowState();
+        }
+      }, 300);
+    }
+  };
+
+  const handleMoved = () => {
+    clearMoveEndTimer();
+    if (!isMoving) return;
+    isMoving = false;
+    emitWindowState();
+  };
+
+  win.on("maximize", handleStateTransition);
+  win.on("unmaximize", handleStateTransition);
+  win.on("enter-full-screen", handleStateTransition);
+  win.on("leave-full-screen", handleStateTransition);
+  win.on("move", handleMove);
+  win.on("moved", handleMoved);
+  win.on("resized", handleMoved);
+  win.on("closed", clearMoveEndTimer);
 }
 const iconPath = resolveAppIconPath();
 
@@ -1231,6 +1285,12 @@ function registerIpcHandlers(): void {
       );
     },
   );
+  ipcMain.handle("app:restart", () => {
+    app.relaunch();
+    isQuitting = true;
+    app.quit();
+  });
+
   ipcMain.handle("app:get-about-info", () => ({
     name: app.getName(),
     appVersion: app.getVersion(),
@@ -1797,6 +1857,8 @@ function registerIpcHandlers(): void {
     ),
   );
 
+  ipcMain.handle("settings:get-startup-graphics", () => startupGraphicsSettings);
+
   ipcMain.handle(
     "settings:update",
     async (_event, partial: Partial<AppSettings>) => {
@@ -1924,15 +1986,19 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle("system:select-directory", async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ["openDirectory", "createDirectory"],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
-      return null;
-    }
-    return result.filePaths[0];
-  });
+  ipcMain.handle(
+    "system:select-directory",
+    async (event, actualOutputDir?: string) => {
+      const result = await dialog.showOpenDialog({
+        defaultPath: actualOutputDir,
+        properties: ["openDirectory", "createDirectory"],
+      });
+      if (result.canceled || result.filePaths.length === 0) {
+        return null;
+      }
+      return result.filePaths[0];
+    },
+  );
 
   ipcMain.handle("system:open-path", async (_event, targetPath: string) => {
     await shell.openPath(targetPath);
@@ -2068,6 +2134,22 @@ if (process.platform === "win32") {
 
 function hasPlayerFlag(args: string[]): boolean {
   return args.some((arg) => arg === PLAYER_MODE_FLAG);
+}
+
+if (process.platform === "linux") {
+  // Require portal v4 so file chooser dialogs honor defaultPath, falling back to native dialogs otherwise.
+  app.commandLine.appendSwitch("xdg-portal-required-version", "4");
+}
+
+const startupGraphicsSettings = readStartupGraphicsSettings();
+if (!startupGraphicsSettings.hardwareAcceleration) {
+  app.disableHardwareAcceleration();
+} else if (
+  process.platform === "win32" &&
+  !startupGraphicsSettings.directCompositionOverlays
+) {
+  // Keep video inside Chromium's layer tree so frames don't drift during resize drags.
+  app.commandLine.appendSwitch("disable-direct-composition-video-overlays");
 }
 
 const gotTheLock = IS_DEV ? true : app.requestSingleInstanceLock();

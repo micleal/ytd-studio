@@ -2,13 +2,13 @@ import { FilePlus, Film, ListMusic } from "lucide-react";
 
 import type { PlayerMediaPlaylist } from "@ytd/shared";
 
-import { Button } from "../button";
+import { Button } from "@ytd/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "../dropdown-menu";
+} from "@ytd/ui/components/dropdown-menu";
 
 interface PlayerEmptyStateProps {
   onOpenMedia: () => void;

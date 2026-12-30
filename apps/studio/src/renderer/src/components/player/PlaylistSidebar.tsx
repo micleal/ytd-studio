@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@ytd/ui/lib/utils";
 import { AlertTriangle, ListMusic, Trash2, X } from "lucide-react";
 
 import {
@@ -8,9 +8,9 @@ import {
   type PlayerMediaState,
 } from "@ytd/shared";
 
-import { Badge } from "../badge";
-import { Button } from "../button";
-import { ScrollArea } from "../scroll-area";
+import { Badge } from "@ytd/ui/components/badge";
+import { Button } from "@ytd/ui/components/button";
+import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import {
   Sidebar,
   SidebarContent,
@@ -20,7 +20,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "../sidebar";
+} from "@ytd/ui/components/sidebar";
 
 export interface PlaylistSidebarTriggerProps {
   activePlaylist: PlayerMediaPlaylist | null;
@@ -30,6 +30,7 @@ export interface PlaylistSidebarTriggerProps {
 }
 
 export interface PlaylistSidebarProps extends PlaylistSidebarTriggerProps {
+  overlayTitleBar?: boolean;
   onPlayTrack: (track: MediaPayload) => void;
 }
 
@@ -67,6 +68,8 @@ export function PlaylistSidebarTrigger({
 export function PlaylistSidebar({
   activePlaylist,
   currentMedia,
+  isPlayerFullscreen,
+  overlayTitleBar = false,
   onPlayTrack,
 }: PlaylistSidebarProps) {
   const { open, setOpen } = useSidebar();
@@ -91,6 +94,9 @@ export function PlaylistSidebar({
         collapsible="none"
         className="h-full w-96 bg-transparent text-white"
       >
+        {overlayTitleBar && !isPlayerFullscreen && (
+          <div className="app-drag h-9 shrink-0" aria-hidden="true" />
+        )}
         <SidebarHeader className="flex flex-row items-center justify-between border-b border-white/10 px-4 py-3">
           <span className="flex items-center justify-center gap-2 truncate text-sm font-medium text-white">
             <ListMusic className="size-5" />

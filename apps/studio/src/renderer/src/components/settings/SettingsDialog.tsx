@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  AlertTriangle,
   Bug,
   Download,
   Palette,
+  RotateCcw,
   Settings2,
   SlidersHorizontal,
   Smartphone,
@@ -14,6 +16,7 @@ import type {
   AppSettings,
   BinaryStatus,
   CookiesBrowser,
+  PlayerTitleBarStyle,
   ThemeMode,
   YtDlpCheckInterval,
 } from "@ytd/shared";
@@ -196,18 +199,53 @@ export function SettingsForm({
     settings.cookiesFromBrowser,
   );
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
+  const [playerTitleBarStyle, setPlayerTitleBarStyle] =
+    useState<PlayerTitleBarStyle>(settings.playerTitleBarStyle ?? "overlay");
   const [saveDownloadHistory, setSaveDownloadHistory] = useState(
-    settings.saveDownloadHistory,
+    settings.saveDownloadHistory ?? true,
   );
-  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl);
-  const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar);
+  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(
+    settings.autoAnalyzeUrl ?? true,
+  );
+  const [closeToTaskbar, setCloseToTaskbar] = useState(
+    settings.closeToTaskbar ?? false,
+  );
   const [startMinimizedToTray, setStartMinimizedToTray] = useState(
-    settings.startMinimizedToTray,
+    settings.startMinimizedToTray ?? false,
   );
   const [launchAtStartup, setLaunchAtStartup] = useState(
-    settings.launchAtStartup,
+    settings.launchAtStartup ?? false,
   );
+  const [hardwareAcceleration, setHardwareAcceleration] = useState(
+    settings.hardwareAcceleration ?? true,
+  );
+  const [directCompositionOverlays, setDirectCompositionOverlays] = useState(
+    settings.directCompositionOverlays ?? true,
+  );
+  const [dismissedRestartAlert, setDismissedRestartAlert] = useState(false);
+  const [isRestarting, setIsRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  const [startupGraphics, setStartupGraphics] = useState<{
+    hardwareAcceleration: boolean;
+    directCompositionOverlays: boolean;
+  } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void window.api.getStartupGraphicsSettings().then((snapshot) => {
+      if (active) {
+        setStartupGraphics(snapshot);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const needsRestart =
+    startupGraphics !== null &&
+    (hardwareAcceleration !== startupGraphics.hardwareAcceleration ||
+      directCompositionOverlays !== startupGraphics.directCompositionOverlays);
   const onSaveRef = useRef(onSave);
+  const saveTimeoutRef = useRef<number | null>(null);
   const isInitialMountRef = useRef(true);
   useEffect(() => {
     onSaveRef.current = onSave;
@@ -218,7 +256,8 @@ export function SettingsForm({
       isInitialMountRef.current = false;
       return;
     }
-    const timeout = window.setTimeout(() => {
+    saveTimeoutRef.current = window.setTimeout(() => {
+      saveTimeoutRef.current = null;
       void onSaveRef.current({
         outputDir,
         domainDownloadDirs: Object.fromEntries(
@@ -242,6 +281,7 @@ export function SettingsForm({
         ytDlpCheckInterval,
         cookiesFromBrowser,
         theme,
+        playerTitleBarStyle,
         saveDownloadHistory,
         autoAnalyzeUrl,
         closeToTaskbar,
@@ -249,7 +289,12 @@ export function SettingsForm({
         launchAtStartup,
       });
     }, 300);
-    return () => window.clearTimeout(timeout);
+    return () => {
+      if (saveTimeoutRef.current !== null) {
+        window.clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+      }
+    };
   }, [
     outputDir,
     domainFolders,
@@ -258,12 +303,74 @@ export function SettingsForm({
     ytDlpCheckInterval,
     cookiesFromBrowser,
     theme,
+    playerTitleBarStyle,
     saveDownloadHistory,
     autoAnalyzeUrl,
     closeToTaskbar,
     startMinimizedToTray,
     launchAtStartup,
   ]);
+
+  const handleHardwareAccelerationChange = (next: boolean) => {
+    setHardwareAcceleration(next);
+    void onSave({ hardwareAcceleration: next });
+  };
+
+  const handleDirectCompositionOverlaysChange = (next: boolean) => {
+    setDirectCompositionOverlays(next);
+    void onSave({ directCompositionOverlays: next });
+  };
+
+  const handleRestartNow = async () => {
+    if (saveTimeoutRef.current !== null) {
+      window.clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    setIsRestarting(true);
+    setRestartError(null);
+    try {
+      await onSaveRef.current({
+        outputDir,
+        domainDownloadDirs: Object.fromEntries(
+          domainFolders
+            .map(
+              ({ domain, folder }) =>
+                [
+                  domain
+                    .trim()
+                    .toLowerCase()
+                    .replace(/^https?:\/\//, "")
+                    .replace(/^www\./, "")
+                    .replace(/\/$/, ""),
+                  folder.trim(),
+                ] as const,
+            )
+            .filter(([domain, folder]) => domain && folder),
+        ),
+        ytDlpPath,
+        ffmpegPath,
+        ytDlpCheckInterval,
+        cookiesFromBrowser,
+        theme,
+        playerTitleBarStyle,
+        saveDownloadHistory,
+        autoAnalyzeUrl,
+        closeToTaskbar,
+        startMinimizedToTray,
+        launchAtStartup,
+        hardwareAcceleration,
+        directCompositionOverlays,
+      });
+      await window.api.restartApp();
+    } catch (error) {
+      setRestartError(
+        error instanceof Error
+          ? `Could not save settings before restart: ${error.message}`
+          : "Could not save settings before restart.",
+      );
+      setIsRestarting(false);
+    }
+  };
 
   const handleRecheck = async () => {
     await onSave({ ytDlpPath, ffmpegPath });
@@ -302,6 +409,46 @@ export function SettingsForm({
       </nav>
       <ScrollArea className="min-h-0 min-w-0 flex-1">
         <div className="space-y-4 p-4 md:p-6">
+          {needsRestart && !dismissedRestartAlert && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="size-4 shrink-0" />
+                  <span>
+                    Restart YTD Studio to apply your graphics setting changes.
+                  </span>
+                </div>
+                {restartError && (
+                  <p className="text-destructive pl-6.5 text-xs">
+                    {restartError}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isRestarting}
+                  onClick={() => setDismissedRestartAlert(true)}
+                >
+                  Later
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isRestarting}
+                  onClick={() => void handleRestartNow()}
+                >
+                  <RotateCcw className="mr-1.5 size-3.5" />
+                  Restart now
+                </Button>
+              </div>
+            </div>
+          )}
           {section === "devices" && <DevicesSettings />}
           {section === "downloads" && (
             <DownloadsSettings
@@ -326,7 +473,12 @@ export function SettingsForm({
             />
           )}
           {section === "appearance" && (
-            <AppearanceSettings theme={theme} onThemeChange={setTheme} />
+            <AppearanceSettings
+              theme={theme}
+              onThemeChange={setTheme}
+              playerTitleBarStyle={playerTitleBarStyle}
+              onPlayerTitleBarStyleChange={setPlayerTitleBarStyle}
+            />
           )}
           {section === "general" && (
             <GeneralSettings
@@ -344,6 +496,12 @@ export function SettingsForm({
               onStartMinimizedToTrayChange={setStartMinimizedToTray}
               closeToTaskbar={closeToTaskbar}
               onCloseToTaskbarChange={setCloseToTaskbar}
+              hardwareAcceleration={hardwareAcceleration}
+              onHardwareAccelerationChange={handleHardwareAccelerationChange}
+              directCompositionOverlays={directCompositionOverlays}
+              onDirectCompositionOverlaysChange={
+                handleDirectCompositionOverlaysChange
+              }
             />
           )}
           {section === "debug" && <DebugSettings />}

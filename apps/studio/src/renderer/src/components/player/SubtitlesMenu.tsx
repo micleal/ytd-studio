@@ -10,7 +10,7 @@ import {
 
 import type { PlayerSubtitleTrack, SubtitleColor } from "@ytd/shared";
 
-import { Skeleton } from "../skeleton";
+import { Skeleton } from "@ytd/ui/components/skeleton";
 
 interface SubtitlesMenuProps {
   tracks: PlayerSubtitleTrack[];

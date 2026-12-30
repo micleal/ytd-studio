@@ -25,12 +25,13 @@ export function DownloadsSettings({
   onDomainFoldersChange,
 }: DownloadsSettingsProps) {
   const handleBrowse = async () => {
-    const dir = await window.api.selectDirectory();
+    const dir = await window.api.selectDirectory(outputDir);
     if (dir) onOutputDirChange(dir);
   };
 
   const handleBrowseDomainFolder = async (index: number) => {
-    const folder = await window.api.selectDirectory();
+    const defaultPath = domainFolders.find((_, i) => i === index)?.folder;
+    const folder = await window.api.selectDirectory(defaultPath);
     if (folder) {
       onDomainFoldersChange((current) =>
         current.map((entry, i) => (i === index ? { ...entry, folder } : entry)),

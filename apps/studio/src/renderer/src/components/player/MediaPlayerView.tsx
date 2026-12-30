@@ -16,13 +16,14 @@ import {
   type PlayerMediaState,
   type PlayerPreferences,
   type PlayerSubtitleTrack,
+  type PlayerTitleBarStyle,
   type PlayerWindowApi,
   type PlaylistLoopMode,
   type SubtitleColor,
   type TaskbarProgressMode,
 } from "@ytd/shared";
 
-import { SidebarProvider } from "../sidebar";
+import { SidebarProvider } from "@ytd/ui/components/sidebar";
 import { PlayerAudioView } from "./PlayerAudioView";
 import { PlayerEmptyState } from "./PlayerEmptyState";
 import { PlayerErrorState } from "./PlayerErrorState";
@@ -65,7 +66,10 @@ export function MediaPlayerView({
   const [platform, setPlatform] = useState<string>("win32");
   const [isMaximized, setIsMaximized] = useState(false);
   const [isWindowFullScreen, setIsWindowFullScreen] = useState(false);
+  const [isWindowMoving, setIsWindowMoving] = useState(false);
   const [theme, setTheme] = useState<PlayerPreferences["theme"]>("dark");
+  const [playerTitleBarStyle, setPlayerTitleBarStyle] =
+    useState<PlayerTitleBarStyle>("overlay");
   const [playbackError, setPlaybackError] = useState<string | null>(null);
 
   // Playback state
@@ -131,6 +135,7 @@ export function MediaPlayerView({
   const [playlists, setPlaylists] = useState<PlayerMediaPlaylist[]>([]);
   const [activePlaylist, setActivePlaylist] =
     useState<PlayerMediaPlaylist | null>(null);
+  const [playlistOpen, setPlaylistOpen] = useState(false);
   const [loopMode, setLoopMode] = useState<PlaylistLoopMode>("none");
   const [shuffleEnabled, setShuffleEnabled] = useState(false);
   const activePlaylistRef = useRef<PlayerMediaPlaylist | null>(null);
@@ -303,6 +308,7 @@ export function MediaPlayerView({
       }
       setPlaylists(savedPlaylists);
       setTheme(settings.theme);
+      setPlayerTitleBarStyle(settings.playerTitleBarStyle ?? "overlay");
       setSubtitleFontSize(settings.subtitleFontSize);
       setSubtitleBackgroundEnabled(settings.subtitleBackgroundEnabled);
       setSubtitleColor(settings.subtitleColor);
@@ -347,6 +353,7 @@ export function MediaPlayerView({
 
     const unsubscribeSettings = api.onSettingsChanged((nextSettings) => {
       setTheme(nextSettings.theme);
+      setPlayerTitleBarStyle(nextSettings.playerTitleBarStyle ?? "overlay");
       setSubtitleFontSize(nextSettings.subtitleFontSize);
       setSubtitleBackgroundEnabled(nextSettings.subtitleBackgroundEnabled);
       setSubtitleColor(nextSettings.subtitleColor);
@@ -357,6 +364,12 @@ export function MediaPlayerView({
     const unsubscribeWindowState = api.onWindowStateChange((state) => {
       setIsMaximized(state.isMaximized);
       setIsWindowFullScreen(state.isFullScreen);
+      if (state.isMoving !== undefined) {
+        setIsWindowMoving(state.isMoving);
+        if (state.isMoving) {
+          setControlsVisible(true);
+        }
+      }
     });
 
     return () => {
@@ -433,20 +446,22 @@ export function MediaPlayerView({
       isPlaying &&
       activeMenu === null &&
       !isHoveringControlsRef.current &&
-      !isDraggingSeek
+      !isDraggingSeek &&
+      !isWindowMoving
     ) {
       hideTimerRef.current = window.setTimeout(() => {
         setControlsVisible(false);
       }, 2400);
     }
-  }, [activeMenu, isDraggingSeek, isPlaying]);
+  }, [activeMenu, isDraggingSeek, isPlaying, isWindowMoving]);
 
   useEffect(() => {
     if (
       !isPlaying ||
       activeMenu !== null ||
       isHoveringControlsRef.current ||
-      isDraggingSeek
+      isDraggingSeek ||
+      isWindowMoving
     ) {
       if (hideTimerRef.current !== null) {
         window.clearTimeout(hideTimerRef.current);
@@ -462,7 +477,7 @@ export function MediaPlayerView({
         window.clearTimeout(hideTimerRef.current);
       }
     };
-  }, [activeMenu, isDraggingSeek, isPlaying]);
+  }, [activeMenu, isDraggingSeek, isPlaying, isWindowMoving]);
 
   useEffect(() => {
     if (activeMenu === null) return;
@@ -1180,7 +1195,56 @@ export function MediaPlayerView({
   const bufferedPercent =
     duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
   const effectiveVolume = isMuted ? 0 : volume;
-  const showHud = controlsVisible || !isPlaying || activeMenu !== null;
+  const showHud =
+    controlsVisible || !isPlaying || activeMenu !== null || isWindowMoving;
+  const overlayTitleBar =
+    playerTitleBarStyle === "overlay" && Boolean(media && !isAudio && !hasError);
+
+  const handleSetTitleBarOverlay = useCallback(
+    (options: { color?: string; symbolColor?: string }) => {
+      void api.setTitleBarOverlay?.(options);
+    },
+    [api],
+  );
+
+  const renderTitleBar = (overlay: boolean) => (
+    <PlayerTitleBar
+      media={media}
+      defaultTitle={fallbackPlayerTitle}
+      isMac={isMac}
+      isWindowFullScreen={isWindowFullScreen}
+      isMaximized={isMaximized}
+      overlay={overlay}
+      visible={!overlay || showHud}
+      reserveWindowControlsSpace={!isMac && !(overlay && playlistOpen)}
+      onMouseEnter={
+        overlay
+          ? () => {
+              isHoveringControlsRef.current = true;
+              setControlsVisible(true);
+            }
+          : undefined
+      }
+      onMouseLeave={
+        overlay
+          ? () => {
+              isHoveringControlsRef.current = false;
+              bumpControlsVisibility();
+            }
+          : undefined
+      }
+      onSetTitleBarOverlay={
+        api.setTitleBarOverlay ? handleSetTitleBarOverlay : undefined
+      }
+      onOpenMedia={() => void handleOpenMedia()}
+      onOpenStudio={() => void handleOpenStudio()}
+      onShowInFolder={(filePath) => void api.showInFolder(filePath)}
+      onOpenExternal={(filePath) => void api.openPath(filePath)}
+      onMinimize={() => void api.minimizeWindow()}
+      onToggleMaximize={() => void api.toggleMaximizeWindow()}
+      onClose={() => void api.closeWindow()}
+    />
+  );
 
   const toggleMenu = useCallback((menu: Exclude<ControlMenu, null>) => {
     setActiveMenu((current) => (current === menu ? null : menu));
@@ -1229,7 +1293,8 @@ export function MediaPlayerView({
 
   return (
     <SidebarProvider
-      defaultOpen={false}
+      open={playlistOpen}
+      onOpenChange={setPlaylistOpen}
       disableShortcut
       style={{ "--sidebar-width": "24rem" } as CSSProperties}
     >
@@ -1240,25 +1305,24 @@ export function MediaPlayerView({
           aria-hidden="true"
         />
 
-        <PlayerTitleBar
-          media={media}
-          defaultTitle={fallbackPlayerTitle}
-          isMac={isMac}
-          isWindowFullScreen={isWindowFullScreen}
-          isMaximized={isMaximized}
-          onOpenMedia={() => void handleOpenMedia()}
-          onOpenStudio={() => void handleOpenStudio()}
-          onShowInFolder={(filePath) => void api.showInFolder(filePath)}
-          onOpenExternal={(filePath) => void api.openPath(filePath)}
-          onMinimize={() => void api.minimizeWindow()}
-          onToggleMaximize={() => void api.toggleMaximizeWindow()}
-          onClose={() => void api.closeWindow()}
-        />
+        {!overlayTitleBar && renderTitleBar(false)}
 
         <div
           ref={playerContainerRef}
           onMouseMove={bumpControlsVisibility}
-          onMouseLeave={() => {
+          onMouseLeave={(event) => {
+            if (isWindowMoving) return;
+            // On Windows, entering an app-drag region triggers mouseleave inside the top bar bounds.
+            if (
+              overlayTitleBar &&
+              !isPlayerFullscreen &&
+              event.clientX > 0 &&
+              event.clientX < window.innerWidth &&
+              event.clientY > 0 &&
+              event.clientY <= 36
+            ) {
+              return;
+            }
             if (isPlaying && activeMenu === null && !isDraggingSeek) {
               setControlsVisible(false);
             }
@@ -1268,6 +1332,7 @@ export function MediaPlayerView({
           } ${!isAudio && !showHud && !hasError ? "cursor-none" : ""}`}
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden">
+            {overlayTitleBar && !isPlayerFullscreen && renderTitleBar(true)}
             {!media ? (
               <PlayerEmptyState
                 onOpenMedia={() => void handleOpenMedia()}
@@ -1580,6 +1645,7 @@ export function MediaPlayerView({
             activePlaylist={activePlaylist}
             currentMedia={media}
             isPlayerFullscreen={isPlayerFullscreen}
+            overlayTitleBar={overlayTitleBar}
             showHud={showHud}
             onPlayTrack={playPlaylistItem}
           />
