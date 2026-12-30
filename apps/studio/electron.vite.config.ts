@@ -11,7 +11,13 @@ export default defineConfig({
     },
     build: {
       externalizeDeps: {
-        exclude: ["@ytd/shared", "effect", "@t3-oss/env-core", "zod"],
+        exclude: [
+          "@ytd/shared",
+          "effect",
+          "@t3-oss/env-core",
+          "zod",
+          "electron-updater",
+        ],
       },
     },
   },
