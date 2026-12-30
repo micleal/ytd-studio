@@ -119,6 +119,7 @@ const api = {
   }> => ipcRenderer.invoke("remote:get-pairing"),
   getAboutInfo: (): Promise<AboutInfo> =>
     ipcRenderer.invoke("app:get-about-info"),
+  restartApp: (): Promise<void> => ipcRenderer.invoke("app:restart"),
   getUpdateState: (): Promise<UpdateState> =>
     ipcRenderer.invoke("updater:get-state"),
   checkForUpdates: (): Promise<UpdateState> =>

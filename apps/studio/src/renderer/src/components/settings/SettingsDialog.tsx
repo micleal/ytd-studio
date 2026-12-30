@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  AlertTriangle,
   Bug,
   Download,
   Palette,
+  RotateCcw,
   Settings2,
   SlidersHorizontal,
   Smartphone,
@@ -213,6 +215,14 @@ export function SettingsForm({
   const [directCompositionOverlays, setDirectCompositionOverlays] = useState(
     settings.directCompositionOverlays,
   );
+  const [dismissedRestartAlert, setDismissedRestartAlert] = useState(false);
+  const [initialGraphics] = useState(() => ({
+    hardwareAcceleration: settings.hardwareAcceleration,
+    directCompositionOverlays: settings.directCompositionOverlays,
+  }));
+  const needsRestart =
+    hardwareAcceleration !== initialGraphics.hardwareAcceleration ||
+    directCompositionOverlays !== initialGraphics.directCompositionOverlays;
   const onSaveRef = useRef(onSave);
   const isInitialMountRef = useRef(true);
   useEffect(() => {
@@ -312,6 +322,37 @@ export function SettingsForm({
       </nav>
       <ScrollArea className="min-h-0 min-w-0 flex-1">
         <div className="space-y-4 p-4 md:p-6">
+          {needsRestart && !dismissedRestartAlert && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
+            >
+              <div className="flex items-center gap-2.5 text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>
+                  Restart YTD Studio to apply your graphics setting changes.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setDismissedRestartAlert(true)}
+                >
+                  Later
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void window.api.restartApp()}
+                >
+                  <RotateCcw className="mr-1.5 size-3.5" />
+                  Restart now
+                </Button>
+              </div>
+            </div>
+          )}
           {section === "devices" && <DevicesSettings />}
           {section === "downloads" && (
             <DownloadsSettings

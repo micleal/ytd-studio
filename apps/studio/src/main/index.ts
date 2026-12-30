@@ -1284,6 +1284,12 @@ function registerIpcHandlers(): void {
       );
     },
   );
+  ipcMain.handle("app:restart", () => {
+    app.relaunch();
+    isQuitting = true;
+    app.exit(0);
+  });
+
   ipcMain.handle("app:get-about-info", () => ({
     name: app.getName(),
     appVersion: app.getVersion(),
