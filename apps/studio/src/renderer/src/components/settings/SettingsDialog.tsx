@@ -200,28 +200,32 @@ export function SettingsForm({
   );
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
   const [playerTitleBarStyle, setPlayerTitleBarStyle] =
-    useState<PlayerTitleBarStyle>(settings.playerTitleBarStyle);
+    useState<PlayerTitleBarStyle>(settings.playerTitleBarStyle ?? "overlay");
   const [saveDownloadHistory, setSaveDownloadHistory] = useState(
-    settings.saveDownloadHistory,
+    settings.saveDownloadHistory ?? true,
   );
-  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(settings.autoAnalyzeUrl);
-  const [closeToTaskbar, setCloseToTaskbar] = useState(settings.closeToTaskbar);
+  const [autoAnalyzeUrl, setAutoAnalyzeUrl] = useState(
+    settings.autoAnalyzeUrl ?? true,
+  );
+  const [closeToTaskbar, setCloseToTaskbar] = useState(
+    settings.closeToTaskbar ?? false,
+  );
   const [startMinimizedToTray, setStartMinimizedToTray] = useState(
-    settings.startMinimizedToTray,
+    settings.startMinimizedToTray ?? false,
   );
   const [launchAtStartup, setLaunchAtStartup] = useState(
-    settings.launchAtStartup,
+    settings.launchAtStartup ?? false,
   );
   const [hardwareAcceleration, setHardwareAcceleration] = useState(
-    settings.hardwareAcceleration,
+    settings.hardwareAcceleration ?? true,
   );
   const [directCompositionOverlays, setDirectCompositionOverlays] = useState(
-    settings.directCompositionOverlays,
+    settings.directCompositionOverlays ?? true,
   );
   const [dismissedRestartAlert, setDismissedRestartAlert] = useState(false);
   const [initialGraphics] = useState(() => ({
-    hardwareAcceleration: settings.hardwareAcceleration,
-    directCompositionOverlays: settings.directCompositionOverlays,
+    hardwareAcceleration: settings.hardwareAcceleration ?? true,
+    directCompositionOverlays: settings.directCompositionOverlays ?? true,
   }));
   const needsRestart =
     hardwareAcceleration !== initialGraphics.hardwareAcceleration ||
@@ -267,8 +271,6 @@ export function SettingsForm({
         closeToTaskbar,
         startMinimizedToTray,
         launchAtStartup,
-        hardwareAcceleration,
-        directCompositionOverlays,
       });
     }, 300);
     return () => window.clearTimeout(timeout);
@@ -286,9 +288,17 @@ export function SettingsForm({
     closeToTaskbar,
     startMinimizedToTray,
     launchAtStartup,
-    hardwareAcceleration,
-    directCompositionOverlays,
   ]);
+
+  const handleHardwareAccelerationChange = (next: boolean) => {
+    setHardwareAcceleration(next);
+    void onSave({ hardwareAcceleration: next });
+  };
+
+  const handleDirectCompositionOverlaysChange = (next: boolean) => {
+    setDirectCompositionOverlays(next);
+    void onSave({ directCompositionOverlays: next });
+  };
 
   const handleRecheck = async () => {
     await onSave({ ytDlpPath, ffmpegPath });
@@ -406,9 +416,11 @@ export function SettingsForm({
               closeToTaskbar={closeToTaskbar}
               onCloseToTaskbarChange={setCloseToTaskbar}
               hardwareAcceleration={hardwareAcceleration}
-              onHardwareAccelerationChange={setHardwareAcceleration}
+              onHardwareAccelerationChange={handleHardwareAccelerationChange}
               directCompositionOverlays={directCompositionOverlays}
-              onDirectCompositionOverlaysChange={setDirectCompositionOverlays}
+              onDirectCompositionOverlaysChange={
+                handleDirectCompositionOverlaysChange
+              }
             />
           )}
           {section === "debug" && <DebugSettings />}

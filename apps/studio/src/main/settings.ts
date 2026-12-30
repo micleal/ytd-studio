@@ -239,7 +239,10 @@ export const SettingsServiceLive = Layer.succeed(SettingsService, {
   update: (partial) =>
     Effect.gen(function* () {
       const current = yield* loadSettingsEffect;
-      const candidate = { ...current, ...partial };
+      const definedPartial = Object.fromEntries(
+        Object.entries(partial).filter(([, value]) => value !== undefined),
+      );
+      const candidate = { ...current, ...definedPartial };
       const next = yield* Effect.try({
         try: () => Schema.decodeUnknownSync(AppSettingsSchema)(candidate),
         catch: (cause) =>

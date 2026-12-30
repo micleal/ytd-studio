@@ -670,6 +670,7 @@ function attachWindowStateListeners(win: BrowserWindow): void {
   win.on("leave-full-screen", handleStateTransition);
   win.on("move", handleMove);
   win.on("moved", handleMoved);
+  win.on("resized", handleMoved);
   win.on("closed", clearMoveEndTimer);
 }
 const iconPath = resolveAppIconPath();
