@@ -223,6 +223,8 @@ export function SettingsForm({
     settings.directCompositionOverlays ?? true,
   );
   const [dismissedRestartAlert, setDismissedRestartAlert] = useState(false);
+  const [isRestarting, setIsRestarting] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
   const [startupGraphics, setStartupGraphics] = useState<{
     hardwareAcceleration: boolean;
     directCompositionOverlays: boolean;
@@ -243,6 +245,7 @@ export function SettingsForm({
     (hardwareAcceleration !== startupGraphics.hardwareAcceleration ||
       directCompositionOverlays !== startupGraphics.directCompositionOverlays);
   const onSaveRef = useRef(onSave);
+  const saveTimeoutRef = useRef<number | null>(null);
   const isInitialMountRef = useRef(true);
   useEffect(() => {
     onSaveRef.current = onSave;
@@ -253,7 +256,8 @@ export function SettingsForm({
       isInitialMountRef.current = false;
       return;
     }
-    const timeout = window.setTimeout(() => {
+    saveTimeoutRef.current = window.setTimeout(() => {
+      saveTimeoutRef.current = null;
       void onSaveRef.current({
         outputDir,
         domainDownloadDirs: Object.fromEntries(
@@ -285,7 +289,12 @@ export function SettingsForm({
         launchAtStartup,
       });
     }, 300);
-    return () => window.clearTimeout(timeout);
+    return () => {
+      if (saveTimeoutRef.current !== null) {
+        window.clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+      }
+    };
   }, [
     outputDir,
     domainFolders,
@@ -310,6 +319,57 @@ export function SettingsForm({
   const handleDirectCompositionOverlaysChange = (next: boolean) => {
     setDirectCompositionOverlays(next);
     void onSave({ directCompositionOverlays: next });
+  };
+
+  const handleRestartNow = async () => {
+    if (saveTimeoutRef.current !== null) {
+      window.clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    setIsRestarting(true);
+    setRestartError(null);
+    try {
+      await onSaveRef.current({
+        outputDir,
+        domainDownloadDirs: Object.fromEntries(
+          domainFolders
+            .map(
+              ({ domain, folder }) =>
+                [
+                  domain
+                    .trim()
+                    .toLowerCase()
+                    .replace(/^https?:\/\//, "")
+                    .replace(/^www\./, "")
+                    .replace(/\/$/, ""),
+                  folder.trim(),
+                ] as const,
+            )
+            .filter(([domain, folder]) => domain && folder),
+        ),
+        ytDlpPath,
+        ffmpegPath,
+        ytDlpCheckInterval,
+        cookiesFromBrowser,
+        theme,
+        playerTitleBarStyle,
+        saveDownloadHistory,
+        autoAnalyzeUrl,
+        closeToTaskbar,
+        startMinimizedToTray,
+        launchAtStartup,
+        hardwareAcceleration,
+        directCompositionOverlays,
+      });
+      await window.api.restartApp();
+    } catch (error) {
+      setRestartError(
+        error instanceof Error
+          ? `Could not save settings before restart: ${error.message}`
+          : "Could not save settings before restart.",
+      );
+      setIsRestarting(false);
+    }
   };
 
   const handleRecheck = async () => {
@@ -354,17 +414,25 @@ export function SettingsForm({
               role="alert"
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
             >
-              <div className="flex items-center gap-2.5 text-amber-700 dark:text-amber-300">
-                <AlertTriangle className="size-4 shrink-0" />
-                <span>
-                  Restart YTD Studio to apply your graphics setting changes.
-                </span>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="size-4 shrink-0" />
+                  <span>
+                    Restart YTD Studio to apply your graphics setting changes.
+                  </span>
+                </div>
+                {restartError && (
+                  <p className="text-destructive pl-6.5 text-xs">
+                    {restartError}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
+                  disabled={isRestarting}
                   onClick={() => setDismissedRestartAlert(true)}
                 >
                   Later
@@ -372,7 +440,8 @@ export function SettingsForm({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => void window.api.restartApp()}
+                  disabled={isRestarting}
+                  onClick={() => void handleRestartNow()}
                 >
                   <RotateCcw className="mr-1.5 size-3.5" />
                   Restart now
