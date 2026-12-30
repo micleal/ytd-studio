@@ -363,8 +363,8 @@ const api = {
 
   checkBinaries: (): Promise<BinaryStatus> =>
     ipcRenderer.invoke("system:check-binaries"),
-  selectDirectory: (): Promise<string | null> =>
-    ipcRenderer.invoke("system:select-directory"),
+  selectDirectory: (actualOutputDir?: string): Promise<string | null> =>
+    ipcRenderer.invoke("system:select-directory", actualOutputDir),
   openPath: (targetPath: string): Promise<void> =>
     ipcRenderer.invoke("system:open-path", targetPath),
   openStudio: (): Promise<void> => ipcRenderer.invoke("system:open-studio"),

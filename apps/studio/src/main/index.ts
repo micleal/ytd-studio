@@ -1924,15 +1924,19 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle("system:select-directory", async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ["openDirectory", "createDirectory"],
-    });
-    if (result.canceled || result.filePaths.length === 0) {
-      return null;
-    }
-    return result.filePaths[0];
-  });
+  ipcMain.handle(
+    "system:select-directory",
+    async (event, actualOutputDir?: string) => {
+      const result = await dialog.showOpenDialog({
+        defaultPath: actualOutputDir,
+        properties: ["openDirectory", "createDirectory"],
+      });
+      if (result.canceled || result.filePaths.length === 0) {
+        return null;
+      }
+      return result.filePaths[0];
+    },
+  );
 
   ipcMain.handle("system:open-path", async (_event, targetPath: string) => {
     await shell.openPath(targetPath);
