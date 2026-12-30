@@ -2136,6 +2136,11 @@ function hasPlayerFlag(args: string[]): boolean {
   return args.some((arg) => arg === PLAYER_MODE_FLAG);
 }
 
+if (process.platform === "linux") {
+  // Require portal v4 so file chooser dialogs honor defaultPath, falling back to native dialogs otherwise.
+  app.commandLine.appendSwitch("xdg-portal-required-version", "4");
+}
+
 const startupGraphicsSettings = readStartupGraphicsSettings();
 if (!startupGraphicsSettings.hardwareAcceleration) {
   app.disableHardwareAcceleration();
