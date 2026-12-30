@@ -16,6 +16,7 @@ import type {
   AppSettings,
   BinaryStatus,
   CookiesBrowser,
+  PlayerTitleBarStyle,
   ThemeMode,
   YtDlpCheckInterval,
 } from "@ytd/shared";
@@ -198,6 +199,8 @@ export function SettingsForm({
     settings.cookiesFromBrowser,
   );
   const [theme, setTheme] = useState<ThemeMode>(settings.theme);
+  const [playerTitleBarStyle, setPlayerTitleBarStyle] =
+    useState<PlayerTitleBarStyle>(settings.playerTitleBarStyle);
   const [saveDownloadHistory, setSaveDownloadHistory] = useState(
     settings.saveDownloadHistory,
   );
@@ -258,6 +261,7 @@ export function SettingsForm({
         ytDlpCheckInterval,
         cookiesFromBrowser,
         theme,
+        playerTitleBarStyle,
         saveDownloadHistory,
         autoAnalyzeUrl,
         closeToTaskbar,
@@ -276,6 +280,7 @@ export function SettingsForm({
     ytDlpCheckInterval,
     cookiesFromBrowser,
     theme,
+    playerTitleBarStyle,
     saveDownloadHistory,
     autoAnalyzeUrl,
     closeToTaskbar,
@@ -377,7 +382,12 @@ export function SettingsForm({
             />
           )}
           {section === "appearance" && (
-            <AppearanceSettings theme={theme} onThemeChange={setTheme} />
+            <AppearanceSettings
+              theme={theme}
+              onThemeChange={setTheme}
+              playerTitleBarStyle={playerTitleBarStyle}
+              onPlayerTitleBarStyleChange={setPlayerTitleBarStyle}
+            />
           )}
           {section === "general" && (
             <GeneralSettings

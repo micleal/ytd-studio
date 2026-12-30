@@ -1,4 +1,4 @@
-import type { ThemeMode } from "@ytd/shared";
+import type { PlayerTitleBarStyle, ThemeMode } from "@ytd/shared";
 import { cn } from "@ytd/ui";
 import { Label } from "@ytd/ui/components/label";
 
@@ -9,6 +9,61 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
+
+const PLAYER_TITLEBAR_OPTIONS: Array<{
+  value: PlayerTitleBarStyle;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "overlay",
+    label: "Overlay",
+    description: "Transparent bar over video, fades out when idle",
+  },
+  {
+    value: "classic",
+    label: "Classic",
+    description: "Solid bar above the video area",
+  },
+];
+
+function PlayerTitleBarPreviewCard({ mode }: { mode: PlayerTitleBarStyle }) {
+  const isOverlay = mode === "overlay";
+  return (
+    <div className="border-border relative flex h-20 w-full flex-col overflow-hidden rounded-lg border bg-zinc-950">
+      {!isOverlay && (
+        <div className="bg-background border-border flex h-4 shrink-0 items-center justify-between border-b px-2">
+          <div className="flex items-center gap-1">
+            <span className="bg-primary/40 size-2 rounded-[2px]" />
+            <span className="bg-muted-foreground/40 h-1 w-8 rounded-full" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="bg-muted-foreground/30 h-1.5 w-3 rounded-sm" />
+            <span className="bg-muted-foreground/30 h-1.5 w-3 rounded-sm" />
+          </div>
+        </div>
+      )}
+      <div className="relative flex flex-1 items-center justify-center bg-linear-to-br from-zinc-800 via-zinc-900 to-black">
+        {isOverlay && (
+          <div className="absolute inset-x-0 top-0 flex h-5 items-center justify-between bg-linear-to-b from-black/80 via-black/40 to-transparent px-2">
+            <div className="flex items-center gap-1">
+              <span className="size-2 rounded-[2px] bg-white/30" />
+              <span className="h-1 w-8 rounded-full bg-white/70" />
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="h-1.5 w-3 rounded-sm bg-white/40" />
+              <span className="h-1.5 w-3 rounded-sm bg-white/40" />
+            </div>
+          </div>
+        )}
+        <div className="h-3 w-3 rounded-full bg-white/25" />
+        <div className="absolute inset-x-0 bottom-0 flex h-4 items-center gap-1.5 bg-linear-to-t from-black/80 to-transparent px-2">
+          <span className="h-1 flex-1 rounded-full bg-white/25" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function ThemePreviewCard({ mode }: { mode: "light" | "dark" }) {
   const isDark = mode === "dark";
@@ -164,11 +219,15 @@ function ThemePreviewCard({ mode }: { mode: "light" | "dark" }) {
 interface AppearanceSettingsProps {
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
+  playerTitleBarStyle: PlayerTitleBarStyle;
+  onPlayerTitleBarStyleChange: (style: PlayerTitleBarStyle) => void;
 }
 
 export function AppearanceSettings({
   theme,
   onThemeChange,
+  playerTitleBarStyle,
+  onPlayerTitleBarStyleChange,
 }: AppearanceSettingsProps) {
   return (
     <>
@@ -216,6 +275,49 @@ export function AppearanceSettings({
                 >
                   {label}
                 </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <Label>Player titlebar</Label>
+        <div
+          role="radiogroup"
+          aria-label="Player titlebar"
+          className="grid grid-cols-2 gap-3"
+        >
+          {PLAYER_TITLEBAR_OPTIONS.map(({ value, label, description }) => {
+            const selected = playerTitleBarStyle === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onPlayerTitleBarStyleChange(value)}
+                className={cn(
+                  "flex flex-col items-start gap-2 rounded-xl border p-1.5 text-left transition-colors",
+                  selected
+                    ? "border-ring ring-ring/40 bg-accent/40 ring-1"
+                    : "border-border hover:border-muted-foreground/40 hover:bg-muted/40",
+                )}
+              >
+                <PlayerTitleBarPreviewCard mode={value} />
+                <div className="px-1 pb-1">
+                  <div
+                    className={cn(
+                      "text-xs font-medium",
+                      selected ? "text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {label}
+                  </div>
+                  <div className="text-muted-foreground text-[11px]">
+                    {description}
+                  </div>
+                </div>
               </button>
             );
           })}

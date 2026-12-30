@@ -5,6 +5,7 @@ import type {
   PlayerMediaPlaylist,
   PlayerMediaState,
   PlayerSubtitleTrack,
+  PlayerTitleBarStyle,
   SubtitleColor,
   ThemeMode,
 } from "./schemas";
@@ -30,6 +31,7 @@ export interface WindowState {
 
 export interface PlayerPreferences {
   theme: ThemeMode;
+  playerTitleBarStyle?: PlayerTitleBarStyle;
   subtitleFontSize: number;
   subtitleBackgroundEnabled: boolean;
   subtitleColor: SubtitleColor;

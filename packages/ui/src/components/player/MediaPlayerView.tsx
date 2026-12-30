@@ -16,6 +16,7 @@ import {
   type PlayerMediaState,
   type PlayerPreferences,
   type PlayerSubtitleTrack,
+  type PlayerTitleBarStyle,
   type PlayerWindowApi,
   type PlaylistLoopMode,
   type SubtitleColor,
@@ -67,6 +68,8 @@ export function MediaPlayerView({
   const [isWindowFullScreen, setIsWindowFullScreen] = useState(false);
   const [isWindowMoving, setIsWindowMoving] = useState(false);
   const [theme, setTheme] = useState<PlayerPreferences["theme"]>("dark");
+  const [playerTitleBarStyle, setPlayerTitleBarStyle] =
+    useState<PlayerTitleBarStyle>("overlay");
   const [playbackError, setPlaybackError] = useState<string | null>(null);
 
   // Playback state
@@ -305,6 +308,7 @@ export function MediaPlayerView({
       }
       setPlaylists(savedPlaylists);
       setTheme(settings.theme);
+      setPlayerTitleBarStyle(settings.playerTitleBarStyle ?? "overlay");
       setSubtitleFontSize(settings.subtitleFontSize);
       setSubtitleBackgroundEnabled(settings.subtitleBackgroundEnabled);
       setSubtitleColor(settings.subtitleColor);
@@ -349,6 +353,7 @@ export function MediaPlayerView({
 
     const unsubscribeSettings = api.onSettingsChanged((nextSettings) => {
       setTheme(nextSettings.theme);
+      setPlayerTitleBarStyle(nextSettings.playerTitleBarStyle ?? "overlay");
       setSubtitleFontSize(nextSettings.subtitleFontSize);
       setSubtitleBackgroundEnabled(nextSettings.subtitleBackgroundEnabled);
       setSubtitleColor(nextSettings.subtitleColor);
@@ -1192,7 +1197,8 @@ export function MediaPlayerView({
   const effectiveVolume = isMuted ? 0 : volume;
   const showHud =
     controlsVisible || !isPlaying || activeMenu !== null || isWindowMoving;
-  const overlayTitleBar = Boolean(media && !isAudio && !hasError);
+  const overlayTitleBar =
+    playerTitleBarStyle === "overlay" && Boolean(media && !isAudio && !hasError);
 
   const handleSetTitleBarOverlay = useCallback(
     (options: { color?: string; symbolColor?: string }) => {

@@ -13,6 +13,7 @@ import { join } from "node:path";
 import {
   AppSettingsSchema,
   CookiesBrowserSchema,
+  PlayerTitleBarStyleSchema,
   SettingsWriteError,
   SubtitleColorSchema,
   ThemeModeSchema,
@@ -39,6 +40,7 @@ export function getDefaultSettings(): AppSettings {
     videoQuality: DEFAULT_APP_SETTINGS.videoQuality,
     videoFormat: DEFAULT_APP_SETTINGS.videoFormat,
     theme: DEFAULT_APP_SETTINGS.theme,
+    playerTitleBarStyle: DEFAULT_APP_SETTINGS.playerTitleBarStyle,
     saveDownloadHistory: DEFAULT_APP_SETTINGS.saveDownloadHistory,
     autoAnalyzeUrl: DEFAULT_APP_SETTINGS.autoAnalyzeUrl,
     closeToTaskbar: DEFAULT_APP_SETTINGS.closeToTaskbar,
@@ -173,6 +175,11 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         defaults.videoFormat,
       ),
       theme: decodeOrDefault(ThemeModeSchema, parsed.theme, defaults.theme),
+      playerTitleBarStyle: decodeOrDefault(
+        PlayerTitleBarStyleSchema,
+        parsed.playerTitleBarStyle,
+        defaults.playerTitleBarStyle,
+      ),
       saveDownloadHistory:
         typeof parsed.saveDownloadHistory === "boolean"
           ? parsed.saveDownloadHistory
