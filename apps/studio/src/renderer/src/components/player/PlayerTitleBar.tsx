@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import type { FocusEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Download,
@@ -58,9 +59,21 @@ export function PlayerTitleBar({
   onClose: _onClose,
 }: PlayerTitleBarProps) {
   const barRef = useRef<HTMLDivElement>(null);
+  const [hasFocus, setHasFocus] = useState(false);
   const isAudio = media?.mode === "audio";
   const title = media?.title ?? defaultTitle;
   const shouldReserveControls = reserveWindowControlsSpace ?? !isMac;
+  const isVisible = visible || hasFocus;
+
+  const handleFocusCapture = () => {
+    setHasFocus(true);
+  };
+
+  const handleBlurCapture = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setHasFocus(false);
+    }
+  };
 
   useEffect(() => {
     if (isMac || !onSetTitleBarOverlay) return;
@@ -216,16 +229,17 @@ export function PlayerTitleBar({
     return (
       <div
         ref={barRef}
-        inert={!visible}
+        onFocusCapture={handleFocusCapture}
+        onBlurCapture={handleBlurCapture}
         className={`pointer-events-none absolute inset-x-0 top-0 z-30 bg-linear-to-b from-black/80 via-black/40 to-transparent pb-6 transition-opacity duration-200 ${
-          visible ? "opacity-100" : "opacity-0"
+          isVisible ? "opacity-100" : "opacity-0"
         }`}
       >
         <div
           onMouseEnter={onMouseEnter}
           onMouseLeave={onMouseLeave}
           className={`flex h-9 items-center justify-between ${
-            visible ? "app-drag pointer-events-auto" : "pointer-events-none"
+            isVisible ? "app-drag pointer-events-auto" : "pointer-events-none"
           }`}
         >
           {content}
