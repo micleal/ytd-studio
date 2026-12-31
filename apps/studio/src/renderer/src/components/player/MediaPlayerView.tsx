@@ -1,31 +1,22 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 
 import type { TaskbarPlaybackState } from "@ytd/shared";
-
-import {
-  MEDIA_PROTOCOL,
-  normalizeMediaPathForCompare,
-  type MediaPayload,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
-  type PlayerPreferences,
-  type PlayerSubtitleTrack,
-  type PlayerTitleBarStyle,
-  type PlayerWindowApi,
-  type PlaylistLoopMode,
-  type SubtitleColor,
-  type TaskbarProgressMode,
+import { MEDIA_PROTOCOL, normalizeMediaPathForCompare } from "@ytd/shared";
+import type {
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlayerPreferences,
+  PlayerSubtitleTrack,
+  PlayerTitleBarStyle,
+  PlayerWindowApi,
+  PlaylistLoopMode,
+  SubtitleColor,
+  TaskbarProgressMode,
 } from "@ytd/shared";
-
 import { SidebarProvider } from "@ytd/ui/components/sidebar";
+
 import { PlayerAudioView } from "./PlayerAudioView";
 import { PlayerEmptyState } from "./PlayerEmptyState";
 import { PlayerErrorState } from "./PlayerErrorState";
@@ -94,7 +85,6 @@ export function MediaPlayerView({
 
   // Controls & scrubbing UI
   const [controlsVisible, setControlsVisible] = useState(true);
-  const [isAudioMode, setIsAudioMode] = useState(media?.mode === "audio");
   const [activeMenu, setActiveMenu] = useState<ControlMenu>(null);
   const [isDraggingSeek, setIsDraggingSeek] = useState(false);
   const [seekPreviewTime, setSeekPreviewTime] = useState<number | null>(null);
@@ -1325,7 +1315,8 @@ export function MediaPlayerView({
   const showHud =
     controlsVisible || !isPlaying || activeMenu !== null || isWindowMoving;
   const overlayTitleBar =
-    playerTitleBarStyle === "overlay" && Boolean(media && !isAudio && !hasError);
+    playerTitleBarStyle === "overlay" &&
+    Boolean(media && !isAudio && !hasError);
 
   const handleSetTitleBarOverlay = useCallback(
     (options: { color?: string; symbolColor?: string }) => {
