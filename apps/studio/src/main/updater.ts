@@ -1,46 +1,68 @@
 import { app } from "electron";
 import { autoUpdater } from "electron-updater";
 
-import type { UpdateState } from "@ytd/shared";
+import type { UpdateChannel, UpdateState } from "@ytd/shared";
 
 type StateListener = (state: UpdateState) => void;
 
 const STARTUP_CHECK_DELAY_MS = 10_000;
 const PERIODIC_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const PROGRESS_THROTTLE_MS = 250;
 
-export type UpdateChannel = "alpha" | "beta" | "release";
-
-function getUpdateChannel(version: string): UpdateChannel {
+export function inferUpdateChannel(version: string): UpdateChannel {
   const prerelease = version.split("-")[1]?.toLowerCase();
   if (prerelease?.startsWith("alpha")) return "alpha";
   if (prerelease?.startsWith("beta")) return "beta";
   return "release";
 }
 
+function applyChannelConfig(channel: UpdateChannel): void {
+  autoUpdater.channel = channel === "release" ? "latest" : channel;
+  autoUpdater.allowPrerelease = channel !== "release";
+}
+
 let state: UpdateState = {
   status: "idle",
   currentVersion: app.getVersion(),
+  channel: inferUpdateChannel(app.getVersion()),
   availableVersion: null,
   downloadProgress: null,
+  downloadedBytes: null,
+  totalBytes: null,
+  lastCheckedAt: null,
   error: null,
 };
 
 let listener: StateListener | null = null;
 let initialized = false;
+let startupTimer: ReturnType<typeof setTimeout> | null = null;
 let periodicTimer: ReturnType<typeof setInterval> | null = null;
+let activeCheckPromise: Promise<UpdateState> | null = null;
+let activeCheckChannel: UpdateChannel | null = null;
+let activeCheckToken = 0;
+let lastProgressEmitAt = 0;
+let lastProgressPercent = -1;
 
 function setState(patch: Partial<UpdateState>): void {
   state = { ...state, ...patch };
   listener?.(state);
 }
 
+function toErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export function getUpdateState(): UpdateState {
   return state;
 }
 
-export function initAutoUpdater(onStateChanged: StateListener): void {
+export function initAutoUpdater(
+  onStateChanged: StateListener,
+  initialChannel?: UpdateChannel,
+): void {
   listener = onStateChanged;
-  state = { ...state, currentVersion: app.getVersion() };
+  const channel = initialChannel ?? inferUpdateChannel(app.getVersion());
+  state = { ...state, currentVersion: app.getVersion(), channel };
 
   if (initialized) return;
   initialized = true;
@@ -49,23 +71,24 @@ export function initAutoUpdater(onStateChanged: StateListener): void {
     return;
   }
 
-  const channel = getUpdateChannel(app.getVersion());
-  autoUpdater.autoDownload = false;
+  autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowPrerelease = channel !== "release";
-  if (channel !== "release") {
-    autoUpdater.channel = channel;
-  }
+  applyChannelConfig(channel);
 
   autoUpdater.on("checking-for-update", () => {
     setState({ status: "checking", error: null });
   });
 
   autoUpdater.on("update-available", (info) => {
+    lastProgressEmitAt = 0;
+    lastProgressPercent = -1;
     setState({
       status: "available",
       availableVersion: info.version,
-      downloadProgress: null,
+      downloadProgress: 0,
+      downloadedBytes: 0,
+      totalBytes: null,
+      lastCheckedAt: Date.now(),
       error: null,
     });
   });
@@ -75,14 +98,31 @@ export function initAutoUpdater(onStateChanged: StateListener): void {
       status: "not-available",
       availableVersion: null,
       downloadProgress: null,
+      downloadedBytes: null,
+      totalBytes: null,
+      lastCheckedAt: Date.now(),
       error: null,
     });
   });
 
   autoUpdater.on("download-progress", (progress) => {
+    const percent = Math.round(progress.percent);
+    const now = Date.now();
+    const isBoundary = percent === 0 || percent === 100;
+    if (
+      !isBoundary &&
+      percent === lastProgressPercent &&
+      now - lastProgressEmitAt < PROGRESS_THROTTLE_MS
+    ) {
+      return;
+    }
+    lastProgressPercent = percent;
+    lastProgressEmitAt = now;
     setState({
       status: "downloading",
-      downloadProgress: Math.round(progress.percent),
+      downloadProgress: percent,
+      downloadedBytes: progress.transferred,
+      totalBytes: progress.total,
       error: null,
     });
   });
@@ -97,14 +137,19 @@ export function initAutoUpdater(onStateChanged: StateListener): void {
   });
 
   autoUpdater.on("error", (err) => {
+    const isCheckPhase = state.status === "checking";
     setState({
       status: "error",
+      ...(isCheckPhase ? { availableVersion: null } : {}),
       downloadProgress: null,
-      error: err instanceof Error ? err.message : String(err),
+      downloadedBytes: null,
+      totalBytes: null,
+      error: toErrorMessage(err),
     });
   });
 
-  setTimeout(() => {
+  startupTimer = setTimeout(() => {
+    startupTimer = null;
     void checkForUpdates();
   }, STARTUP_CHECK_DELAY_MS);
 
@@ -114,50 +159,116 @@ export function initAutoUpdater(onStateChanged: StateListener): void {
 }
 
 export function disposeAutoUpdater(): void {
+  if (startupTimer) {
+    clearTimeout(startupTimer);
+    startupTimer = null;
+  }
   if (periodicTimer) {
     clearInterval(periodicTimer);
     periodicTimer = null;
   }
 }
 
+export async function setUpdateChannel(
+  channel: UpdateChannel,
+): Promise<UpdateState> {
+  if (channel === state.channel) {
+    return state;
+  }
+
+  if (app.isPackaged) {
+    applyChannelConfig(channel);
+  }
+
+  setState({
+    channel,
+    status: "idle",
+    availableVersion: null,
+    downloadProgress: null,
+    downloadedBytes: null,
+    totalBytes: null,
+    lastCheckedAt: null,
+    error: null,
+  });
+
+  return checkForUpdates();
+}
+
 export async function checkForUpdates(): Promise<UpdateState> {
+  if (activeCheckPromise && activeCheckChannel === state.channel) {
+    return activeCheckPromise;
+  }
+
   if (!app.isPackaged) {
     setState({
       status: "not-available",
       availableVersion: null,
       downloadProgress: null,
+      downloadedBytes: null,
+      totalBytes: null,
+      lastCheckedAt: Date.now(),
       error: null,
     });
     return state;
   }
 
-  try {
-    setState({ status: "checking", error: null });
-    await autoUpdater.checkForUpdates();
-  } catch (err) {
-    setState({
-      status: "error",
-      downloadProgress: null,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
+  const checkChannel = state.channel;
+  const checkToken = ++activeCheckToken;
+  activeCheckChannel = checkChannel;
+  const run = (async () => {
+    try {
+      setState({ status: "checking", error: null });
+      await autoUpdater.checkForUpdates();
+    } catch (err) {
+      if (state.channel === checkChannel) {
+        setState({
+          status: "error",
+          availableVersion: null,
+          downloadProgress: null,
+          downloadedBytes: null,
+          totalBytes: null,
+          error: toErrorMessage(err),
+        });
+      }
+    } finally {
+      if (activeCheckToken === checkToken) {
+        activeCheckPromise = null;
+        activeCheckChannel = null;
+      }
+    }
+    return state;
+  })();
 
-  return state;
+  activeCheckPromise = run;
+  return run;
 }
 
 export async function downloadUpdate(): Promise<UpdateState> {
-  if (!app.isPackaged || state.status !== "available") {
+  const canDownload =
+    state.status === "available" ||
+    (state.status === "error" && state.availableVersion !== null);
+  if (!app.isPackaged || !canDownload) {
     return state;
   }
 
+  lastProgressEmitAt = 0;
+  lastProgressPercent = -1;
   try {
-    setState({ status: "downloading", downloadProgress: 0, error: null });
+    setState({
+      status: "downloading",
+      downloadProgress: 0,
+      downloadedBytes: 0,
+      totalBytes: null,
+      error: null,
+    });
     await autoUpdater.downloadUpdate();
   } catch (err) {
     setState({
       status: "error",
       downloadProgress: null,
-      error: err instanceof Error ? err.message : String(err),
+      downloadedBytes: null,
+      totalBytes: null,
+      error: toErrorMessage(err),
     });
   }
 

@@ -18,13 +18,14 @@ import type {
   CookiesBrowser,
   PlayerTitleBarStyle,
   ThemeMode,
+  UpdateChannel,
   YtDlpCheckInterval,
 } from "@ytd/shared";
 import { cn } from "@ytd/ui";
+import { McpIcon as Mcp } from "@ytd/ui";
 import { Button } from "@ytd/ui/components/button";
 import { Dialog, DialogClose, DialogContent } from "@ytd/ui/components/dialog";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
-import { McpIcon as Mcp } from "@ytd/ui";
 
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DebugSettings } from "./DebugSettings";
@@ -222,6 +223,9 @@ export function SettingsForm({
   const [directCompositionOverlays, setDirectCompositionOverlays] = useState(
     settings.directCompositionOverlays ?? true,
   );
+  const [updateChannel, setUpdateChannel] = useState<UpdateChannel>(
+    settings.updateChannel ?? "release",
+  );
   const [dismissedRestartAlert, setDismissedRestartAlert] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string | null>(null);
@@ -321,6 +325,11 @@ export function SettingsForm({
     void onSave({ directCompositionOverlays: next });
   };
 
+  const handleUpdateChannelChange = (next: UpdateChannel) => {
+    setUpdateChannel(next);
+    void onSave({ updateChannel: next });
+  };
+
   const handleRestartNow = async () => {
     if (saveTimeoutRef.current !== null) {
       window.clearTimeout(saveTimeoutRef.current);
@@ -360,6 +369,7 @@ export function SettingsForm({
         launchAtStartup,
         hardwareAcceleration,
         directCompositionOverlays,
+        updateChannel,
       });
       await window.api.restartApp();
     } catch (error) {
@@ -486,6 +496,8 @@ export function SettingsForm({
               onAutoAnalyzeUrlChange={setAutoAnalyzeUrl}
               saveDownloadHistory={saveDownloadHistory}
               onSaveDownloadHistoryChange={setSaveDownloadHistory}
+              updateChannel={updateChannel}
+              onUpdateChannelChange={handleUpdateChannelChange}
             />
           )}
           {section === "behavior" && (

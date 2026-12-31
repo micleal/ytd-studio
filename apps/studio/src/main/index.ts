@@ -39,7 +39,6 @@ import type {
   TaskbarProgressMode,
   UpdateState,
 } from "@ytd/shared";
-import { applyPlayerThumbarButtons } from "./thumbar";
 import {
   MediaLibraryService,
   PlaylistService,
@@ -75,14 +74,17 @@ import {
   SettingsService,
   SettingsServiceLive,
 } from "./settings";
+import { applyPlayerThumbarButtons } from "./thumbar";
 import { makeTrayStoreServiceLive, TrayDownloadsStore } from "./tray-store";
 import {
   checkForUpdates,
   disposeAutoUpdater,
   downloadUpdate,
   getUpdateState,
+  inferUpdateChannel,
   initAutoUpdater,
   quitAndInstallUpdate,
+  setUpdateChannel,
 } from "./updater";
 import { YtDlpService, YtDlpServiceLive } from "./ytdlp";
 
@@ -847,7 +849,7 @@ function createAboutWindow(): void {
 
   aboutWindow = new BrowserWindow({
     width: 380,
-    height: 410,
+    height: 490,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -1950,7 +1952,10 @@ function registerIpcHandlers(): void {
     ),
   );
 
-  ipcMain.handle("settings:get-startup-graphics", () => startupGraphicsSettings);
+  ipcMain.handle(
+    "settings:get-startup-graphics",
+    () => startupGraphicsSettings,
+  );
 
   ipcMain.handle(
     "settings:update",
@@ -1971,6 +1976,9 @@ function registerIpcHandlers(): void {
         );
       }
       broadcastSettingsChanged(updated);
+      if (updated.updateChannel !== getUpdateState().channel) {
+        void setUpdateChannel(updated.updateChannel);
+      }
       return updated;
     },
   );
@@ -1989,6 +1997,9 @@ function registerIpcHandlers(): void {
       applyLoginItem(launchAtStartup);
     }
     broadcastSettingsChanged(updated);
+    if (updated.updateChannel !== getUpdateState().channel) {
+      void setUpdateChannel(updated.updateChannel);
+    }
     return updated;
   });
 
@@ -2183,7 +2194,7 @@ function registerIpcHandlers(): void {
   );
 }
 
-async function hydrateMainState(): Promise<void> {
+async function hydrateMainState(): Promise<AppSettings["updateChannel"]> {
   try {
     const { settings, history } = await runtime.runPromise(
       Effect.gen(function* () {
@@ -2210,8 +2221,10 @@ async function hydrateMainState(): Promise<void> {
       trayStore.initFromHistory(history);
       broadcastTrayDownloads();
     }
+    return settings.updateChannel;
   } catch {
     // Fallback to defaults if initial hydration fails
+    return inferUpdateChannel(app.getVersion());
   }
 }
 
@@ -2320,7 +2333,7 @@ if (!gotTheLock) {
         }
       });
     }
-    await hydrateMainState();
+    const initialUpdateChannel = await hydrateMainState();
     try {
       remoteServer = await startRemoteServer(
         {
@@ -2403,7 +2416,7 @@ if (!gotTheLock) {
           win.webContents.send("updater:state-changed", updateState);
         }
       }
-    });
+    }, initialUpdateChannel);
     createTray();
     createTrayWindow();
     const startupArgs = process.argv.slice(1);

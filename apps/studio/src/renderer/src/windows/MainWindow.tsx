@@ -32,7 +32,6 @@ import { LibraryView } from "@/components/library/LibraryView";
 import { MainHeader } from "@/components/MainHeader";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
-import { UpdateBanner } from "@/components/UpdateBanner";
 
 type DownloadTab =
   | "all"
@@ -146,6 +145,7 @@ export default function MainWindow() {
     volume: 1,
     hardwareAcceleration: true,
     directCompositionOverlays: true,
+    updateChannel: "release",
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -1134,6 +1134,10 @@ export default function MainWindow() {
     }))
     .filter((batch) => batch.items.length > 0);
 
+  const activeDownloadCount = downloads.filter((d) =>
+    isActiveDownloadStatus(d.status),
+  ).length;
+
   const tabCounts: Record<DownloadTab, number> = {
     all: visibleDownloads.length,
     downloading: visibleDownloads.filter((d) =>
@@ -1207,11 +1211,11 @@ export default function MainWindow() {
         <TitleBar />
         <MainHeader
           binaryStatus={binaryStatus}
+          activeDownloadCount={activeDownloadCount}
           onOpenLibrary={() => setLibraryOpen((prev) => !prev)}
           onOpenMedia={() => void handleOpenMedia()}
           onOpenSettings={() => setSettingsOpen(true)}
         />
-        <UpdateBanner />
 
         {libraryOpen ? (
           <LibraryView onBack={() => setLibraryOpen(false)} />

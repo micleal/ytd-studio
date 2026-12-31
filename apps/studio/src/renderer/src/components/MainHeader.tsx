@@ -4,8 +4,11 @@ import type { BinaryStatus } from "@ytd/shared";
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
 
+import { UpdateButton } from "./UpdateButton";
+
 interface MainHeaderProps {
   binaryStatus: BinaryStatus | null;
+  activeDownloadCount: number;
   onOpenLibrary: () => void;
   onOpenMedia: () => void;
   onOpenSettings: () => void;
@@ -13,6 +16,7 @@ interface MainHeaderProps {
 
 export function MainHeader({
   binaryStatus,
+  activeDownloadCount,
   onOpenLibrary,
   onOpenMedia,
   onOpenSettings,
@@ -53,6 +57,8 @@ export function MainHeader({
               )}
             </div>
           )}
+
+          <UpdateButton activeDownloadCount={activeDownloadCount} />
 
           <Button variant="outline" size="sm" onClick={onOpenLibrary}>
             <Library className="mr-1.5 h-4 w-4" />

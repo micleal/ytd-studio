@@ -17,12 +17,15 @@ import {
   SettingsWriteError,
   SubtitleColorSchema,
   ThemeModeSchema,
+  UpdateChannelSchema,
   VideoQualitySchema,
   YtDlpCheckIntervalSchema,
   DEFAULT_APP_SETTINGS,
   VideoFormatSchema,
 } from "@ytd/shared";
 import type { AppSettings } from "@ytd/shared";
+
+import { inferUpdateChannel } from "./updater";
 
 const getSettingsFilePath = () =>
   join(app.getPath("userData"), "settings.json");
@@ -52,6 +55,7 @@ export function getDefaultSettings(): AppSettings {
     volume: DEFAULT_APP_SETTINGS.volume,
     hardwareAcceleration: DEFAULT_APP_SETTINGS.hardwareAcceleration,
     directCompositionOverlays: DEFAULT_APP_SETTINGS.directCompositionOverlays,
+    updateChannel: inferUpdateChannel(app.getVersion()),
   };
 }
 
@@ -226,6 +230,11 @@ const loadSettingsEffect: Effect.Effect<AppSettings> = Effect.sync(() => {
         typeof parsed.directCompositionOverlays === "boolean"
           ? parsed.directCompositionOverlays
           : defaults.directCompositionOverlays,
+      updateChannel: decodeOrDefault(
+        UpdateChannelSchema,
+        parsed.updateChannel,
+        defaults.updateChannel,
+      ),
     };
     return merged;
   } catch (error) {
