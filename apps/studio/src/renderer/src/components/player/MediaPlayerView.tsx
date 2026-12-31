@@ -219,6 +219,44 @@ export function MediaPlayerView({
   }, [api.setTaskbarProgress]);
 
   useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const mediaSession = navigator.mediaSession;
+
+    if (!media) {
+      mediaSession.metadata = null;
+      mediaSession.playbackState = "none";
+      return;
+    }
+
+    const artwork: MediaImage[] = audioCardThumbnail
+      ? [{ src: audioCardThumbnail }]
+      : [];
+
+    mediaSession.metadata = new MediaMetadata({
+      title: media.title || fallbackPlayerTitle,
+      artist: media.uploader ?? "",
+      artwork,
+    });
+  }, [media, audioCardThumbnail, fallbackPlayerTitle]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.playbackState = media
+      ? isPlaying
+        ? "playing"
+        : "paused"
+      : "none";
+  }, [media, isPlaying]);
+
+  useEffect(() => {
+    return () => {
+      if (!("mediaSession" in navigator)) return;
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = "none";
+    };
+  }, []);
+
+  useEffect(() => {
     const getPlayerLyrics = api.getPlayerLyrics;
     if (!getPlayerLyrics || !media || !media.exists || media.mode !== "audio") {
       setAudioLyrics(null);
