@@ -8,8 +8,14 @@ import type {
   YtDlpCheckInterval,
 } from "@ytd/shared";
 import { Button } from "@ytd/ui/components/button";
-import type { ComboboxOption } from "@ytd/ui/components/combobox";
-import { Combobox } from "@ytd/ui/components/combobox";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@ytd/ui/components/combobox";
 import { Input } from "@ytd/ui/components/input";
 import { Label } from "@ytd/ui/components/label";
 import {
@@ -20,7 +26,12 @@ import {
   SelectValue,
 } from "@ytd/ui/components/select";
 
-const BROWSER_COOKIE_OPTIONS: ComboboxOption[] = [
+interface BrowserCookieOption {
+  value: CookiesBrowser;
+  label: string;
+}
+
+const BROWSER_COOKIE_OPTIONS: BrowserCookieOption[] = [
   { value: "none", label: "None (do not use browser cookies)" },
   { value: "chrome", label: "Google Chrome" },
   { value: "edge", label: "Microsoft Edge" },
@@ -61,6 +72,10 @@ export function ToolsSettings({
   onRecheck,
 }: ToolsSettingsProps) {
   const [checking, setChecking] = useState(false);
+
+  const selectedBrowserOption =
+    BROWSER_COOKIE_OPTIONS.find((opt) => opt.value === cookiesFromBrowser) ??
+    BROWSER_COOKIE_OPTIONS[0];
 
   const handleRecheck = async () => {
     setChecking(true);
@@ -164,14 +179,29 @@ export function ToolsSettings({
       <div className="space-y-2">
         <Label htmlFor="cookies-browser">Browser Cookies</Label>
         <Combobox
-          id="cookies-browser"
-          options={BROWSER_COOKIE_OPTIONS}
-          value={cookiesFromBrowser}
-          onValueChange={(v) => onCookiesFromBrowserChange(v as CookiesBrowser)}
-          placeholder="Select a browser..."
-          searchPlaceholder="Search browser..."
-          emptyText="No matching browser."
-        />
+          items={BROWSER_COOKIE_OPTIONS}
+          value={selectedBrowserOption}
+          onValueChange={(option) =>
+            onCookiesFromBrowserChange(option ? option.value : "none")
+          }
+          itemToStringLabel={(item) => item.label}
+          isItemEqualToValue={(item, value) => item.value === value.value}
+        >
+          <ComboboxInput
+            id="cookies-browser"
+            placeholder="Select a browser..."
+          />
+          <ComboboxContent>
+            <ComboboxEmpty>No matching browser.</ComboboxEmpty>
+            <ComboboxList>
+              {(item: BrowserCookieOption) => (
+                <ComboboxItem key={item.value} value={item}>
+                  {item.label}
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
         <p className="text-muted-foreground text-[11px]">
           Passes <code className="font-mono">--cookies-from-browser</code> to
           yt-dlp for age-restricted or login-protected videos.

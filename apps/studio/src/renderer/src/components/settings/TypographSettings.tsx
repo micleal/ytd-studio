@@ -2,7 +2,14 @@ import { useEffect } from "react";
 
 import { RotateCcw } from "lucide-react";
 
-import { Combobox } from "@ytd/ui/components/combobox";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@ytd/ui/components/combobox";
 import {
   Select,
   SelectContent,
@@ -18,6 +25,11 @@ import {
 
 const DEFAULT_TOKEN = "__default__";
 const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 20];
+
+interface FontOption {
+  value: string;
+  label: string;
+}
 
 interface FontRowProps {
   title: string;
@@ -46,6 +58,14 @@ function FontRow({
   onSizeChange,
   onReset,
 }: FontRowProps) {
+  const options: FontOption[] = [
+    { value: DEFAULT_TOKEN, label: defaultLabel },
+    ...fonts.map((font) => ({ value: font, label: font })),
+  ];
+  const selectedOption =
+    options.find((opt) => opt.value === (family ?? DEFAULT_TOKEN)) ??
+    options[0];
+
   return (
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="space-y-0.5">
@@ -67,19 +87,31 @@ function FontRow({
 
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2 sm:flex">
         <Combobox
-          options={[
-            { value: DEFAULT_TOKEN, label: defaultLabel },
-            ...fonts.map((font) => ({ value: font, label: font })),
-          ]}
-          value={family ?? DEFAULT_TOKEN}
-          onValueChange={(value) =>
-            onFamilyChange(value === DEFAULT_TOKEN ? null : value)
+          items={options}
+          value={selectedOption}
+          onValueChange={(option) =>
+            onFamilyChange(
+              !option || option.value === DEFAULT_TOKEN ? null : option.value,
+            )
           }
-          placeholder={loading ? "Loading fonts…" : defaultLabel}
-          searchPlaceholder="Search fonts…"
-          emptyText="No matching fonts."
-          className="w-full sm:w-56"
-        />
+          itemToStringLabel={(item) => item.label}
+          isItemEqualToValue={(item, value) => item.value === value.value}
+        >
+          <ComboboxInput
+            placeholder={loading ? "Loading fonts…" : defaultLabel}
+            className="w-full sm:w-56"
+          />
+          <ComboboxContent>
+            <ComboboxEmpty>No matching fonts.</ComboboxEmpty>
+            <ComboboxList>
+              {(item: FontOption) => (
+                <ComboboxItem key={item.value} value={item}>
+                  {item.label}
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
 
         <Select
           value={String(size)}
