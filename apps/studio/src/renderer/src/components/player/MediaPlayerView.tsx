@@ -160,10 +160,14 @@ export function MediaPlayerView({
   } | null>(null);
   const lastTaskbarPlaybackRef = useRef<TaskbarPlaybackState | null>(null);
   const taskbarHandlersRef = useRef<{
+    play: () => void;
+    pause: () => void;
     togglePlayPause: () => void;
     playPrevious: () => void;
     playNext: () => void;
   }>({
+    play: () => undefined,
+    pause: () => undefined,
     togglePlayPause: () => undefined,
     playPrevious: () => undefined,
     playNext: () => undefined,
@@ -252,8 +256,8 @@ export function MediaPlayerView({
     if (!("mediaSession" in navigator)) return;
     const mediaSession = navigator.mediaSession;
     const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
-      ["play", () => taskbarHandlersRef.current.togglePlayPause()],
-      ["pause", () => taskbarHandlersRef.current.togglePlayPause()],
+      ["play", () => taskbarHandlersRef.current.play()],
+      ["pause", () => taskbarHandlersRef.current.pause()],
       ["previoustrack", () => taskbarHandlersRef.current.playPrevious()],
       ["nexttrack", () => taskbarHandlersRef.current.playNext()],
     ];
@@ -646,6 +650,24 @@ export function MediaPlayerView({
     setPlaybackError("Could not load this PGS subtitle track.");
   }, []);
 
+  const playMedia = useCallback(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play().catch(() => {});
+    }
+    bumpControlsVisibility();
+  }, [bumpControlsVisibility]);
+
+  const pauseMedia = useCallback(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (!el.paused) {
+      el.pause();
+    }
+    bumpControlsVisibility();
+  }, [bumpControlsVisibility]);
+
   const togglePlayPause = useCallback(() => {
     const el = mediaRef.current;
     if (!el) return;
@@ -834,10 +856,9 @@ export function MediaPlayerView({
 
   const hasPreviousTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;
-    if (loopMode === "all" || shuffleEnabled)
-      return activePlaylist.medias.length > 1;
+    if (loopMode === "all") return activePlaylist.medias.length > 1;
     return currentPlaylistIndex > 0;
-  }, [activePlaylist, currentPlaylistIndex, loopMode, shuffleEnabled]);
+  }, [activePlaylist, currentPlaylistIndex, loopMode]);
 
   const handleOpenStudio = useCallback(async () => {
     await api.openStudio();
@@ -1267,6 +1288,8 @@ export function MediaPlayerView({
 
   useEffect(() => {
     taskbarHandlersRef.current = {
+      play: playMedia,
+      pause: pauseMedia,
       togglePlayPause,
       playPrevious: () => {
         if (hasPreviousTrack) {
@@ -1279,7 +1302,14 @@ export function MediaPlayerView({
         }
       },
     };
-  }, [hasNextTrack, hasPreviousTrack, playAdjacentTrack, togglePlayPause]);
+  }, [
+    hasNextTrack,
+    hasPreviousTrack,
+    pauseMedia,
+    playAdjacentTrack,
+    playMedia,
+    togglePlayPause,
+  ]);
 
   useEffect(() => {
     const onTaskbarMediaControl = api.onTaskbarMediaControl;
