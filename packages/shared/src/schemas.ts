@@ -229,6 +229,13 @@ export const DEFAULT_DEBUG_PREFERENCES: DebugPreferences = {
   ytDlpDebugMode: false,
 };
 
+export const UpdateChannelSchema = Schema.Literals([
+  "release",
+  "beta",
+  "alpha",
+]);
+export type UpdateChannel = typeof UpdateChannelSchema.Type;
+
 export const AppSettingsSchema = Schema.Struct({
   outputDir: Schema.String,
   domainDownloadDirs: Schema.Record(Schema.String, Schema.String),
@@ -253,6 +260,7 @@ export const AppSettingsSchema = Schema.Struct({
   volume: Schema.Number,
   hardwareAcceleration: Schema.Boolean,
   directCompositionOverlays: Schema.Boolean,
+  updateChannel: UpdateChannelSchema,
 });
 export type AppSettings = typeof AppSettingsSchema.Type;
 
@@ -280,6 +288,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   volume: 1,
   hardwareAcceleration: true,
   directCompositionOverlays: true,
+  updateChannel: "release",
 };
 
 export interface StartDownloadPayload {
@@ -356,8 +365,12 @@ export type UpdateStatus = typeof UpdateStatusSchema.Type;
 export const UpdateStateSchema = Schema.Struct({
   status: UpdateStatusSchema,
   currentVersion: Schema.String,
+  channel: UpdateChannelSchema,
   availableVersion: Schema.NullOr(Schema.String),
   downloadProgress: Schema.NullOr(Schema.Number),
+  downloadedBytes: Schema.NullOr(Schema.Number),
+  totalBytes: Schema.NullOr(Schema.Number),
+  lastCheckedAt: Schema.NullOr(Schema.Number),
   error: Schema.NullOr(Schema.String),
 });
 export type UpdateState = typeof UpdateStateSchema.Type;
