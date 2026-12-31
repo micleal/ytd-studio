@@ -418,9 +418,11 @@ export function TrayPopover() {
                                 variant="ghost"
                                 size="icon"
                                 className="text-muted-foreground hover:text-foreground h-6 w-6"
-                                onClick={() =>
-                                  void handleShowInFolder(item.filePath!)
-                                }
+                                onClick={() => {
+                                  if (item.filePath) {
+                                    void handleShowInFolder(item.filePath);
+                                  }
+                                }}
                                 title="Show in folder"
                               >
                                 <FolderOpen className="h-3 w-3" />

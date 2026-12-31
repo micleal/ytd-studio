@@ -1,6 +1,4 @@
-import { Plus } from "lucide-react";
-
-import { Badge, Button, McpIcon as Mcp } from "@ytd/ui";
+import { Badge, McpIcon as Mcp } from "@ytd/ui";
 
 export function MCPSettings() {
   return (

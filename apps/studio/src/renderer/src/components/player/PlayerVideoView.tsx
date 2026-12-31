@@ -1,5 +1,6 @@
 // oxlint-disable jsx-a11y/media-has-caption
-import { useEffect, useRef, type SyntheticEvent } from "react";
+import type { SyntheticEvent } from "react";
+import { useEffect, useRef } from "react";
 
 import type {
   PlayerMediaState,

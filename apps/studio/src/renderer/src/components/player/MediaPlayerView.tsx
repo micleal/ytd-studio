@@ -239,10 +239,33 @@ export function MediaPlayerView({
   }, [media, isPlaying]);
 
   useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const mediaSession = navigator.mediaSession;
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ["play", () => taskbarHandlersRef.current.togglePlayPause()],
+      ["pause", () => taskbarHandlersRef.current.togglePlayPause()],
+      ["previoustrack", () => taskbarHandlersRef.current.playPrevious()],
+      ["nexttrack", () => taskbarHandlersRef.current.playNext()],
+    ];
+
+    for (const [action, handler] of actions) {
+      try {
+        mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Ignore unsupported Media Session actions.
+      }
+    }
+
     return () => {
-      if (!("mediaSession" in navigator)) return;
-      navigator.mediaSession.metadata = null;
-      navigator.mediaSession.playbackState = "none";
+      for (const [action] of actions) {
+        try {
+          mediaSession.setActionHandler(action, null);
+        } catch {
+          // Ignore unsupported Media Session actions.
+        }
+      }
+      mediaSession.metadata = null;
+      mediaSession.playbackState = "none";
     };
   }, []);
 
@@ -288,9 +311,10 @@ export function MediaPlayerView({
         const tracks = await api.getPlayerSubtitles(nextMedia.filePath);
         if (subtitleRequestIdRef.current !== requestId) return;
         setSubtitles(tracks);
-        if (tracks.length > 0) {
-          lastSubtitleIdRef.current = tracks[0]!.id;
-          setActiveSubtitleId(tracks[0]!.id);
+        const firstTrack = tracks[0];
+        if (firstTrack) {
+          lastSubtitleIdRef.current = firstTrack.id;
+          setActiveSubtitleId(firstTrack.id);
         }
       } catch {
         if (subtitleRequestIdRef.current !== requestId) return;
@@ -806,7 +830,7 @@ export function MediaPlayerView({
 
   const handleOpenStudio = useCallback(async () => {
     await api.openStudio();
-  }, []);
+  }, [api]);
 
   const hasNextTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;

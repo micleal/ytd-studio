@@ -1,12 +1,12 @@
 import { cn } from "@ytd/ui/lib/utils";
-import { AlertTriangle, ListMusic, Trash2, X } from "lucide-react";
+import { AlertTriangle, ListMusic, X } from "lucide-react";
 
-import {
-  type MediaPayload,
-  normalizeMediaPathForCompare,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
+import type {
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
 } from "@ytd/shared";
+import { normalizeMediaPathForCompare } from "@ytd/shared";
 
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
@@ -16,7 +16,6 @@ import {
   SidebarContent,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,

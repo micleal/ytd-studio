@@ -1,4 +1,4 @@
-import { Code2, Edit, Trash2 } from "lucide-react";
+import { Edit, Trash2 } from "lucide-react";
 
 import type { MediaLibraryItem } from "@ytd/shared/node";
 import {
