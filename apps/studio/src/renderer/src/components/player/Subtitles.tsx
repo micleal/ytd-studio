@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import type { RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PgsRenderer } from "libpgs";
 import pgsWorkerUrl from "libpgs/dist/libpgs.worker.js?url";

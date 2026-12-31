@@ -1,29 +1,22 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 
-import {
-  MEDIA_PROTOCOL,
-  normalizeMediaPathForCompare,
-  type MediaPayload,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
-  type PlayerPreferences,
-  type PlayerSubtitleTrack,
-  type PlayerTitleBarStyle,
-  type PlayerWindowApi,
-  type PlaylistLoopMode,
-  type SubtitleColor,
-  type TaskbarProgressMode,
+import type { TaskbarPlaybackState } from "@ytd/shared";
+import { MEDIA_PROTOCOL, normalizeMediaPathForCompare } from "@ytd/shared";
+import type {
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlayerPreferences,
+  PlayerSubtitleTrack,
+  PlayerTitleBarStyle,
+  PlayerWindowApi,
+  PlaylistLoopMode,
+  SubtitleColor,
+  TaskbarProgressMode,
 } from "@ytd/shared";
-
 import { SidebarProvider } from "@ytd/ui/components/sidebar";
+
 import { PlayerAudioView } from "./PlayerAudioView";
 import { PlayerEmptyState } from "./PlayerEmptyState";
 import { PlayerErrorState } from "./PlayerErrorState";
@@ -92,7 +85,6 @@ export function MediaPlayerView({
 
   // Controls & scrubbing UI
   const [controlsVisible, setControlsVisible] = useState(true);
-  const [isAudioMode, setIsAudioMode] = useState(media?.mode === "audio");
   const [activeMenu, setActiveMenu] = useState<ControlMenu>(null);
   const [isDraggingSeek, setIsDraggingSeek] = useState(false);
   const [seekPreviewTime, setSeekPreviewTime] = useState<number | null>(null);
@@ -128,8 +120,18 @@ export function MediaPlayerView({
     useState(false);
 
   // Audio lyrics state
-  const [audioLyrics, setAudioLyrics] = useState<string | null>(null);
+  const [lyricsState, setLyricsState] = useState<{
+    filePath: string;
+    content: string | null;
+  } | null>(null);
   const [showLyrics, setShowLyrics] = useState(false);
+  const canHaveLyrics = Boolean(
+    api.getPlayerLyrics && media?.exists && media.mode === "audio",
+  );
+  const audioLyrics =
+    canHaveLyrics && lyricsState && lyricsState.filePath === media?.filePath
+      ? lyricsState.content
+      : null;
 
   // Playlist state
   const [playlists, setPlaylists] = useState<PlayerMediaPlaylist[]>([]);
@@ -156,6 +158,20 @@ export function MediaPlayerView({
     progress: number;
     mode: TaskbarProgressMode;
   } | null>(null);
+  const lastTaskbarPlaybackRef = useRef<TaskbarPlaybackState | null>(null);
+  const taskbarHandlersRef = useRef<{
+    play: () => void;
+    pause: () => void;
+    togglePlayPause: () => void;
+    playPrevious: () => void;
+    playNext: () => void;
+  }>({
+    play: () => undefined,
+    pause: () => undefined,
+    togglePlayPause: () => undefined,
+    playPrevious: () => undefined,
+    playNext: () => undefined,
+  });
 
   const formattedAppTitle = `${appTitle}${isDev ? " [DEV]" : ""}`;
   const fallbackPlayerTitle =
@@ -207,23 +223,85 @@ export function MediaPlayerView({
   }, [api.setTaskbarProgress]);
 
   useEffect(() => {
-    const getPlayerLyrics = api.getPlayerLyrics;
-    if (!getPlayerLyrics || !media || !media.exists || media.mode !== "audio") {
-      setAudioLyrics(null);
-      setShowLyrics(false);
+    if (!("mediaSession" in navigator)) return;
+    const mediaSession = navigator.mediaSession;
+
+    if (!media) {
+      mediaSession.metadata = null;
+      mediaSession.playbackState = "none";
       return;
     }
 
+    const artwork: MediaImage[] = audioCardThumbnail
+      ? [{ src: audioCardThumbnail }]
+      : [];
+
+    mediaSession.metadata = new MediaMetadata({
+      title: media.title || fallbackPlayerTitle,
+      artist: media.uploader ?? "",
+      artwork,
+    });
+  }, [media, audioCardThumbnail, fallbackPlayerTitle]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.playbackState = media
+      ? isPlaying
+        ? "playing"
+        : "paused"
+      : "none";
+  }, [media, isPlaying]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+    const mediaSession = navigator.mediaSession;
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ["play", () => taskbarHandlersRef.current.play()],
+      ["pause", () => taskbarHandlersRef.current.pause()],
+      ["previoustrack", () => taskbarHandlersRef.current.playPrevious()],
+      ["nexttrack", () => taskbarHandlersRef.current.playNext()],
+    ];
+
+    for (const [action, handler] of actions) {
+      try {
+        mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Ignore unsupported Media Session actions.
+      }
+    }
+
+    return () => {
+      for (const [action] of actions) {
+        try {
+          mediaSession.setActionHandler(action, null);
+        } catch {
+          // Ignore unsupported Media Session actions.
+        }
+      }
+      mediaSession.metadata = null;
+      mediaSession.playbackState = "none";
+    };
+  }, []);
+
+  useEffect(() => {
+    const getPlayerLyrics = api.getPlayerLyrics;
+    if (!getPlayerLyrics || !media || !media.exists || media.mode !== "audio") {
+      return;
+    }
+
+    const filePath = media.filePath;
     let cancelled = false;
-    setAudioLyrics(null);
-    void getPlayerLyrics(media.filePath)
+    void getPlayerLyrics(filePath)
       .then((content) => {
         if (cancelled) return;
-        setAudioLyrics(content && content.trim().length > 0 ? content : null);
+        setLyricsState({
+          filePath,
+          content: content && content.trim().length > 0 ? content : null,
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        setAudioLyrics(null);
+        setLyricsState({ filePath, content: null });
       });
 
     return () => {
@@ -248,9 +326,10 @@ export function MediaPlayerView({
         const tracks = await api.getPlayerSubtitles(nextMedia.filePath);
         if (subtitleRequestIdRef.current !== requestId) return;
         setSubtitles(tracks);
-        if (tracks.length > 0) {
-          lastSubtitleIdRef.current = tracks[0]!.id;
-          setActiveSubtitleId(tracks[0]!.id);
+        const firstTrack = tracks[0];
+        if (firstTrack) {
+          lastSubtitleIdRef.current = firstTrack.id;
+          setActiveSubtitleId(firstTrack.id);
         }
       } catch {
         if (subtitleRequestIdRef.current !== requestId) return;
@@ -571,6 +650,24 @@ export function MediaPlayerView({
     setPlaybackError("Could not load this PGS subtitle track.");
   }, []);
 
+  const playMedia = useCallback(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play().catch(() => {});
+    }
+    bumpControlsVisibility();
+  }, [bumpControlsVisibility]);
+
+  const pauseMedia = useCallback(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (!el.paused) {
+      el.pause();
+    }
+    bumpControlsVisibility();
+  }, [bumpControlsVisibility]);
+
   const togglePlayPause = useCallback(() => {
     const el = mediaRef.current;
     if (!el) return;
@@ -759,14 +856,13 @@ export function MediaPlayerView({
 
   const hasPreviousTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;
-    if (loopMode === "all" || shuffleEnabled)
-      return activePlaylist.medias.length > 1;
+    if (loopMode === "all") return activePlaylist.medias.length > 1;
     return currentPlaylistIndex > 0;
-  }, [activePlaylist, currentPlaylistIndex, loopMode, shuffleEnabled]);
+  }, [activePlaylist, currentPlaylistIndex, loopMode]);
 
   const handleOpenStudio = useCallback(async () => {
     await api.openStudio();
-  }, []);
+  }, [api]);
 
   const hasNextTrack = useMemo(() => {
     if (!activePlaylist || activePlaylist.medias.length === 0) return false;
@@ -1188,6 +1284,92 @@ export function MediaPlayerView({
   const isMac = platform === "darwin";
   const isAudio = media?.mode === "audio" || musicOnly;
   const hasError = media ? !media.exists || playbackError !== null : false;
+  const hasPlayableMedia = Boolean(media && !hasError);
+
+  useEffect(() => {
+    taskbarHandlersRef.current = {
+      play: playMedia,
+      pause: pauseMedia,
+      togglePlayPause,
+      playPrevious: () => {
+        if (hasPreviousTrack) {
+          playAdjacentTrack(-1);
+        }
+      },
+      playNext: () => {
+        if (hasNextTrack) {
+          playAdjacentTrack(1);
+        }
+      },
+    };
+  }, [
+    hasNextTrack,
+    hasPreviousTrack,
+    pauseMedia,
+    playAdjacentTrack,
+    playMedia,
+    togglePlayPause,
+  ]);
+
+  useEffect(() => {
+    const onTaskbarMediaControl = api.onTaskbarMediaControl;
+    if (!onTaskbarMediaControl) return;
+    return onTaskbarMediaControl((action) => {
+      if (action === "toggle-play") {
+        taskbarHandlersRef.current.togglePlayPause();
+      } else if (action === "previous") {
+        taskbarHandlersRef.current.playPrevious();
+      } else if (action === "next") {
+        taskbarHandlersRef.current.playNext();
+      }
+    });
+  }, [api.onTaskbarMediaControl]);
+
+  useEffect(() => {
+    const setTaskbarPlaybackState = api.setTaskbarPlaybackState;
+    if (!setTaskbarPlaybackState) return;
+
+    const nextState: TaskbarPlaybackState = {
+      hasMedia: hasPlayableMedia,
+      isPlaying,
+      hasPrevious: hasPreviousTrack,
+      hasNext: hasNextTrack,
+    };
+
+    const prev = lastTaskbarPlaybackRef.current;
+    if (
+      prev &&
+      prev.hasMedia === nextState.hasMedia &&
+      prev.isPlaying === nextState.isPlaying &&
+      prev.hasPrevious === nextState.hasPrevious &&
+      prev.hasNext === nextState.hasNext
+    ) {
+      return;
+    }
+
+    lastTaskbarPlaybackRef.current = nextState;
+    void setTaskbarPlaybackState(nextState);
+  }, [
+    api.setTaskbarPlaybackState,
+    hasNextTrack,
+    hasPlayableMedia,
+    hasPreviousTrack,
+    isPlaying,
+  ]);
+
+  useEffect(() => {
+    const setTaskbarPlaybackState = api.setTaskbarPlaybackState;
+    return () => {
+      if (setTaskbarPlaybackState) {
+        void setTaskbarPlaybackState({
+          hasMedia: false,
+          isPlaying: false,
+          hasPrevious: false,
+          hasNext: false,
+        });
+      }
+    };
+  }, [api.setTaskbarPlaybackState]);
   const displayedTime =
     isDraggingSeek && seekPreviewTime !== null ? seekPreviewTime : currentTime;
   const progressPercent =
@@ -1198,7 +1380,8 @@ export function MediaPlayerView({
   const showHud =
     controlsVisible || !isPlaying || activeMenu !== null || isWindowMoving;
   const overlayTitleBar =
-    playerTitleBarStyle === "overlay" && Boolean(media && !isAudio && !hasError);
+    playerTitleBarStyle === "overlay" &&
+    Boolean(media && !isAudio && !hasError);
 
   const handleSetTitleBarOverlay = useCallback(
     (options: { color?: string; symbolColor?: string }) => {

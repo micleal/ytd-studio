@@ -15,7 +15,7 @@ import {
   shell,
   Tray,
 } from "electron";
-import { existsSync } from "fs";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
 import path, { basename, join, resolve } from "path";
 
 import {
@@ -35,9 +35,11 @@ import type {
   PlayerMediaState,
   PlayerSubtitleTrack,
   StartDownloadPayload,
+  TaskbarPlaybackState,
   TaskbarProgressMode,
   UpdateState,
 } from "@ytd/shared";
+import { applyPlayerThumbarButtons } from "./thumbar";
 import {
   MediaLibraryService,
   PlaylistService,
@@ -120,7 +122,8 @@ const TRAY_WINDOW_HEIGHT = 460;
 const TRAY_MARGIN = 8;
 const IS_DEV = !app.isPackaged;
 const APP_TITLE = IS_DEV ? "YTD Studio [DEV]" : "YTD Studio";
-const PLAYER_APP_ID = "com.ytdplayer.app";
+const STUDIO_APP_ID = IS_DEV ? "com.ytdstudio.app.dev" : "com.ytdstudio.app";
+const PLAYER_APP_ID = IS_DEV ? "com.ytdplayer.app.dev" : "com.ytdplayer.app";
 const PLAYER_MODE_FLAG = "--player";
 
 protocol.registerSchemesAsPrivileged([
@@ -145,6 +148,7 @@ interface PlayerWindowState {
   currentMedia: PlayerMediaState | null;
   pendingMediaResolution: Promise<PlayerMediaState> | null;
   mediaResolutionSeq: number;
+  playbackState: TaskbarPlaybackState;
 }
 
 const playerWindows = new Map<BrowserWindow, PlayerWindowState>();
@@ -173,9 +177,57 @@ function resolveAppIconPath(): string | undefined {
   return candidates.find((candidate) => existsSync(candidate));
 }
 
+function buildSinglePngIco(png: Buffer): Buffer {
+  const header = Buffer.alloc(22);
+  // ICONDIR: reserved (0), type (1 = ICO), count (1)
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(1, 4);
+  // ICONDIRENTRY: 256x256 is encoded as 0x00, 0x00
+  header.writeUInt8(0, 6);
+  header.writeUInt8(0, 7);
+  header.writeUInt8(0, 8);
+  header.writeUInt8(0, 9);
+  header.writeUInt16LE(1, 10);
+  header.writeUInt16LE(32, 12);
+  header.writeUInt32LE(png.length, 14);
+  header.writeUInt32LE(22, 18);
+  return Buffer.concat([header, png]);
+}
+
+function getDevIconIcoPath(
+  fileName: string,
+  pngPath: string | undefined,
+): string | undefined {
+  if (!IS_DEV || !pngPath) return undefined;
+  try {
+    const dir = app.getPath("userData");
+    const target = join(dir, fileName);
+    const tinted = tintDevIcon(nativeImage.createFromPath(pngPath));
+    if (tinted.isEmpty()) return undefined;
+    const png = tinted.resize({ width: 256, height: 256 }).toPNG();
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(target, buildSinglePngIco(png));
+    return target;
+  } catch {
+    return undefined;
+  }
+}
+
+function resolveAppIconIcoPath(): string | undefined {
+  const devIco = getDevIconIcoPath("studio-dev.ico", resolveAppIconPath());
+  if (devIco) return devIco;
+  const candidates = [
+    join(__dirname, "../../build/icon.ico"),
+    join(process.resourcesPath, "icon.ico"),
+  ];
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
 function resolvePlayerIconPath(): string | undefined {
   const candidates = [
     join(process.resourcesPath, "player.png"),
+    join(__dirname, "../../resources/player.png"),
     join(__dirname, "../../../player/resources/icon.png"),
     join(__dirname, "../../resources/icon.png"),
     join(__dirname, "../../build/icon.png"),
@@ -184,8 +236,11 @@ function resolvePlayerIconPath(): string | undefined {
 }
 
 function resolvePlayerIconIcoPath(): string | undefined {
+  const devIco = getDevIconIcoPath("player-dev.ico", resolvePlayerIconPath());
+  if (devIco) return devIco;
   const candidates = [
     join(process.resourcesPath, "player.ico"),
+    join(__dirname, "../../build/player.ico"),
     join(__dirname, "../../../player/build/icon.ico"),
   ];
   return candidates.find((candidate) => existsSync(candidate));
@@ -714,6 +769,18 @@ function createMainWindow(): void {
     },
   });
 
+  if (process.platform === "win32" && IS_DEV) {
+    const appIcoPath = resolveAppIconIcoPath();
+    if (appIcoPath) {
+      mainWindow.setAppDetails({
+        appId: STUDIO_APP_ID,
+        appIconPath: appIcoPath,
+        relaunchCommand: `"${process.execPath}" "${resolve(process.argv[1] ?? ".")}"`,
+        relaunchDisplayName: APP_TITLE,
+      });
+    }
+  }
+
   mainWindow.setMenuBarVisibility(false);
   attachWindowStateListeners(mainWindow);
 
@@ -1051,6 +1118,12 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
     currentMedia: nextMedia,
     pendingMediaResolution: null,
     mediaResolutionSeq: 0,
+    playbackState: {
+      hasMedia: false,
+      isPlaying: false,
+      hasPrevious: false,
+      hasNext: false,
+    },
   };
 
   const iconPath = resolvePlayerIconPath();
@@ -1127,6 +1200,11 @@ function createPlayerWindow(media?: string | PlayerMediaPayload): void {
 
   win.on("ready-to-show", () => {
     win.show();
+    applyPlayerThumbarButtons(win, state.playbackState);
+  });
+
+  win.on("show", () => {
+    applyPlayerThumbarButtons(win, state.playbackState);
   });
 
   win.on("closed", () => {
@@ -1534,6 +1612,17 @@ function registerIpcHandlers(): void {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
 
+  ipcMain.handle(
+    "player:set-taskbar-playback-state",
+    (event, playback: TaskbarPlaybackState) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const state = win ? playerWindows.get(win) : undefined;
+      if (!win || !state || win.isDestroyed()) return;
+      state.playbackState = playback;
+      applyPlayerThumbarButtons(win, playback);
+    },
+  );
+
   ipcMain.handle("player:get-media", async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const state = win ? playerWindows.get(win) : undefined;
@@ -1814,11 +1903,15 @@ function registerIpcHandlers(): void {
           const svc = yield* MediaLibraryService;
           const items = yield* svc.scan(options);
           return items.map((item) => {
-            if (item.kind !== "image" || item.storage === "cloud") return item;
-            allowedMediaPaths.add(normalizeMediaPath(item.filepath));
+            if (item.storage === "cloud") return item;
+            allowedMediaPaths.add(resolve(item.filepath));
+            const previewUrl =
+              item.kind === "image"
+                ? `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`
+                : `${MEDIA_PROTOCOL}://file/thumbnail?path=${encodeURIComponent(item.filepath)}`;
             return {
               ...item,
-              previewUrl: `${MEDIA_PROTOCOL}://file?path=${encodeURIComponent(item.filepath)}`,
+              previewUrl,
             };
           });
         }),
@@ -2129,7 +2222,7 @@ if (IS_DEV) {
   app.setPath("sessionData", devDataDir);
 }
 if (process.platform === "win32") {
-  app.setAppUserModelId(IS_DEV ? "com.ytdstudio.app.dev" : "com.ytdstudio.app");
+  app.setAppUserModelId(STUDIO_APP_ID);
 }
 
 function hasPlayerFlag(args: string[]): boolean {
@@ -2220,6 +2313,13 @@ if (!gotTheLock) {
     });
     registerMediaProtocol();
     registerIpcHandlers();
+    if (process.platform === "win32") {
+      nativeTheme.on("updated", () => {
+        for (const [win, state] of playerWindows.entries()) {
+          applyPlayerThumbarButtons(win, state.playbackState);
+        }
+      });
+    }
     await hydrateMainState();
     try {
       remoteServer = await startRemoteServer(

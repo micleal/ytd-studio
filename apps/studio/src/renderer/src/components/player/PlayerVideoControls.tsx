@@ -18,22 +18,19 @@ import {
   Volume1,
   Volume2,
   VolumeX,
-  RotateCcwClock,
-  RotateCwClock,
   Minus,
   Plus,
 } from "lucide-react";
 
-import {
-  PLAYBACK_RATES,
-  formatPlayerTime,
-  type MediaPayload,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
-  type PlayerSubtitleTrack,
-  type PlaylistLoopMode,
-  type SubtitleColor,
+import type {
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlayerSubtitleTrack,
+  PlaylistLoopMode,
+  SubtitleColor,
 } from "@ytd/shared";
+import { PLAYBACK_RATES, formatPlayerTime } from "@ytd/shared";
 
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";

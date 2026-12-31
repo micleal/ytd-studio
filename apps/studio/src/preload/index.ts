@@ -12,6 +12,8 @@ import type {
   VideoMetadata,
   MediaPayload,
   PlayerMediaPlaylist,
+  TaskbarMediaControlAction,
+  TaskbarPlaybackState,
   TaskbarProgressMode,
   UpdateState,
 } from "@ytd/shared";
@@ -187,6 +189,22 @@ const api = {
     mode?: TaskbarProgressMode,
   ): Promise<void> =>
     ipcRenderer.invoke("window:set-progress-bar", progress, mode),
+  setTaskbarPlaybackState: (state: TaskbarPlaybackState): Promise<void> =>
+    ipcRenderer.invoke("player:set-taskbar-playback-state", state),
+  onTaskbarMediaControl: (
+    callback: (action: TaskbarMediaControlAction) => void,
+  ): (() => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      action: TaskbarMediaControlAction,
+    ) => {
+      callback(action);
+    };
+    ipcRenderer.on("player:media-control", listener);
+    return () => {
+      ipcRenderer.removeListener("player:media-control", listener);
+    };
+  },
   onWindowStateChange: (
     callback: (state: {
       isMaximized: boolean;

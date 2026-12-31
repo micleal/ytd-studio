@@ -325,15 +325,17 @@ export function DownloadPlaylistCard({
                             className="h-7 px-2.5 text-xs"
                             title="Play"
                             aria-label={`Play ${item.title}`}
-                            onClick={() =>
-                              void window.api.runPlayer({
-                                filePath: item.filePath!,
-                                title: item.title,
-                                uploader: item.uploader,
-                                thumbnail: item.thumbnail,
-                                mode: item.options.mode,
-                              })
-                            }
+                            onClick={() => {
+                              if (item.filePath) {
+                                void window.api.runPlayer({
+                                  filePath: item.filePath,
+                                  title: item.title,
+                                  uploader: item.uploader,
+                                  thumbnail: item.thumbnail,
+                                  mode: item.options.mode,
+                                });
+                              }
+                            }}
                           >
                             <Play className="size-3" />
                           </Button>
@@ -377,9 +379,11 @@ export function DownloadPlaylistCard({
                           className="h-7 w-7 shrink-0"
                           title="Show in folder"
                           aria-label={`Show ${item.title} in folder`}
-                          onClick={() =>
-                            void window.api.showInFolder(item.filePath!)
-                          }
+                          onClick={() => {
+                            if (item.filePath) {
+                              void window.api.showInFolder(item.filePath);
+                            }
+                          }}
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                         </Button>

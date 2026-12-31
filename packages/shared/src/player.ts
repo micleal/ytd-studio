@@ -23,6 +23,15 @@ export type TaskbarProgressMode =
   | "error"
   | "paused";
 
+export type TaskbarMediaControlAction = "previous" | "toggle-play" | "next";
+
+export interface TaskbarPlaybackState {
+  hasMedia: boolean;
+  isPlaying: boolean;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
 export interface WindowState {
   isMaximized: boolean;
   isFullScreen: boolean;
@@ -51,6 +60,10 @@ export interface PlayerWindowApi {
     progress: number,
     mode?: TaskbarProgressMode,
   ) => Promise<void>;
+  setTaskbarPlaybackState?: (state: TaskbarPlaybackState) => Promise<void>;
+  onTaskbarMediaControl?: (
+    callback: (action: TaskbarMediaControlAction) => void,
+  ) => () => void;
   onWindowStateChange: (
     callback: (state: {
       isMaximized: boolean;

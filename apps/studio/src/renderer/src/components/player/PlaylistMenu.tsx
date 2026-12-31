@@ -16,13 +16,13 @@ import {
   X,
 } from "lucide-react";
 
-import {
-  normalizeMediaPathForCompare,
-  type MediaPayload,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
-  type PlaylistLoopMode,
+import type {
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlaylistLoopMode,
 } from "@ytd/shared";
+import { normalizeMediaPathForCompare } from "@ytd/shared";
 
 import { Button } from "@ytd/ui/components/button";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";

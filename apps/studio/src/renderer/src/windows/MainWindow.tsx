@@ -1,7 +1,7 @@
 import type { SubmitEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { FolderOpen, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
 import type {
   AppSettings,
@@ -18,12 +18,6 @@ import type {
 } from "@ytd/shared";
 import { cn } from "@ytd/ui";
 import { Button } from "@ytd/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@ytd/ui/components/card";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Skeleton } from "@ytd/ui/components/skeleton";
 import { Toaster, toast } from "@ytd/ui/components/toast";
@@ -39,7 +33,6 @@ import { MainHeader } from "@/components/MainHeader";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { TitleBar } from "@/components/TitleBar";
 import { UpdateBanner } from "@/components/UpdateBanner";
-import { useSensitiveInfo } from "@/hooks/useHideSensitiveInfo";
 
 type DownloadTab =
   | "all"
@@ -225,8 +218,6 @@ export default function MainWindow() {
     () => new Set(),
   );
   const [savedQueueCollapsed, setSavedQueueCollapsed] = useState(false);
-  const { mask, isHidden } = useSensitiveInfo();
-  const outputDir = settings.outputDir && mask(settings.outputDir, "url");
   const lastSavedFinishedRef = useRef<DownloadItem[]>([]);
   const analyzeRequestIdRef = useRef(0);
   const lastAnalyzedUrlRef = useRef<string | null>(null);

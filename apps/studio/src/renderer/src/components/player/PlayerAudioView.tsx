@@ -17,14 +17,13 @@ import {
   VolumeX,
 } from "lucide-react";
 
-import {
-  PLAYBACK_RATES,
-  formatPlayerTime,
-  type MediaPayload,
-  type PlayerMediaPlaylist,
-  type PlayerMediaState,
-  type PlaylistLoopMode,
+import type {
+  MediaPayload,
+  PlayerMediaPlaylist,
+  PlayerMediaState,
+  PlaylistLoopMode,
 } from "@ytd/shared";
+import { PLAYBACK_RATES, formatPlayerTime } from "@ytd/shared";
 
 import { Badge } from "@ytd/ui/components/badge";
 import { Button } from "@ytd/ui/components/button";
