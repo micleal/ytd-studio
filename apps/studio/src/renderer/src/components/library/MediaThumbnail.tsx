@@ -9,18 +9,18 @@ export function MediaThumbnail({
   item: MediaLibraryItem;
   compact?: boolean;
 }) {
-  const previewKey = item.previewUrl
-    ? `${item.previewUrl}:${item.mtimeMs}`
+  const previewUrl = item.previewUrl
+    ? `${item.previewUrl}${item.previewUrl.includes("?") ? "&" : "?"}mtimeMs=${encodeURIComponent(item.mtimeMs)}`
     : null;
-  const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
 
-  if (item.previewUrl && failedPreviewKey !== previewKey) {
+  if (previewUrl && failedPreviewUrl !== previewUrl) {
     return (
       <img
-        src={item.previewUrl}
+        src={previewUrl}
         alt={item.filename}
         loading="lazy"
-        onError={() => setFailedPreviewKey(previewKey)}
+        onError={() => setFailedPreviewUrl(previewUrl)}
         className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
       />
     );
