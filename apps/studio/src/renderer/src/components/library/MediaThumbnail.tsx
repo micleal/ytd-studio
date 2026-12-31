@@ -9,15 +9,18 @@ export function MediaThumbnail({
   item: MediaLibraryItem;
   compact?: boolean;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const previewKey = item.previewUrl
+    ? `${item.previewUrl}:${item.mtimeMs}`
+    : null;
+  const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
 
-  if (item.previewUrl && !imgFailed) {
+  if (item.previewUrl && failedPreviewKey !== previewKey) {
     return (
       <img
         src={item.previewUrl}
         alt={item.filename}
         loading="lazy"
-        onError={() => setImgFailed(true)}
+        onError={() => setFailedPreviewKey(previewKey)}
         className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
       />
     );

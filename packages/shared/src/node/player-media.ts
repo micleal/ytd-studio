@@ -512,43 +512,63 @@ export function createMediaProtocolHandler({
 
       const ffmpegBin = await getFfmpegBin();
       const extractFrame = (seekSeconds: number) =>
-        new Promise<Buffer | null>((resolvePromise) => {
-          const args = [
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            ...(seekSeconds > 0 ? ["-ss", String(seekSeconds)] : []),
-            "-i",
-            resolvedPath,
-            "-frames:v",
-            "1",
-            "-vf",
-            "scale=320:-2",
-            "-q:v",
-            "4",
-            "-f",
-            "image2",
-            "pipe:1",
-          ];
+        new Promise<{ buffer: Buffer | null; timedOut: boolean }>(
+          (resolvePromise) => {
+            const args = [
+              "-hide_banner",
+              "-loglevel",
+              "error",
+              ...(seekSeconds > 0 ? ["-ss", String(seekSeconds)] : []),
+              "-i",
+              resolvedPath,
+              "-frames:v",
+              "1",
+              "-vf",
+              "scale=320:-2",
+              "-q:v",
+              "4",
+              "-f",
+              "image2",
+              "pipe:1",
+            ];
 
-          const proc = spawn(ffmpegBin, args, {
-            windowsHide: true,
-            stdio: ["ignore", "pipe", "ignore"],
-          });
+            const proc = spawn(ffmpegBin, args, {
+              windowsHide: true,
+              stdio: ["ignore", "pipe", "ignore"],
+            });
 
-          const chunks: Buffer[] = [];
-          proc.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-          proc.on("error", () => resolvePromise(null));
-          proc.on("close", (code) => {
-            if (code === 0 && chunks.length > 0) {
-              resolvePromise(Buffer.concat(chunks));
-            } else {
-              resolvePromise(null);
-            }
-          });
-        });
+            let settled = false;
+            const chunks: Buffer[] = [];
+            const finish = (buffer: Buffer | null, timedOut = false) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolvePromise({ buffer, timedOut });
+            };
 
-      const jpeg = (await extractFrame(1)) ?? (await extractFrame(0));
+            const timer = setTimeout(() => {
+              if (!proc.killed) {
+                proc.kill();
+              }
+              finish(null, true);
+            }, 5000);
+
+            proc.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+            proc.on("error", () => finish(null));
+            proc.on("close", (code) => {
+              if (code === 0 && chunks.length > 0) {
+                finish(Buffer.concat(chunks));
+              } else {
+                finish(null);
+              }
+            });
+          },
+        );
+
+      const first = await extractFrame(1);
+      const jpeg = first.timedOut
+        ? null
+        : (first.buffer ?? (await extractFrame(0)).buffer);
       if (!jpeg) {
         return new Response("Not Found", { status: 404 });
       }
