@@ -120,8 +120,18 @@ export function MediaPlayerView({
     useState(false);
 
   // Audio lyrics state
-  const [audioLyrics, setAudioLyrics] = useState<string | null>(null);
+  const [lyricsState, setLyricsState] = useState<{
+    filePath: string;
+    content: string | null;
+  } | null>(null);
   const [showLyrics, setShowLyrics] = useState(false);
+  const canHaveLyrics = Boolean(
+    api.getPlayerLyrics && media?.exists && media.mode === "audio",
+  );
+  const audioLyrics =
+    canHaveLyrics && lyricsState && lyricsState.filePath === media?.filePath
+      ? lyricsState.content
+      : null;
 
   // Playlist state
   const [playlists, setPlaylists] = useState<PlayerMediaPlaylist[]>([]);
@@ -272,21 +282,22 @@ export function MediaPlayerView({
   useEffect(() => {
     const getPlayerLyrics = api.getPlayerLyrics;
     if (!getPlayerLyrics || !media || !media.exists || media.mode !== "audio") {
-      setAudioLyrics(null);
-      setShowLyrics(false);
       return;
     }
 
+    const filePath = media.filePath;
     let cancelled = false;
-    setAudioLyrics(null);
-    void getPlayerLyrics(media.filePath)
+    void getPlayerLyrics(filePath)
       .then((content) => {
         if (cancelled) return;
-        setAudioLyrics(content && content.trim().length > 0 ? content : null);
+        setLyricsState({
+          filePath,
+          content: content && content.trim().length > 0 ? content : null,
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        setAudioLyrics(null);
+        setLyricsState({ filePath, content: null });
       });
 
     return () => {
