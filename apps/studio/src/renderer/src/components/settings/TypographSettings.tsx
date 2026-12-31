@@ -63,8 +63,12 @@ function FontRow({
     ...fonts.map((font) => ({ value: font, label: font })),
   ];
   const selectedOption =
-    options.find((opt) => opt.value === (family ?? DEFAULT_TOKEN)) ??
-    options[0];
+    family === null
+      ? options[0]
+      : (options.find((opt) => opt.value === family) ?? {
+          value: family,
+          label: family,
+        });
 
   return (
     <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
