@@ -270,45 +270,6 @@ export function TypographySettings() {
             </div>
           </div>
         </div>
-
-        {/* Word wrap */}
-        {/* <div className="flex items-center justify-between gap-3 py-5">
-          <div className="space-y-0.5">
-            <label
-              htmlFor="word-wrap"
-              className="text-sm font-medium text-foreground"
-            >
-              Word wrap
-            </label>
-            <p className="text-xs text-muted-foreground">
-              Wrap long lines in code blocks, diffs, and file previews by
-              default.
-            </p>
-          </div>
-          <Switch
-            id="word-wrap"
-            checked={prefs.wordWrap}
-            onCheckedChange={(checked) => update("wordWrap", checked)}
-          />
-        </div> */}
-
-        {/* Advanced */}
-        {/* <Collapsible
-          open={advancedOpen}
-          onOpenChange={setAdvancedOpen}
-          className="pt-4"
-        >
-          <CollapsibleTrigger className="flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground">
-            <ChevronRight
-              className={`size-3.5 transition-transform ${advancedOpen ? "rotate-90" : ""}`}
-            />
-            Advanced
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-3 text-xs text-muted-foreground">
-            OpenType defaults: cv02 cv03 cv04 cv11 on UI and calt liga on
-            monospace.
-          </CollapsibleContent>
-        </Collapsible> */}
       </div>
     </section>
   );
