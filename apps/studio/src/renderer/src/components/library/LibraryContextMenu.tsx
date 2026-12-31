@@ -1,4 +1,4 @@
-import { Edit, Trash2 } from "lucide-react";
+import { Edit } from "lucide-react";
 
 import type { MediaLibraryItem } from "@ytd/shared/node";
 import {
@@ -38,17 +38,6 @@ export function LibraryContextMenu({
             >
               <Edit />
               Edit
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              variant="destructive"
-              onClick={() => {
-                if (item.filepath)
-                  void window.api.openMetadataEditor(item.filepath);
-              }}
-            >
-              <Trash2 />
-              Delete
             </ContextMenuItem>
           </>
         )}
