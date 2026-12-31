@@ -8,6 +8,58 @@ type StateListener = (state: UpdateState) => void;
 const STARTUP_CHECK_DELAY_MS = 10_000;
 const PERIODIC_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PROGRESS_THROTTLE_MS = 250;
+const RELEASES_API_URL =
+  "https://api.github.com/repos/micleal/ytd-studio/releases?per_page=20";
+
+interface GitHubReleaseSummary {
+  tag_name?: string;
+  draft?: boolean;
+  prerelease?: boolean;
+  assets?: Array<{ name?: string }>;
+}
+
+function getChannelAssetName(channel: UpdateChannel): string {
+  return channel === "release" ? "latest.yml" : `${channel}.yml`;
+}
+
+function matchesReleaseChannel(
+  release: GitHubReleaseSummary,
+  channel: UpdateChannel,
+): boolean {
+  if (release.draft || !release.tag_name) return false;
+  const tagChannel = inferUpdateChannel(release.tag_name);
+  if (channel === "release") {
+    return !release.prerelease && tagChannel === "release";
+  }
+  if (channel === "beta") {
+    return tagChannel === "beta" || tagChannel === "release";
+  }
+  return (
+    tagChannel === "alpha" || tagChannel === "beta" || tagChannel === "release"
+  );
+}
+
+async function hasPublishedReleaseForChannel(
+  channel: UpdateChannel,
+): Promise<boolean> {
+  const response = await fetch(RELEASES_API_URL, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (!response.ok) return true;
+
+  const releases = (await response.json()) as unknown;
+  if (!Array.isArray(releases)) return true;
+
+  const assetName = getChannelAssetName(channel);
+  return releases.some((entry) => {
+    const release = entry as GitHubReleaseSummary;
+    if (!matchesReleaseChannel(release, channel)) return false;
+    return (
+      Array.isArray(release.assets) &&
+      release.assets.some((asset) => asset.name === assetName)
+    );
+  });
+}
 
 export function inferUpdateChannel(version: string): UpdateChannel {
   const prerelease = version.split("-")[1]?.toLowerCase();
@@ -218,6 +270,23 @@ export async function checkForUpdates(): Promise<UpdateState> {
   const run = (async () => {
     try {
       setState({ status: "checking", error: null });
+      const hasPublishedRelease =
+        await hasPublishedReleaseForChannel(checkChannel);
+      if (state.channel !== checkChannel) {
+        return state;
+      }
+      if (!hasPublishedRelease) {
+        setState({
+          status: "not-available",
+          availableVersion: null,
+          downloadProgress: null,
+          downloadedBytes: null,
+          totalBytes: null,
+          lastCheckedAt: Date.now(),
+          error: null,
+        });
+        return state;
+      }
       await autoUpdater.checkForUpdates();
     } catch (err) {
       if (state.channel === checkChannel) {
