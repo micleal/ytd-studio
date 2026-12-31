@@ -8,6 +8,8 @@ import {
   type PointerEvent,
 } from "react";
 
+import type { TaskbarPlaybackState } from "@ytd/shared";
+
 import {
   MEDIA_PROTOCOL,
   normalizeMediaPathForCompare,
@@ -156,6 +158,16 @@ export function MediaPlayerView({
     progress: number;
     mode: TaskbarProgressMode;
   } | null>(null);
+  const lastTaskbarPlaybackRef = useRef<TaskbarPlaybackState | null>(null);
+  const taskbarHandlersRef = useRef<{
+    togglePlayPause: () => void;
+    playPrevious: () => void;
+    playNext: () => void;
+  }>({
+    togglePlayPause: () => undefined,
+    playPrevious: () => undefined,
+    playNext: () => undefined,
+  });
 
   const formattedAppTitle = `${appTitle}${isDev ? " [DEV]" : ""}`;
   const fallbackPlayerTitle =
@@ -1188,6 +1200,83 @@ export function MediaPlayerView({
   const isMac = platform === "darwin";
   const isAudio = media?.mode === "audio" || musicOnly;
   const hasError = media ? !media.exists || playbackError !== null : false;
+  const hasPlayableMedia = Boolean(media && !hasError);
+
+  useEffect(() => {
+    taskbarHandlersRef.current = {
+      togglePlayPause,
+      playPrevious: () => {
+        if (hasPreviousTrack) {
+          playAdjacentTrack(-1);
+        }
+      },
+      playNext: () => {
+        if (hasNextTrack) {
+          playAdjacentTrack(1);
+        }
+      },
+    };
+  }, [hasNextTrack, hasPreviousTrack, playAdjacentTrack, togglePlayPause]);
+
+  useEffect(() => {
+    const onTaskbarMediaControl = api.onTaskbarMediaControl;
+    if (!onTaskbarMediaControl) return;
+    return onTaskbarMediaControl((action) => {
+      if (action === "toggle-play") {
+        taskbarHandlersRef.current.togglePlayPause();
+      } else if (action === "previous") {
+        taskbarHandlersRef.current.playPrevious();
+      } else if (action === "next") {
+        taskbarHandlersRef.current.playNext();
+      }
+    });
+  }, [api.onTaskbarMediaControl]);
+
+  useEffect(() => {
+    const setTaskbarPlaybackState = api.setTaskbarPlaybackState;
+    if (!setTaskbarPlaybackState) return;
+
+    const nextState: TaskbarPlaybackState = {
+      hasMedia: hasPlayableMedia,
+      isPlaying,
+      hasPrevious: hasPreviousTrack,
+      hasNext: hasNextTrack,
+    };
+
+    const prev = lastTaskbarPlaybackRef.current;
+    if (
+      prev &&
+      prev.hasMedia === nextState.hasMedia &&
+      prev.isPlaying === nextState.isPlaying &&
+      prev.hasPrevious === nextState.hasPrevious &&
+      prev.hasNext === nextState.hasNext
+    ) {
+      return;
+    }
+
+    lastTaskbarPlaybackRef.current = nextState;
+    void setTaskbarPlaybackState(nextState);
+  }, [
+    api.setTaskbarPlaybackState,
+    hasNextTrack,
+    hasPlayableMedia,
+    hasPreviousTrack,
+    isPlaying,
+  ]);
+
+  useEffect(() => {
+    const setTaskbarPlaybackState = api.setTaskbarPlaybackState;
+    return () => {
+      if (setTaskbarPlaybackState) {
+        void setTaskbarPlaybackState({
+          hasMedia: false,
+          isPlaying: false,
+          hasPrevious: false,
+          hasNext: false,
+        });
+      }
+    };
+  }, [api.setTaskbarPlaybackState]);
   const displayedTime =
     isDraggingSeek && seekPreviewTime !== null ? seekPreviewTime : currentTime;
   const progressPercent =

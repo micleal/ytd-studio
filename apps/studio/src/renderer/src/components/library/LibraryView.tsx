@@ -3,14 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Cloud,
-  Film,
   FolderOpen,
   FolderPlus,
-  Image as ImageIcon,
   LayoutGrid,
   List,
-  Music,
-  Play,
   RefreshCw,
   Search,
   X,
@@ -27,6 +23,11 @@ import { Input } from "@ytd/ui/components/input";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Skeleton } from "@ytd/ui/components/skeleton";
 
+import { getFolderName } from "@/lib/utils";
+
+import { LibraryContextMenu } from "./LibraryContextMenu";
+import { LibraryItem } from "./LibraryItem";
+
 interface LibraryViewProps {
   onBack: () => void;
 }
@@ -34,77 +35,6 @@ interface LibraryViewProps {
 type KindFilter = "all" | MediaLibraryKind;
 type StorageFilter = "all" | "local" | "cloud";
 type ViewMode = "grid" | "list";
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unitIndex]}`;
-}
-
-function getExtension(filename: string): string {
-  const dot = filename.lastIndexOf(".");
-  return dot >= 0 ? filename.slice(dot + 1).toUpperCase() : "FILE";
-}
-
-function getTitle(filename: string): string {
-  const dot = filename.lastIndexOf(".");
-  return dot > 0 ? filename.slice(0, dot) : filename;
-}
-
-function getFolderName(folderPath: string): string {
-  const parts = folderPath.split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] ?? folderPath;
-}
-
-function MediaThumbnail({
-  item,
-  compact = false,
-}: {
-  item: MediaLibraryItem;
-  compact?: boolean;
-}) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  if (item.previewUrl && !imgFailed) {
-    return (
-      <img
-        src={item.previewUrl}
-        alt={item.filename}
-        loading="lazy"
-        onError={() => setImgFailed(true)}
-        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-      />
-    );
-  }
-
-  const iconClass = compact ? "h-4 w-4" : "h-8 w-8";
-  const bgClass =
-    item.kind === "video"
-      ? "from-sky-500/20 via-indigo-500/15 to-background"
-      : item.kind === "audio"
-        ? "from-emerald-500/20 via-teal-500/15 to-background"
-        : "from-amber-500/20 via-orange-500/15 to-background";
-
-  return (
-    <div
-      className={`flex h-full w-full items-center justify-center bg-linear-to-br ${bgClass}`}
-    >
-      {item.kind === "audio" ? (
-        <Music className={`${iconClass} text-emerald-500/80`} />
-      ) : item.kind === "image" ? (
-        <ImageIcon className={`${iconClass} text-amber-500/80`} />
-      ) : (
-        <Film className={`${iconClass} text-sky-500/80`} />
-      )}
-    </div>
-  );
-}
 
 function LibrarySkeleton({ viewMode }: { viewMode: ViewMode }) {
   const placeholders = Array.from({ length: 10 }, (_, index) => index);
@@ -171,19 +101,22 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   const [visibleCount, setVisibleCount] = useState(RENDER_PAGE_SIZE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const refresh = useCallback(async (options?: { skipCloudCheck?: boolean }) => {
-    setLoading(true);
-    try {
-      const [nextFolders, nextItems] = await Promise.all([
-        window.api.getLibraryFolders(),
-        window.api.scanLibrary(options),
-      ]);
-      setFolders(nextFolders);
-      setItems(nextItems);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const refresh = useCallback(
+    async (options?: { skipCloudCheck?: boolean }) => {
+      setLoading(true);
+      try {
+        const [nextFolders, nextItems] = await Promise.all([
+          window.api.getLibraryFolders(),
+          window.api.scanLibrary(options),
+        ]);
+        setFolders(nextFolders);
+        setItems(nextItems);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     void refresh({ skipCloudCheck: true });
@@ -439,132 +372,40 @@ export function LibraryView({ onBack }: LibraryViewProps) {
           ) : viewMode === "grid" ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {visibleItems.map((item) => (
-                <div
+                <LibraryContextMenu
                   key={item.filepath}
-                  className="group bg-card hover:border-primary/40 flex flex-col overflow-hidden rounded-xl border transition-colors"
+                  item={item}
+                  cloud={item.storage === "cloud"}
+                  layout="grid"
                 >
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => handleOpenItem(item)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        handleOpenItem(item);
-                      }
-                    }}
-                    className="relative aspect-16/10 cursor-pointer overflow-hidden border-b"
-                  >
-                    <MediaThumbnail item={item} />
-                    {item.storage === "cloud" && (
-                      <span
-                        title="Cloud-only file (not downloaded locally)"
-                        className="bg-background/85 absolute top-2 left-2 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-sky-500 backdrop-blur-sm"
-                      >
-                        <Cloud className="h-3 w-3" />
-                        Cloud
-                      </span>
-                    )}
-                    <span className="bg-background/80 text-foreground absolute top-2 right-2 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium backdrop-blur-sm">
-                      {getExtension(item.filename)}
-                    </span>
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/35 group-hover:opacity-100">
-                      <span className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-full shadow-md">
-                        <Play className="ml-0.5 h-4 w-4" />
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-start justify-between gap-2 p-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="truncate text-xs font-medium"
-                        title={item.filename}
-                      >
-                        {getTitle(item.filename)}
-                      </p>
-                      <p className="text-muted-foreground mt-0.5 truncate text-[11px]">
-                        {formatBytes(item.size)} · {getFolderName(item.folder)}
-                      </p>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      title="Show in folder"
-                      onClick={() =>
-                        void window.api.showInFolder(item.filepath)
-                      }
-                    >
-                      <FolderOpen className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
+                  <LibraryItem
+                    layout="grid"
+                    item={item}
+                    handleOpenItem={handleOpenItem}
+                  />
+                </LibraryContextMenu>
               ))}
             </div>
           ) : (
             <div className="bg-card divide-y overflow-hidden rounded-xl border">
               {visibleItems.map((item) => (
-                <div
+                <LibraryContextMenu
                   key={item.filepath}
-                  className="group hover:bg-muted/40 flex items-center gap-3 px-3 py-2.5 transition-colors"
+                  cloud={item.storage === "cloud"}
+                  item={item}
+                  layout="list"
                 >
-                  <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md border">
-                    <MediaThumbnail item={item} compact />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {getTitle(item.filename)}
-                    </p>
-                    <p className="text-muted-foreground truncate text-xs">
-                      {item.folder}
-                    </p>
-                  </div>
-                  {item.storage === "cloud" && (
-                    <Badge
-                      variant="outline"
-                      className="border-sky-500/40 text-[10px] text-sky-500"
-                    >
-                      <Cloud className="mr-1 h-3 w-3" />
-                      Cloud
-                    </Badge>
-                  )}
-                  <Badge
-                    variant="secondary"
-                    className="hidden font-mono text-[10px] sm:inline-flex"
-                  >
-                    {getExtension(item.filename)}
-                  </Badge>
-                  <span className="text-muted-foreground hidden w-20 text-right text-xs sm:inline">
-                    {formatBytes(item.size)}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title={item.kind === "image" ? "Open image" : "Play"}
-                      onClick={() => handleOpenItem(item)}
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title="Show in folder"
-                      onClick={() =>
-                        void window.api.showInFolder(item.filepath)
-                      }
-                    >
-                      <FolderOpen className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
+                  <LibraryItem
+                    layout="list"
+                    item={item}
+                    handleOpenItem={handleOpenItem}
+                  />
+                </LibraryContextMenu>
               ))}
             </div>
           )}
           {hasMore && (
-            <div
-              ref={sentinelRef}
-              className="flex justify-center pt-6 pb-2"
-            >
+            <div ref={sentinelRef} className="flex justify-center pt-6 pb-2">
               <Button
                 variant="outline"
                 size="sm"
