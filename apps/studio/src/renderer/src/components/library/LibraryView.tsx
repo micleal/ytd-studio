@@ -95,7 +95,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<KindFilter>("all");
-  const [storageFilter, setStorageFilter] = useState<StorageFilter>("all");
+  const [storageFilter, setStorageFilter] = useState<StorageFilter>("local");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(RENDER_PAGE_SIZE);
