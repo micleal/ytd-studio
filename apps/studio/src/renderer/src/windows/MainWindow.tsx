@@ -1,7 +1,7 @@
 import type { SubmitEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 
 import type {
   AppSettings,
@@ -27,6 +27,7 @@ import { DownloaderSavedQueue } from "@/components/composer/DownloaderSavedQueue
 import { subtitleTrackKey } from "@/components/composer/MetadadaSubtitleLanguage";
 import { MetadataPreview } from "@/components/composer/MetadataPreview";
 import { ConfirmDownloadDialog } from "@/components/ConfirmDownloadDialog";
+import { ActiveDownloadsPopup } from "@/components/download/ActiveDownloadsPopup";
 import { DownloadsSection } from "@/components/download/DownloadsSection";
 import { LibraryView } from "@/components/library/LibraryView";
 import { MainHeader } from "@/components/MainHeader";
@@ -149,6 +150,7 @@ export default function MainWindow() {
   });
   const [binaryStatus, setBinaryStatus] = useState<BinaryStatus | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryMetadataOpen, setLibraryMetadataOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
@@ -710,6 +712,9 @@ export default function MainWindow() {
       (entry) => entry.webpageUrl === trimmed,
     );
     setUrl(trimmed);
+    if (libraryOpen) {
+      setLibraryMetadataOpen(true);
+    }
     if (recentMetadata) {
       analyzeRequestIdRef.current += 1;
       lastAnalyzedUrlRef.current = trimmed;
@@ -735,6 +740,7 @@ export default function MainWindow() {
       void runAnalyze(trimmed);
     }
   }, [
+    libraryOpen,
     metadata,
     metadataHistory,
     settings.autoAnalyzeUrl,
@@ -1190,6 +1196,11 @@ export default function MainWindow() {
         return;
       }
 
+      if (event.key === "Escape" && libraryMetadataOpen) {
+        setLibraryMetadataOpen(false);
+        return;
+      }
+
       if (event.ctrlKey && event.key.toLowerCase() === "v") {
         event.preventDefault();
         void handlePaste();
@@ -1198,7 +1209,7 @@ export default function MainWindow() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePaste]);
+  }, [handlePaste, libraryMetadataOpen]);
 
   return (
     <Toaster>
@@ -1212,13 +1223,76 @@ export default function MainWindow() {
         <MainHeader
           binaryStatus={binaryStatus}
           activeDownloadCount={activeDownloadCount}
-          onOpenLibrary={() => setLibraryOpen((prev) => !prev)}
+          onOpenLibrary={() => {
+            setLibraryOpen((prev) => !prev);
+            setLibraryMetadataOpen(false);
+          }}
           onOpenMedia={() => void handleOpenMedia()}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
         {libraryOpen ? (
-          <LibraryView onBack={() => setLibraryOpen(false)} />
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            {libraryMetadataOpen && (metadata || analyzing || analyzeError) && (
+              <div className="pointer-events-none fixed inset-x-0 top-14 z-50 flex justify-center px-6">
+                <div className="animate-in fade-in-0 slide-in-from-top-4 pointer-events-auto relative w-full max-w-2xl duration-300 ease-out">
+                  <Button
+                    variant="outline"
+                    size="icon-xs"
+                    className="bg-background/90! absolute -top-2.5 -right-2.5 z-10 rounded-full shadow-sm"
+                    aria-label="Close metadata preview"
+                    onClick={() => setLibraryMetadataOpen(false)}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                  {analyzeError && (
+                    <p className="text-destructive bg-background/95 border-destructive/30 rounded-xl border px-4 py-3 pr-9 font-mono text-xs shadow-lg backdrop-blur-sm">
+                      {analyzeError}
+                    </p>
+                  )}
+                  {metadata && (
+                    <div className="bg-background/95 rounded-xl shadow-lg backdrop-blur-sm">
+                      <MetadataPreview
+                        metadata={metadata}
+                        onSave={saveCurrentToQueue}
+                        onDownload={async () => {
+                          const cleanUrl = url.trim();
+                          if (!cleanUrl || !settings.outputDir) return;
+                          await launchDownload(
+                            makeDownloadItem(cleanUrl, metadata),
+                          );
+                        }}
+                        alreadySaved={currentUrlAlreadyQueued}
+                        selectedSubtitleTracks={selectedSubtitleTracks}
+                        onSelectedSubtitleTracksChange={
+                          setSelectedSubtitleTracks
+                        }
+                      />
+                    </div>
+                  )}
+                  {analyzing && !metadata && (
+                    <div
+                      className="bg-background/95 flex gap-4 rounded-xl border p-3.5 shadow-lg backdrop-blur-sm"
+                      aria-label="Loading metadata"
+                    >
+                      <Skeleton className="h-28 w-full shrink-0 rounded-lg sm:w-48" />
+                      <div className="min-w-0 flex-1 space-y-2 py-1 pr-6">
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-3 w-1/3" />
+                        <Skeleton className="mt-3 h-3 w-1/2" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            <LibraryView
+              onBack={() => {
+                setLibraryOpen(false);
+                setLibraryMetadataOpen(false);
+              }}
+            />
+          </div>
         ) : (
           <ScrollArea className="min-h-0 flex-1">
             <main className="mx-auto w-full max-w-5xl space-y-6 px-6 py-6">
@@ -1399,6 +1473,14 @@ export default function MainWindow() {
           customFileName={customFileName}
           onCustomFileNameChange={setCustomFileName}
           onSubmit={handleConfirmDownload}
+        />
+
+        <ActiveDownloadsPopup
+          downloads={downloads.filter((d) => isActiveDownloadStatus(d.status))}
+          savedQueue={savedQueue}
+          onSavedQueueChange={setSavedQueue}
+          onDownloadQueue={handleStartDownload}
+          canDownload={Boolean(binaryStatus?.ytDlpAvailable)}
         />
       </div>
     </Toaster>

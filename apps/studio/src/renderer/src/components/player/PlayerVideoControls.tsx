@@ -11,6 +11,8 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  Repeat,
+  Repeat1,
   RotateCcw,
   RotateCw,
   SkipBack,
@@ -383,12 +385,40 @@ export function PlayerVideoControls({
                 {media.quality}
               </Badge>
             )}
+            <button
+              type="button"
+              onClick={onCycleLoopMode}
+              aria-label={
+                loopMode === "one"
+                  ? "Repeat one"
+                  : loopMode === "all"
+                    ? "Repeat all"
+                    : "Repeat off"
+              }
+              title={
+                loopMode === "one"
+                  ? "Repeat one"
+                  : loopMode === "all"
+                    ? "Repeat all"
+                    : "Repeat off"
+              }
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                loopMode !== "none"
+                  ? "bg-primary/25 ring-primary/60 hover:bg-primary/35 text-white ring-1"
+                  : "text-white/85 hover:bg-white/15 hover:text-white"
+              }`}
+            >
+              {loopMode === "one" ? (
+                <Repeat1 className="h-4 w-4" />
+              ) : (
+                <Repeat className="h-4 w-4" />
+              )}
+            </button>
             <PlaylistMenu
               playlists={playlists}
               activePlaylist={activePlaylist}
               currentMedia={media}
               open={activeMenu === "playlist"}
-              loopMode={loopMode}
               shuffleEnabled={shuffleEnabled}
               onToggleMenu={() => onToggleMenu("playlist")}
               onCloseMenu={() => onSetActiveMenu(null)}
@@ -401,7 +431,6 @@ export function PlayerVideoControls({
               onAddCurrentMediaToPlaylist={onAddCurrentMediaToPlaylist}
               onCreatePlaylist={onCreatePlaylist}
               onDeletePlaylist={onDeletePlaylist}
-              onCycleLoopMode={onCycleLoopMode}
               onToggleShuffle={onToggleShuffle}
             />
             <SubtitlesMenu

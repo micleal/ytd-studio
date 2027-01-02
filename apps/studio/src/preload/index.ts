@@ -16,11 +16,9 @@ import type {
   TaskbarPlaybackState,
   TaskbarProgressMode,
   UpdateState,
+  DeleteFrom,
 } from "@ytd/shared";
-import type {
-  MediaLibraryFolder,
-  MediaLibraryItem,
-} from "@ytd/shared/node";
+import type { MediaLibraryFolder, MediaLibraryItem } from "@ytd/shared/node";
 
 export type MenuAction =
   | "about"
@@ -214,7 +212,11 @@ const api = {
   ): (() => void) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
-      state: { isMaximized: boolean; isFullScreen: boolean; isMoving?: boolean },
+      state: {
+        isMaximized: boolean;
+        isFullScreen: boolean;
+        isMoving?: boolean;
+      },
     ) => {
       callback(state);
     };
@@ -296,7 +298,8 @@ const api = {
     ipcRenderer.invoke("library:remove-folder", folderPath),
   scanLibrary: (options?: {
     skipCloudCheck?: boolean;
-  }): Promise<MediaLibraryItem[]> => ipcRenderer.invoke("library:scan", options),
+  }): Promise<MediaLibraryItem[]> =>
+    ipcRenderer.invoke("library:scan", options),
   onLibraryChanged: (callback: () => void): (() => void) => {
     const listener = () => {
       callback();
@@ -451,6 +454,8 @@ const api = {
       ipcRenderer.removeListener("ytdlp:progress", listener);
     };
   },
+  deleteLibraryItem: (path: string, from: DeleteFrom): Promise<boolean> =>
+    ipcRenderer.invoke("library:delete-item", path, from),
 };
 
 contextBridge.exposeInMainWorld("api", api);

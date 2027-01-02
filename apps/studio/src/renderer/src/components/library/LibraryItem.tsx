@@ -25,6 +25,8 @@ export function LibraryItem({
   item,
   handleOpenItem,
 }: LibraryItemProps) {
+  const displayTitle = item.title?.trim() || getTitle(item.filename);
+
   if (layout === "grid") {
     return (
       <div
@@ -64,8 +66,8 @@ export function LibraryItem({
         </div>
         <div className="flex items-start justify-between gap-2 p-2.5">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium" title={item.filename}>
-              {getTitle(item.filename)}
+            <p className="truncate text-xs font-medium" title={displayTitle}>
+              {displayTitle}
             </p>
             <p className="text-muted-foreground mt-0.5 truncate text-[11px]">
               {formatBytes(item.size)} · {getFolderName(item.folder)}
@@ -92,9 +94,7 @@ export function LibraryItem({
           <MediaThumbnail item={item} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">
-            {getTitle(item.filename)}
-          </p>
+          <p className="truncate text-sm font-medium">{displayTitle}</p>
           <p className="text-muted-foreground truncate text-xs">
             {item.folder}
           </p>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { StreamLanguage } from "@codemirror/language";
 import CodeMirror, { EditorView } from "@uiw/react-codemirror";
@@ -17,6 +17,12 @@ interface SubtitleDraft {
   streamIndex?: number;
   editable?: boolean;
 }
+interface TagDraft {
+  id: number;
+  key: string;
+  value: string;
+}
+
 const emptySubtitle = (): SubtitleDraft => ({
   name: "subtitle.srt",
   language: "en",
@@ -51,7 +57,8 @@ export function MetadataWindow() {
   const [filePath, setFilePath] = useState(
     () => new URLSearchParams(window.location.search).get("file") ?? "",
   );
-  const [tags, setTags] = useState<Record<string, string>>({});
+  const nextTagId = useRef(0);
+  const [tags, setTags] = useState<TagDraft[]>([]);
   const [subtitles, setSubtitles] = useState<SubtitleDraft[]>([]);
   const [embedSubtitles, setEmbedSubtitles] = useState(false);
   const [selectedSubtitle, setSelectedSubtitle] = useState(0);
@@ -81,7 +88,13 @@ export function MetadataWindow() {
       .getEditableMetadata(filePath)
       .then((result) => {
         if (cancelled) return;
-        setTags(result.tags);
+        setTags(
+          Object.entries(result.tags).map(([key, value]) => ({
+            id: nextTagId.current++,
+            key,
+            value,
+          })),
+        );
         setSubtitles(result.subtitles);
         setSelectedSubtitle(0);
         setEmbedSubtitles(
@@ -132,9 +145,12 @@ export function MetadataWindow() {
     setBusy(true);
     setError("");
     try {
+      const tagRecord = Object.fromEntries(
+        tags.map(({ key, value }) => [key, value]),
+      );
       await window.api.saveEditableMetadata(
         filePath,
-        tags,
+        tagRecord,
         subtitles,
         embedSubtitles,
       );
@@ -186,59 +202,69 @@ export function MetadataWindow() {
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  setTags((current) => ({
+                  setTags((current) => [
                     ...current,
-                    [`custom_${Object.keys(current).length + 1}`]: "",
-                  }))
+                    {
+                      id: nextTagId.current++,
+                      key: `custom_${current.length + 1}`,
+                      value: "",
+                    },
+                  ])
                 }
               >
                 <Plus className="mr-1 size-3" /> Add tag
               </Button>
             </div>
-            {Object.entries(tags).map(([key, value], index) => (
+            {tags.map((tag) => (
               <div
                 className="grid grid-cols-[minmax(120px,0.8fr)_minmax(160px,2fr)_32px] gap-2"
-                key={`${key}-${index}`}
+                key={tag.id}
               >
                 <Input
                   aria-label="Metadata tag name"
                   placeholder="Tag name"
-                  value={key}
+                  value={tag.key}
                   onChange={(event) => {
-                    const next = { ...tags };
-                    delete next[key];
-                    next[event.target.value] = value;
-                    setTags(next);
+                    const nextKey = event.target.value;
+                    setTags((current) =>
+                      current.map((entry) =>
+                        entry.id === tag.id
+                          ? { ...entry, key: nextKey }
+                          : entry,
+                      ),
+                    );
                   }}
                 />
                 <Input
-                  aria-label={`${key || "Metadata"} value`}
+                  aria-label={`${tag.key || "Metadata"} value`}
                   placeholder="Value (blank removes tag)"
-                  value={value}
-                  onChange={(event) =>
-                    setTags((current) => ({
-                      ...current,
-                      [key]: event.target.value,
-                    }))
-                  }
+                  value={tag.value}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    setTags((current) =>
+                      current.map((entry) =>
+                        entry.id === tag.id
+                          ? { ...entry, value: nextValue }
+                          : entry,
+                      ),
+                    );
+                  }}
                 />
                 <Button
                   variant="ghost"
                   size="icon"
                   aria-label="Remove metadata tag"
                   onClick={() =>
-                    setTags((current) => {
-                      const next = { ...current };
-                      delete next[key];
-                      return next;
-                    })
+                    setTags((current) =>
+                      current.filter((entry) => entry.id !== tag.id),
+                    )
                   }
                 >
                   <Trash2 className="size-4" />
                 </Button>
               </div>
             ))}
-            {Object.keys(tags).length === 0 && (
+            {tags.length === 0 && (
               <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
                 No embedded tags found. Add tags to set title, artist, album,
                 genre, date, and more.

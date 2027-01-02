@@ -1,5 +1,8 @@
 import { Schema } from "effect";
 
+export const DeleteFromSchema = Schema.Literals(["disk", "library"]);
+export type DeleteFrom = typeof DeleteFromSchema.Type;
+
 export const DownloadModeSchema = Schema.Literals(["video", "audio"]);
 export type DownloadMode = typeof DownloadModeSchema.Type;
 

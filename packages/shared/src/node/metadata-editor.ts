@@ -223,6 +223,13 @@ export async function saveEditableMetadata(
     } catch {
       // Keep the original error if there was no backup to restore.
     }
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "EBUSY" || code === "EPERM" || code === "EACCES") {
+      throw new Error(
+        "This file is currently in use or locked by another app (for example, the media player). Close it and try saving again.",
+        { cause: error },
+      );
+    }
     throw error;
   }
 }

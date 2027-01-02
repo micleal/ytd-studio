@@ -27,6 +27,7 @@ import {
 } from "@ytd/shared";
 import type {
   AppSettings,
+  DeleteFrom,
   DownloadItem,
   DownloadProgressEvent,
   MediaPayload,
@@ -1918,6 +1919,18 @@ function registerIpcHandlers(): void {
           });
         }),
       ),
+  );
+
+  ipcMain.handle(
+    "library:delete-item",
+    async (_event, path: string, from: DeleteFrom) => {
+      runtime.runPromise(
+        Effect.gen(function* () {
+          const svc = yield* MediaLibraryService;
+          yield* svc.deleteItem(path, from);
+        }),
+      );
+    },
   );
 
   void runtime

@@ -31,9 +31,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          TAG="${{ github.ref_name }}"
           CHANNEL=latest
-          case "${{ github.ref_name }}" in
-            *-alpha*) CHANNEL=alpha ;;
-            *-beta*) CHANNEL=beta ;;
+          PRERELEASE_FLAG=""
+          case "$TAG" in
+            *-alpha*)
+              CHANNEL=alpha
+              PRERELEASE_FLAG="--prerelease"
+              ;;
+            *-beta*)
+              CHANNEL=beta
+              PRERELEASE_FLAG="--prerelease"
+              ;;
           esac
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft $PRERELEASE_FLAG --title "${TAG#v}" --generate-notes
+          fi
           pnpm --filter @ytd/studio exec electron-vite build && pnpm --filter @ytd/studio exec electron-builder --publish always --config.publish.channel="$CHANNEL"

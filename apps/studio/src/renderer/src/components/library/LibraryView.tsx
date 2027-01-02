@@ -93,9 +93,10 @@ const RENDER_PAGE_SIZE = 120;
 export function LibraryView({ onBack }: LibraryViewProps) {
   const [folders, setFolders] = useState<MediaLibraryFolder[]>([]);
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<KindFilter>("all");
-  const [storageFilter, setStorageFilter] = useState<StorageFilter>("all");
+  const [storageFilter, setStorageFilter] = useState<StorageFilter>("local");
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(RENDER_PAGE_SIZE);
@@ -119,10 +120,30 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   );
 
   useEffect(() => {
-    void refresh({ skipCloudCheck: true });
-    return window.api.onLibraryChanged(() => {
+    let active = true;
+
+    void (async () => {
+      try {
+        const [nextFolders, nextItems] = await Promise.all([
+          window.api.getLibraryFolders(),
+          window.api.scanLibrary({ skipCloudCheck: true }),
+        ]);
+        if (!active) return;
+        setFolders(nextFolders);
+        setItems(nextItems);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    const unsubscribe = window.api.onLibraryChanged(() => {
       void refresh({ skipCloudCheck: true });
     });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [refresh]);
 
   const handleAddFolder = async () => {
@@ -134,6 +155,9 @@ export function LibraryView({ onBack }: LibraryViewProps) {
 
   const handleRemoveFolder = async (folderPath: string) => {
     await window.api.removeLibraryFolder(folderPath);
+    if (selectedFolder === folderPath) {
+      setSelectedFolder(null);
+    }
     await refresh();
   };
 
@@ -161,7 +185,20 @@ export function LibraryView({ onBack }: LibraryViewProps) {
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const selected = selectedFolder
+      ? selectedFolder.replace(/[\\/]+$/, "").toLowerCase()
+      : null;
     return items.filter((item) => {
+      if (selected) {
+        const folder = item.folder.replace(/[\\/]+$/, "").toLowerCase();
+        if (
+          folder !== selected &&
+          !folder.startsWith(`${selected}/`) &&
+          !folder.startsWith(`${selected}\\`)
+        ) {
+          return false;
+        }
+      }
       if (filter !== "all" && item.kind !== filter) return false;
       if (storageFilter !== "all" && item.storage !== storageFilter) {
         return false;
@@ -172,7 +209,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
         item.folder.toLowerCase().includes(q)
       );
     });
-  }, [items, filter, storageFilter, query]);
+  }, [items, filter, storageFilter, selectedFolder, query]);
 
   const visibleItems = useMemo(
     () => filteredItems.slice(0, visibleCount),
@@ -324,37 +361,79 @@ export function LibraryView({ onBack }: LibraryViewProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {folders.map((folder) => (
-                <div
-                  key={folder.path}
-                  className="bg-muted/50 flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px]"
-                  title={folder.path}
-                >
-                  <FolderOpen className="text-muted-foreground h-3 w-3 shrink-0" />
-                  <span className="max-w-36 truncate">
-                    {getFolderName(folder.path)}
-                  </span>
-                  {folder.isDefault ? (
-                    <span className="text-muted-foreground text-[10px]">
-                      default
-                    </span>
-                  ) : (
+              {folders.map((folder) => {
+                const isSelected = selectedFolder === folder.path;
+                return (
+                  <div
+                    key={folder.path}
+                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                      isSelected
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-muted/50 hover:bg-muted"
+                    }`}
+                    title={folder.path}
+                  >
                     <button
                       type="button"
-                      onClick={() => void handleRemoveFolder(folder.path)}
-                      aria-label={`Remove ${folder.path}`}
-                      className="text-muted-foreground hover:text-foreground rounded-full"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelectedFolder((prev) =>
+                          prev === folder.path ? null : folder.path,
+                        );
+                        setVisibleCount(RENDER_PAGE_SIZE);
+                      }}
+                      className="flex cursor-pointer items-center gap-1.5"
                     >
-                      <X className="h-3 w-3" />
+                      <FolderOpen
+                        className={`h-3 w-3 shrink-0 ${
+                          isSelected
+                            ? "text-primary-foreground"
+                            : "text-muted-foreground"
+                        }`}
+                      />
+                      <span className="max-w-36 truncate">
+                        {getFolderName(folder.path)}
+                      </span>
+                      {folder.isDefault && (
+                        <span
+                          className={`text-[10px] ${
+                            isSelected
+                              ? "text-primary-foreground/80"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          default
+                        </span>
+                      )}
                     </button>
-                  )}
-                  {!folder.exists && (
-                    <span className="text-destructive text-[10px] font-medium">
-                      missing
-                    </span>
-                  )}
-                </div>
-              ))}
+                    {!folder.isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveFolder(folder.path)}
+                        aria-label={`Remove ${folder.path}`}
+                        className={`cursor-pointer rounded-full ${
+                          isSelected
+                            ? "text-primary-foreground/80 hover:text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                    {!folder.exists && (
+                      <span
+                        className={`text-[10px] font-medium ${
+                          isSelected
+                            ? "text-primary-foreground"
+                            : "text-destructive"
+                        }`}
+                      >
+                        missing
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -376,6 +455,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   key={item.filepath}
                   item={item}
                   cloud={item.storage === "cloud"}
+                  handleOpenItem={handleOpenItem}
                   layout="grid"
                 >
                   <LibraryItem
@@ -394,6 +474,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   cloud={item.storage === "cloud"}
                   item={item}
                   layout="list"
+                  handleOpenItem={handleOpenItem}
                 >
                   <LibraryItem
                     layout="list"

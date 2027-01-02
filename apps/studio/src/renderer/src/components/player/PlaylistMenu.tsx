@@ -9,8 +9,6 @@ import {
   FilePlus,
   ListMusic,
   Plus,
-  Repeat,
-  Repeat1,
   Shuffle,
   Trash2,
   X,
@@ -20,7 +18,6 @@ import type {
   MediaPayload,
   PlayerMediaPlaylist,
   PlayerMediaState,
-  PlaylistLoopMode,
 } from "@ytd/shared";
 import { normalizeMediaPathForCompare } from "@ytd/shared";
 
@@ -28,14 +25,11 @@ import { Button } from "@ytd/ui/components/button";
 import { ScrollArea } from "@ytd/ui/components/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ytd/ui/components/tooltip";
 
-export type { PlaylistLoopMode };
-
 interface PlaylistMenuProps {
   playlists: readonly PlayerMediaPlaylist[];
   activePlaylist: PlayerMediaPlaylist | null;
   currentMedia: PlayerMediaState | null;
   open: boolean;
-  loopMode: PlaylistLoopMode;
   shuffleEnabled: boolean;
   onToggleMenu: () => void;
   onCloseMenu: () => void;
@@ -48,7 +42,6 @@ interface PlaylistMenuProps {
   onCreatePlaylist: (label: string) => void;
   onAddCurrentMediaToPlaylist: (id: string) => void;
   onDeletePlaylist: (id: string) => void;
-  onCycleLoopMode: () => void;
   onToggleShuffle: () => void;
 }
 
@@ -158,7 +151,6 @@ export function PlaylistMenu({
   activePlaylist,
   currentMedia,
   open,
-  loopMode,
   shuffleEnabled,
   onToggleMenu,
   onCloseMenu,
@@ -171,7 +163,6 @@ export function PlaylistMenu({
   onAddCurrentMediaToPlaylist,
   onCreatePlaylist,
   onDeletePlaylist,
-  onCycleLoopMode,
   onToggleShuffle,
 }: PlaylistMenuProps) {
   const [showListPicker, setShowListPicker] = useState(false);
@@ -200,14 +191,6 @@ export function PlaylistMenu({
     setCreating(false);
     setShowListPicker(false);
   };
-
-  const LoopIcon = loopMode === "one" ? Repeat1 : Repeat;
-  const loopTitle =
-    loopMode === "one"
-      ? "Repeat one"
-      : loopMode === "all"
-        ? "Repeat all"
-        : "Repeat off";
 
   return (
     <div className="relative">
@@ -264,19 +247,6 @@ export function PlaylistMenu({
                 }`}
               >
                 <Shuffle className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onCycleLoopMode}
-                aria-label={loopTitle}
-                title={loopTitle}
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors ${
-                  loopMode !== "none"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-white/65 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <LoopIcon className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

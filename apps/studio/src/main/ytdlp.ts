@@ -2,8 +2,9 @@ import type { ChildProcess } from "child_process";
 
 import { spawn, execFile } from "child_process";
 import { Context, Effect, Layer } from "effect";
-import { mkdirSync } from "fs";
-import { isAbsolute, resolve } from "path";
+import { mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import { promisify } from "util";
 
 import type {
@@ -65,21 +66,26 @@ function buildDownloadArgs(
   url: string,
   options: DownloadOptions,
   settings: AppSettings,
+  tempDir: string,
 ): string[] {
   const customName = options.customFileName
     ? sanitizeFileName(options.customFileName)
     : "";
   const outputTemplate = customName
     ? options.downloadPlaylist
-      ? `${options.outputDir}/${customName} - %(playlist_index)s.%(ext)s`
-      : `${options.outputDir}/${customName}.%(ext)s`
-    : `${options.outputDir}/%(title)s.%(ext)s`;
+      ? `${customName} - %(playlist_index)s.%(ext)s`
+      : `${customName}.%(ext)s`
+    : "%(title)s.%(ext)s";
 
   const args: string[] = [
     "--newline",
     "--progress",
     "--no-color",
     ...(settings.ytDlpDebugMode ? ["-v"] : []),
+    "-P",
+    `home:${options.outputDir}`,
+    "-P",
+    `temp:${tempDir}`,
     "-o",
     outputTemplate,
   ];
@@ -476,10 +482,21 @@ export const YtDlpServiceLive = Layer.effect(
         };
 
         const runAttempt = (attemptOptions: DownloadOptions) => {
+          const tempDir = join(tmpdir(), "ytd-studio", id);
+          mkdirSync(tempDir, { recursive: true });
+          const cleanupTempDir = () => {
+            try {
+              rmSync(tempDir, { recursive: true, force: true });
+            } catch {
+              // Best-effort cleanup of per-download temp files.
+            }
+          };
+
           const args = buildDownloadArgs(
             url,
             { ...attemptOptions, outputDir: resolvedOptions.outputDir },
             settings,
+            tempDir,
           );
 
           onEvent({
@@ -702,6 +719,7 @@ export const YtDlpServiceLive = Layer.effect(
           child.on("error", (err) => {
             if (!isCurrentProcess()) return;
             activeProcesses.delete(id);
+            cleanupTempDir();
             onEvent({
               id,
               status: "error",
@@ -730,6 +748,7 @@ export const YtDlpServiceLive = Layer.effect(
 
             if (code === 0) {
               const finishSuccess = () => {
+                cleanupTempDir();
                 onEvent({
                   id,
                   status: "completed",
@@ -787,6 +806,7 @@ export const YtDlpServiceLive = Layer.effect(
                 finishSuccess();
               }
             } else if (signal) {
+              cleanupTempDir();
               onEvent({
                 id,
                 status: "cancelled",
@@ -795,6 +815,7 @@ export const YtDlpServiceLive = Layer.effect(
                 logLine: `Process terminated (${signal}).`,
               });
             } else {
+              cleanupTempDir();
               onEvent({
                 id,
                 status: "error",
