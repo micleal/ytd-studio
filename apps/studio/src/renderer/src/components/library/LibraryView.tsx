@@ -93,7 +93,7 @@ const RENDER_PAGE_SIZE = 120;
 export function LibraryView({ onBack }: LibraryViewProps) {
   const [folders, setFolders] = useState<MediaLibraryFolder[]>([]);
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<KindFilter>("all");
   const [storageFilter, setStorageFilter] = useState<StorageFilter>("local");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
@@ -119,10 +119,30 @@ export function LibraryView({ onBack }: LibraryViewProps) {
   );
 
   useEffect(() => {
-    void refresh({ skipCloudCheck: true });
-    return window.api.onLibraryChanged(() => {
+    let active = true;
+
+    void (async () => {
+      try {
+        const [nextFolders, nextItems] = await Promise.all([
+          window.api.getLibraryFolders(),
+          window.api.scanLibrary({ skipCloudCheck: true }),
+        ]);
+        if (!active) return;
+        setFolders(nextFolders);
+        setItems(nextItems);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    const unsubscribe = window.api.onLibraryChanged(() => {
       void refresh({ skipCloudCheck: true });
     });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [refresh]);
 
   const handleAddFolder = async () => {
