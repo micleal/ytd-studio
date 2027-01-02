@@ -26,6 +26,7 @@ export interface MediaLibraryFolder {
 export interface MediaLibraryItem {
   filepath: string;
   filename: string;
+  title?: string;
   folder: string;
   kind: MediaLibraryKind;
   size: number;
@@ -48,6 +49,8 @@ const MAX_SCAN_DEPTH = 4;
 const MAX_SCAN_ITEMS_PER_FOLDER = 5000;
 const DIR_CONCURRENCY = 16;
 const STAT_CONCURRENCY = 64;
+const TITLE_PROBE_CONCURRENCY = 4;
+const TITLE_PROBE_TIMEOUT_MS = 5000;
 const WATCH_DEBOUNCE_MS = 500;
 
 const ALL_MEDIA_EXTENSIONS = new Set([
@@ -289,6 +292,76 @@ async function scanFolder(rootDir: string): Promise<MediaLibraryItem[]> {
   return items;
 }
 
+interface CachedTitleEntry {
+  mtimeMs: number;
+  size: number;
+  title: string | undefined;
+}
+
+const titleCache = new Map<string, CachedTitleEntry>();
+
+function probeMediaTitle(filepath: string): Promise<string | undefined> {
+  return new Promise((resolvePromise) => {
+    execFile(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "format_tags=title",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        filepath,
+      ],
+      { windowsHide: true, timeout: TITLE_PROBE_TIMEOUT_MS },
+      (error, stdout) => {
+        if (error) {
+          resolvePromise(undefined);
+          return;
+        }
+        const trimmed = stdout.trim();
+        resolvePromise(trimmed.length > 0 ? trimmed : undefined);
+      },
+    );
+  });
+}
+
+async function populateMediaTitles(items: MediaLibraryItem[]): Promise<void> {
+  const pending: Array<{ item: MediaLibraryItem; key: string }> = [];
+
+  for (const item of items) {
+    if (item.title || item.storage === "cloud" || item.kind === "image") {
+      continue;
+    }
+    const key = item.filepath.toLowerCase();
+    const cached = titleCache.get(key);
+    if (cached && cached.mtimeMs === item.mtimeMs && cached.size === item.size) {
+      if (cached.title) {
+        item.title = cached.title;
+      }
+      continue;
+    }
+    pending.push({ item, key });
+  }
+
+  for (let i = 0; i < pending.length; i += TITLE_PROBE_CONCURRENCY) {
+    const slice = pending.slice(i, i + TITLE_PROBE_CONCURRENCY);
+    await Promise.all(
+      slice.map(async ({ item, key }) => {
+        const title = await probeMediaTitle(item.filepath);
+        titleCache.set(key, {
+          mtimeMs: item.mtimeMs,
+          size: item.size,
+          title,
+        });
+        if (title) {
+          item.title = title;
+        }
+      }),
+    );
+  }
+}
+
 export class MediaLibraryService extends Context.Service<
   MediaLibraryService,
   {
@@ -459,6 +532,7 @@ export function makeMediaLibraryServiceLive(options: {
             });
           }
         }
+        await populateMediaTitles(items);
         return items;
       }),
     watch: (onChange) =>

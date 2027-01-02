@@ -8,6 +8,8 @@ import {
   Music,
   Pause,
   Play,
+  Repeat,
+  Repeat1,
   RotateCcw,
   RotateCw,
   SkipBack,
@@ -353,12 +355,38 @@ export function PlayerAudioView({
                   <MicVocal className="h-4 w-4" />
                 </Button>
               )}
+              <Button
+                type="button"
+                variant={loopMode !== "none" ? "secondary" : "ghost"}
+                size="icon"
+                className="text-muted-foreground hover:text-foreground h-8 w-8"
+                onClick={onCycleLoopMode}
+                title={
+                  loopMode === "one"
+                    ? "Repeat one"
+                    : loopMode === "all"
+                      ? "Repeat all"
+                      : "Repeat off"
+                }
+                aria-label={
+                  loopMode === "one"
+                    ? "Repeat one"
+                    : loopMode === "all"
+                      ? "Repeat all"
+                      : "Repeat off"
+                }
+              >
+                {loopMode === "one" ? (
+                  <Repeat1 className="h-4 w-4" />
+                ) : (
+                  <Repeat className="h-4 w-4" />
+                )}
+              </Button>
               <PlaylistMenu
                 playlists={playlists}
                 activePlaylist={activePlaylist}
                 currentMedia={media}
                 open={activeMenu === "playlist"}
-                loopMode={loopMode}
                 shuffleEnabled={shuffleEnabled}
                 onToggleMenu={() => onToggleMenu("playlist")}
                 onCloseMenu={() => onSetActiveMenu(null)}
@@ -371,7 +399,6 @@ export function PlayerAudioView({
                 onCreatePlaylist={onCreatePlaylist}
                 onAddCurrentMediaToPlaylist={onAddCurrentMediaToPlaylist}
                 onDeletePlaylist={onDeletePlaylist}
-                onCycleLoopMode={onCycleLoopMode}
                 onToggleShuffle={onToggleShuffle}
               />
               <div className="relative">
