@@ -14,6 +14,7 @@ import { readdir, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { AUDIO_EXTENSIONS, PLAYER_FILE_EXTENSIONS } from "../player";
+import { DeleteFrom } from "../schemas";
 
 export type MediaLibraryKind = "video" | "audio" | "image";
 
@@ -107,6 +108,48 @@ function writeExtraFolders(
   }
 }
 
+function excludedItemsFile(configFile: string): string {
+  return join(dirname(configFile), "library-excluded.json");
+}
+
+function readExcludedItems(configFile: string): string[] {
+  try {
+    const file = excludedItemsFile(configFile);
+    if (!existsSync(file)) return [];
+    const raw = readFileSync(file, "utf-8").replace(/^\uFEFF/, "");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is string => typeof entry === "string");
+  } catch {
+    return [];
+  }
+}
+
+function writeExcludedItems(
+  configFile: string,
+  items: readonly string[],
+): void {
+  const file = excludedItemsFile(configFile);
+  const dir = dirname(file);
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+  }
+  const tempPath = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    writeFileSync(tempPath, JSON.stringify(items, null, 2), "utf-8");
+    renameSync(tempPath, file);
+  } catch (error) {
+    if (existsSync(tempPath)) {
+      try {
+        unlinkSync(tempPath);
+      } catch {
+        // Ignore temp cleanup failures
+      }
+    }
+    throw error;
+  }
+}
+
 function collectFolders(
   defaultFolders: readonly string[],
   extraFolders: readonly string[],
@@ -144,7 +187,9 @@ function collectFolders(
 // Offline (0x1000) | RecallOnOpen (0x40000) | RecallOnDataAccess (0x400000)
 const CLOUD_ATTRIBUTE_MASK = 0x441000;
 
-function detectCloudOnlyFiles(folders: readonly string[]): Promise<Set<string>> {
+function detectCloudOnlyFiles(
+  folders: readonly string[],
+): Promise<Set<string>> {
   const cloudFiles = new Set<string>();
   if (process.platform !== "win32" || folders.length === 0) {
     return Promise.resolve(cloudFiles);
@@ -260,7 +305,10 @@ async function scanFolder(rootDir: string): Promise<MediaLibraryItem[]> {
       i += STAT_CONCURRENCY
     ) {
       const remaining = MAX_SCAN_ITEMS_PER_FOLDER - items.length;
-      const slice = candidates.slice(i, i + Math.min(STAT_CONCURRENCY, remaining));
+      const slice = candidates.slice(
+        i,
+        i + Math.min(STAT_CONCURRENCY, remaining),
+      );
       const statResults = await Promise.all(
         slice.map(async (candidate) => {
           try {
@@ -335,7 +383,11 @@ async function populateMediaTitles(items: MediaLibraryItem[]): Promise<void> {
     }
     const key = item.filepath.toLowerCase();
     const cached = titleCache.get(key);
-    if (cached && cached.mtimeMs === item.mtimeMs && cached.size === item.size) {
+    if (
+      cached &&
+      cached.mtimeMs === item.mtimeMs &&
+      cached.size === item.size
+    ) {
       if (cached.title) {
         item.title = cached.title;
       }
@@ -376,6 +428,10 @@ export class MediaLibraryService extends Context.Service<
       readonly skipCloudCheck?: boolean;
     }) => Effect.Effect<readonly MediaLibraryItem[]>;
     readonly watch: (onChange: () => void) => Effect.Effect<() => void>;
+    readonly deleteItem: (
+      filepath: string,
+      from: DeleteFrom,
+    ) => Effect.Effect<boolean>;
   }
 >()("MediaLibraryService") {}
 
@@ -505,7 +561,9 @@ export function makeMediaLibraryServiceLive(options: {
           options.getDefaultFolders(),
           readExtraFolders(options.getConfigFile()),
         );
-        const existingPaths = folders.filter((f) => f.exists).map((f) => f.path);
+        const existingPaths = folders
+          .filter((f) => f.exists)
+          .map((f) => f.path);
         const cloudFilesPromise =
           scanOptions?.skipCloudCheck && cachedCloudFiles !== null
             ? Promise.resolve(cachedCloudFiles)
@@ -519,12 +577,17 @@ export function makeMediaLibraryServiceLive(options: {
         ]);
         cachedCloudFiles = cloudFiles;
 
+        const excluded = new Set(
+          readExcludedItems(options.getConfigFile()).map((p) =>
+            normalizeFolderKey(p),
+          ),
+        );
         const items: MediaLibraryItem[] = [];
         const seenFiles = new Set<string>();
         for (const folderItems of perFolderItems) {
           for (const item of folderItems) {
             const key = item.filepath.toLowerCase();
-            if (seenFiles.has(key)) continue;
+            if (seenFiles.has(key) || excluded.has(key)) continue;
             seenFiles.add(key);
             items.push({
               ...item,
@@ -550,6 +613,38 @@ export function makeMediaLibraryServiceLive(options: {
             stopAllWatchers();
           }
         };
+      }),
+    deleteItem: (filepath, from) =>
+      Effect.sync(() => {
+        const key = normalizeFolderKey(filepath);
+        if (from === "disk") {
+          try {
+            unlinkSync(filepath);
+            titleCache.delete(key);
+            notifyChange();
+            return true;
+          } catch (e) {
+            console.error(`Failed to delete file from disk: ${filepath}`, e);
+            return false;
+          }
+        }
+        if (from === "library") {
+          try {
+            const configFile = options.getConfigFile();
+            const current = readExcludedItems(configFile);
+            if (!current.some((p) => normalizeFolderKey(p) === key)) {
+              writeExcludedItems(configFile, [...current, resolve(filepath)]);
+            }
+            titleCache.delete(key);
+            notifyChange();
+            return true;
+          } catch (e) {
+            console.error(`Failed to remove file from library: ${filepath}`, e);
+            return false;
+          }
+        }
+        console.error(`Unknown deletion source: ${from}`);
+        return false;
       }),
   });
 }

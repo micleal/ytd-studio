@@ -1,4 +1,4 @@
-import { Edit } from "lucide-react";
+import { Edit, Trash2 } from "lucide-react";
 
 import type { MediaLibraryItem } from "@ytd/shared/node";
 import {
@@ -29,7 +29,6 @@ export function LibraryContextMenu({
       <ContextMenuContent>
         {!cloud && (
           <>
-            <ContextMenuSeparator />
             <ContextMenuItem
               onClick={() => {
                 if (item.filepath)
@@ -38,6 +37,16 @@ export function LibraryContextMenu({
             >
               <Edit />
               Edit
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onClick={() => {
+                if (item.filepath)
+                  void window.api.deleteLibraryItem(item.filepath, "disk");
+              }}
+            >
+              <Trash2 />
+              Delete
             </ContextMenuItem>
           </>
         )}
