@@ -455,6 +455,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   key={item.filepath}
                   item={item}
                   cloud={item.storage === "cloud"}
+                  handleOpenItem={handleOpenItem}
                   layout="grid"
                 >
                   <LibraryItem
@@ -473,6 +474,7 @@ export function LibraryView({ onBack }: LibraryViewProps) {
                   cloud={item.storage === "cloud"}
                   item={item}
                   layout="list"
+                  handleOpenItem={handleOpenItem}
                 >
                   <LibraryItem
                     layout="list"
